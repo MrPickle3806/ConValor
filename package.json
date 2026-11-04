@@ -1,0 +1,13 @@
+{
+  "name": "convalor",
+  "version": "2.1.0",
+  "private": true,
+  "description": "ConValor: apoio operacional à confirmação de recebíveis (FIDC)",
+  "scripts": {
+    "build": "python3 build.py",
+    "server": "node server/index.js",
+    "test": "node --test --test-timeout=60000 \"tests/**/*.test.js\""
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": { "jsdom": "^30.0.0" }
+}
