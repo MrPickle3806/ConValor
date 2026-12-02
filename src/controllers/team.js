@@ -366,10 +366,10 @@
       '<button class="ib" type="button" data-month-step="0">Hoje</button>' +
       '<button class="ib" type="button" data-month-step="1" aria-label="Próximo mês">›</button>' +
       '<button class="ib" type="button" data-vacation-refresh>Atualizar</button></div></div>' +
-      '<p class="team-status" data-team-status role="status">Carregando férias…</p>' +
       '<div class="tw" tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
       '<thead><tr>' + weekdays.map(day => '<th scope="col">' + day + "</th>").join("") +
-      "</tr></thead><tbody></tbody></table></div></div>" +
+      '</tr></thead><tbody></tbody></table></div>' +
+      '<p class="team-status" data-team-status role="status">Carregando férias…</p></div>' +
       '<div class="card" data-vacation-form hidden><h2>Novo período de férias</h2>' +
       '<form><div class="fg"><div class="fld" data-vacation-person hidden><label for="vacation-person">Pessoa</label>' +
       '<select name="user_id" id="vacation-person"></select></div>' +
@@ -423,29 +423,33 @@
     status(form, "");
   }
 
-  function renderVacations() {
+  function renderVacationCalendar(periods, byUser) {
     const section = sections.vacations;
     const year = vacations.month.getFullYear();
     const month = vacations.month.getMonth();
     const days = daysInMonth(year, month);
     const lead = vacations.month.getDay();
-    const byUser = new Map(vacations.people.map(person => [person.id, person.display_name]));
-    const periods = vacations.periods.filter(period => byUser.has(period.user_id));
     const today = CV.U.today();
-    const cells = Array.from({ length: Math.ceil((days + lead) / 7) * 7 }, (_, index) => {
+    const cells = Array.from({ length: 42 }, (_, index) => {
       const day = index - lead + 1;
       if (day < 1 || day > days) return '<td class="team-calendar-empty"></td>';
       const iso = dateKey(year, month, day);
       const onLeave = [...new Set(periods.filter(period => period.start_date <= iso && period.end_date >= iso)
         .map(period => period.user_id))];
       return '<td><time datetime="' + iso + '"' + (iso === today ? ' aria-current="date"' : "") + ">" + day +
-        "</time>" + (onLeave.length ? "<ul>" + onLeave.map(id => "<li>" + esc(byUser.get(id)) + "</li>").join("") + "</ul>" : "") +
-        "</td>";
+        "</time>" + (onLeave.length ? '<ul class="team-calendar-names" tabindex="0" aria-label="Pessoas de férias">' +
+          onLeave.map(id => '<li>' + esc(byUser.get(id)) + '</li>').join("") + "</ul>" : "") + "</td>";
     });
     let table = "";
     for (let i = 0; i < cells.length; i += 7) table += "<tr>" + cells.slice(i, i + 7).join("") + "</tr>";
     $("tbody", section).innerHTML = table;
+  }
 
+  function renderVacations() {
+    const section = sections.vacations;
+    const byUser = new Map(vacations.people.map(person => [person.id, person.display_name]));
+    const periods = vacations.periods.filter(period => byUser.has(period.user_id));
+    renderVacationCalendar(periods, byUser);
     const panel = $("[data-vacation-form]", section);
     const form = $("form", panel);
     panel.hidden = !canEdit(profile().id);
@@ -474,9 +478,13 @@
     const current = generation;
     const year = vacations.month.getFullYear();
     const month = vacations.month.getMonth();
-    $("[data-vacation-month]", section).textContent = CV.U.cap(months[month]) + " de " + year;
-    $("tbody", section).replaceChildren();
-    $("[data-vacation-periods]", section).hidden = true;
+    const heading = $("[data-vacation-month]", section);
+    const title = CV.U.cap(months[month]) + " de " + year;
+    if (heading.textContent !== title) {
+      heading.textContent = title;
+      renderVacationCalendar([], new Map());
+      $("[data-vacation-periods]", section).hidden = true;
+    }
     status(section, "Carregando férias…");
     const first = dateKey(year, month, 1);
     const last = dateKey(year, month, daysInMonth(year, month));
