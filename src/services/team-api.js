@@ -16,6 +16,7 @@
   let sessionStore;
   let pendingUser;
   let pendingKey;
+  let invitationToken;
   let profileRead;
   let profileVersion = 0;
   let authVersion = 0;
@@ -132,11 +133,22 @@
   function callbackInfo() {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("convite_convalor")) return { invitation: fragment.get("convite_convalor") };
     const fields = ["access_token", "error", "error_code", "error_description"];
     const matches = fields.some(field => fragment.has(field) || url.searchParams.has(field));
     if (!matches) return null;
     const type = fragment.get("type") || url.searchParams.get("type");
     return { password: type === "invite" || type === "recovery" };
+  }
+
+  function validInvitationToken(token) {
+    return typeof token === "string" && /^[A-Za-z0-9_-]{32,160}$/.test(token);
+  }
+
+  function loadInvitation(token) {
+    invitationToken = validInvitationToken(token) ? token : null;
+    finishCallback();
+    return invitationToken ? null : "Este link de convite é inválido.";
   }
 
   function finishCallback() {
@@ -225,6 +237,12 @@
     if (!api.configured()) return;
     const callback = callbackInfo();
     let callbackError = null;
+    const isInvitation = callback?.invitation !== undefined;
+    if (isInvitation) callbackError = loadInvitation(callback.invitation);
+    window.addEventListener("hashchange", () => {
+      const token = callbackInfo()?.invitation;
+      if (token !== undefined) publish(api.session, loadInvitation(token));
+    });
     try {
       const keyPrefix = "convalor-auth:" + new URL(config.origin).host + window.location.pathname;
       let storageKey = keyPrefix;
@@ -246,7 +264,7 @@
           storageKey,
           persistSession: !!sessionStore,
           flowType: "implicit",
-          detectSessionInUrl: !!callback
+          detectSessionInUrl: !!callback && !isInvitation
         },
         global: { fetch: timedFetch }
       });
@@ -257,10 +275,10 @@
       }
       const { data, error } = await client.auth.getSession();
       if (callback?.password && !initial.error && data.session) setPending(data.session.user.id);
-      if (callback) finishCallback();
+      if (callback && !isInvitation) finishCallback();
       await loadProfile(data?.session, callbackError || (error && authProblem(error, "Não foi possível restaurar a sessão. Entre novamente.").message));
     } catch (_) {
-      if (callback) finishCallback();
+      if (callback && !isInvitation) finishCallback();
       publish(null, "Não foi possível iniciar a conexão com o ConValor.");
     } finally {
       ready = true;
@@ -296,6 +314,7 @@
   const api = {
     session: null,
     recoveryPending: false,
+    get invitationPending() { return !!invitationToken; },
     lastError: null,
     configured: () => !!config && typeof window.supabase?.createClient === "function",
     start() {
@@ -326,6 +345,21 @@
       const { error } = await activeClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: api.redirectUrl() });
       if (error) throw authProblem(error, "Não foi possível solicitar a redefinição de senha.");
     },
+    async acceptInvitation() {
+      const activeClient = await requireClient();
+      if (!invitationToken) throw problem("Abra o link de convite para continuar.", 400);
+      const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: invitationToken });
+      if (error) throw authProblem(error, "Não foi possível aceitar o convite. Confira o link ou solicite outro.");
+      if (!data?.session) throw problem("O Supabase não retornou uma sessão para este convite.", 502);
+      invitationToken = null;
+      setPending(data.session.user.id);
+      const session = await loadProfile(data.session);
+      if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
+    },
+    dismissInvitation() {
+      invitationToken = null;
+      publish(api.session);
+    },
     async setPassword(password) {
       const session = await checkedSession(true);
       if (!api.recoveryPending) throw problem("Abra o link de convite ou de redefinição antes de cadastrar a senha.", 400);
@@ -350,13 +384,19 @@
     async invite(body) {
       await requireAdmin();
       const { data, error } = await client.functions.invoke("invite-member", { body });
-      if (!error) return data;
+      if (!error) {
+        if (body.delivery !== "link") return data;
+        if (!validInvitationToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
+        const link = new URL(api.redirectUrl());
+        link.hash = new URLSearchParams({ convite_convalor: data.token_hash }).toString();
+        return { display_name: data.display_name, url: link.href };
+      }
       const response = error.context;
       const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
       const status = response?.status;
       const message = status >= 400 && status < 500 && typeof payload?.error === "string"
         ? payload.error
-        : "Não foi possível enviar o convite. Verifique a configuração da função de convites.";
+        : "Não foi possível concluir o convite. Tente novamente.";
       throw problem(message, status, payload?.code);
     },
     async uploadPhoto(profileId, file) {

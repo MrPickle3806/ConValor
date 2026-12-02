@@ -87,7 +87,7 @@
       form.setAttribute("aria-busy", "true");
       setStatus(form, "Aguarde…");
       try {
-        setStatus(form, await submit(form) || "");
+        setStatus(form, await submit(form, event.submitter) || "");
       } catch (error) {
         setStatus(form, error.message || "Não foi possível concluir a operação.", true);
       } finally {
@@ -99,7 +99,7 @@
 
   function renderAccount(force = false) {
     const session = api.session;
-    const mode = !api.configured() ? "off" : api.recoveryPending ? "password" :
+    const mode = !api.configured() ? "off" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
     const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
       session?.profile.role, api.lastError]);
@@ -109,6 +109,17 @@
     if (mode === "off") {
       account.innerHTML = '<div class="card account-card"><h2>Acesso compartilhado</h2>' +
         '<p class="sub">Peça a um administrador para configurar a conexão do ConValor com o Supabase.</p></div>';
+      return;
+    }
+
+    if (mode === "invite") {
+      account.innerHTML = `<div class="card account-card"><h2>Convite para o ConValor</h2>
+        <p class="sub">Aceite o convite para definir sua senha.</p>
+        <form><div class="account-actions"><button type="submit" class="btn">Aceitar convite</button>
+          <button type="button" class="btn sc" data-dismiss-invite>Voltar</button></div>${status}</form>
+      </div>`;
+      bindForm($("form", account), () => api.acceptInvitation());
+      $("[data-dismiss-invite]", account).onclick = () => api.dismissInvitation();
       return;
     }
 
@@ -374,9 +385,18 @@
         <div class="fld"><label for="invite-email">E-mail</label>
           <input id="invite-email" name="email" type="email" maxlength="254" required></div>
         ${profileFieldsHtml("invite-profile")}
-        <div class="account-actions"><button type="submit" class="btn">Enviar convite</button></div>
+        <div class="account-actions">
+          <button type="submit" class="btn" value="link">Gerar link de convite</button>
+          <button type="submit" class="btn sc" value="email">Enviar convite por e-mail</button>
+        </div>
         ${status}
       </form>
+      <div class="account-invite-link" data-invite-result hidden>
+        <div class="fld"><label for="invite-link">Link de convite</label>
+          <input id="invite-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
+        <p class="mu">Compartilhe em particular com a pessoa convidada. O link só pode ser usado uma vez.</p>
+        <div class="account-actions"><button type="button" class="btn sc" data-copy-invite>Copiar link</button></div>
+      </div>
     </details>` : "") + `
     <div class="card account-profiles">
       <div class="account-toolbar"><h2>Cadastros</h2><button type="button" class="btn sc" data-refresh>Atualizar</button></div>
@@ -390,16 +410,7 @@
     <div class="card account-editor" hidden></div>`;
 
     const inviteForm = $(".account-invite form", administration);
-    if (inviteForm) bindForm(inviteForm, async (form) => {
-      await api.invite({
-        ...readProfile(form),
-        email: form.elements.email.value.trim(),
-        role: form.elements.role.value
-      });
-      form.reset();
-      if (id === adminId) await loadProfiles(0);
-      return "Convite enviado por e-mail.";
-    });
+    if (inviteForm) bindInvitationForm(inviteForm, id);
     $("[data-refresh]", administration).onclick = () => loadProfiles(page, selection);
     $("[data-previous]", administration).onclick = () => loadProfiles(page - 1);
     $("[data-next]", administration).onclick = () => loadProfiles(page + 1);
@@ -410,6 +421,39 @@
       if (profile) renderEditor(profile);
     };
     loadProfiles(0);
+  }
+
+  function bindInvitationForm(inviteForm, id) {
+    const result = $("[data-invite-result]", inviteForm.parentElement);
+    const link = $("#invite-link", result);
+    $("[data-copy-invite]", result).onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(link.value);
+        setStatus(inviteForm, "Link copiado.");
+      } catch {
+        link.focus();
+        link.select();
+        setStatus(inviteForm, "O link está selecionado para você copiar.");
+      }
+    };
+
+    bindForm(inviteForm, async (form, submitter) => {
+      const delivery = submitter?.value === "email" ? "email" : "link";
+      const invitation = await api.invite({
+        ...readProfile(form),
+        email: form.elements.email.value.trim(),
+        role: form.elements.role.value,
+        delivery
+      });
+      if (id !== adminId || !form.isConnected) return;
+      form.reset();
+      result.hidden = delivery !== "link";
+      link.value = invitation?.url || "";
+      $("label", result).textContent = invitation?.display_name
+        ? "Link de convite para " + invitation.display_name : "Link de convite";
+      await loadProfiles(0);
+      return delivery === "link" ? "Link de convite pronto para copiar." : "Convite enviado por e-mail.";
+    });
   }
 
   CV.AccountController = {

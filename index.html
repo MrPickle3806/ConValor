@@ -457,6 +457,16 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 .account-invite form {
   margin-top: 16px;
 }
+.account-invite-link {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--bo);
+  border-radius: 10px;
+  background: var(--s2);
+}
+.account-invite-link p {
+  margin: 8px 0 0;
+}
 .account-birthday {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1517,6 +1527,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   let sessionStore;
   let pendingUser;
   let pendingKey;
+  let invitationToken;
   let profileRead;
   let profileVersion = 0;
   let authVersion = 0;
@@ -1633,11 +1644,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function callbackInfo() {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("convite_convalor")) return { invitation: fragment.get("convite_convalor") };
     const fields = ["access_token", "error", "error_code", "error_description"];
     const matches = fields.some(field => fragment.has(field) || url.searchParams.has(field));
     if (!matches) return null;
     const type = fragment.get("type") || url.searchParams.get("type");
     return { password: type === "invite" || type === "recovery" };
+  }
+
+  function validInvitationToken(token) {
+    return typeof token === "string" && /^[A-Za-z0-9_-]{32,160}$/.test(token);
+  }
+
+  function loadInvitation(token) {
+    invitationToken = validInvitationToken(token) ? token : null;
+    finishCallback();
+    return invitationToken ? null : "Este link de convite é inválido.";
   }
 
   function finishCallback() {
@@ -1726,6 +1748,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!api.configured()) return;
     const callback = callbackInfo();
     let callbackError = null;
+    const isInvitation = callback?.invitation !== undefined;
+    if (isInvitation) callbackError = loadInvitation(callback.invitation);
+    window.addEventListener("hashchange", () => {
+      const token = callbackInfo()?.invitation;
+      if (token !== undefined) publish(api.session, loadInvitation(token));
+    });
     try {
       const keyPrefix = "convalor-auth:" + new URL(config.origin).host + window.location.pathname;
       let storageKey = keyPrefix;
@@ -1747,7 +1775,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           storageKey,
           persistSession: !!sessionStore,
           flowType: "implicit",
-          detectSessionInUrl: !!callback
+          detectSessionInUrl: !!callback && !isInvitation
         },
         global: { fetch: timedFetch }
       });
@@ -1758,10 +1786,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       const { data, error } = await client.auth.getSession();
       if (callback?.password && !initial.error && data.session) setPending(data.session.user.id);
-      if (callback) finishCallback();
+      if (callback && !isInvitation) finishCallback();
       await loadProfile(data?.session, callbackError || (error && authProblem(error, "Não foi possível restaurar a sessão. Entre novamente.").message));
     } catch (_) {
-      if (callback) finishCallback();
+      if (callback && !isInvitation) finishCallback();
       publish(null, "Não foi possível iniciar a conexão com o ConValor.");
     } finally {
       ready = true;
@@ -1797,6 +1825,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const api = {
     session: null,
     recoveryPending: false,
+    get invitationPending() { return !!invitationToken; },
     lastError: null,
     configured: () => !!config && typeof window.supabase?.createClient === "function",
     start() {
@@ -1827,6 +1856,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const { error } = await activeClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: api.redirectUrl() });
       if (error) throw authProblem(error, "Não foi possível solicitar a redefinição de senha.");
     },
+    async acceptInvitation() {
+      const activeClient = await requireClient();
+      if (!invitationToken) throw problem("Abra o link de convite para continuar.", 400);
+      const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: invitationToken });
+      if (error) throw authProblem(error, "Não foi possível aceitar o convite. Confira o link ou solicite outro.");
+      if (!data?.session) throw problem("O Supabase não retornou uma sessão para este convite.", 502);
+      invitationToken = null;
+      setPending(data.session.user.id);
+      const session = await loadProfile(data.session);
+      if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
+    },
+    dismissInvitation() {
+      invitationToken = null;
+      publish(api.session);
+    },
     async setPassword(password) {
       const session = await checkedSession(true);
       if (!api.recoveryPending) throw problem("Abra o link de convite ou de redefinição antes de cadastrar a senha.", 400);
@@ -1851,13 +1895,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     async invite(body) {
       await requireAdmin();
       const { data, error } = await client.functions.invoke("invite-member", { body });
-      if (!error) return data;
+      if (!error) {
+        if (body.delivery !== "link") return data;
+        if (!validInvitationToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
+        const link = new URL(api.redirectUrl());
+        link.hash = new URLSearchParams({ convite_convalor: data.token_hash }).toString();
+        return { display_name: data.display_name, url: link.href };
+      }
       const response = error.context;
       const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
       const status = response?.status;
       const message = status >= 400 && status < 500 && typeof payload?.error === "string"
         ? payload.error
-        : "Não foi possível enviar o convite. Verifique a configuração da função de convites.";
+        : "Não foi possível concluir o convite. Tente novamente.";
       throw problem(message, status, payload?.code);
     },
     async uploadPhoto(profileId, file) {
@@ -3674,7 +3724,7 @@ CV.PrivacyController={build:build,init:function(){
       form.setAttribute("aria-busy", "true");
       setStatus(form, "Aguarde…");
       try {
-        setStatus(form, await submit(form) || "");
+        setStatus(form, await submit(form, event.submitter) || "");
       } catch (error) {
         setStatus(form, error.message || "Não foi possível concluir a operação.", true);
       } finally {
@@ -3686,7 +3736,7 @@ CV.PrivacyController={build:build,init:function(){
 
   function renderAccount(force = false) {
     const session = api.session;
-    const mode = !api.configured() ? "off" : api.recoveryPending ? "password" :
+    const mode = !api.configured() ? "off" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
     const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
       session?.profile.role, api.lastError]);
@@ -3696,6 +3746,17 @@ CV.PrivacyController={build:build,init:function(){
     if (mode === "off") {
       account.innerHTML = '<div class="card account-card"><h2>Acesso compartilhado</h2>' +
         '<p class="sub">Peça a um administrador para configurar a conexão do ConValor com o Supabase.</p></div>';
+      return;
+    }
+
+    if (mode === "invite") {
+      account.innerHTML = `<div class="card account-card"><h2>Convite para o ConValor</h2>
+        <p class="sub">Aceite o convite para definir sua senha.</p>
+        <form><div class="account-actions"><button type="submit" class="btn">Aceitar convite</button>
+          <button type="button" class="btn sc" data-dismiss-invite>Voltar</button></div>${status}</form>
+      </div>`;
+      bindForm($("form", account), () => api.acceptInvitation());
+      $("[data-dismiss-invite]", account).onclick = () => api.dismissInvitation();
       return;
     }
 
@@ -3961,9 +4022,18 @@ CV.PrivacyController={build:build,init:function(){
         <div class="fld"><label for="invite-email">E-mail</label>
           <input id="invite-email" name="email" type="email" maxlength="254" required></div>
         ${profileFieldsHtml("invite-profile")}
-        <div class="account-actions"><button type="submit" class="btn">Enviar convite</button></div>
+        <div class="account-actions">
+          <button type="submit" class="btn" value="link">Gerar link de convite</button>
+          <button type="submit" class="btn sc" value="email">Enviar convite por e-mail</button>
+        </div>
         ${status}
       </form>
+      <div class="account-invite-link" data-invite-result hidden>
+        <div class="fld"><label for="invite-link">Link de convite</label>
+          <input id="invite-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
+        <p class="mu">Compartilhe em particular com a pessoa convidada. O link só pode ser usado uma vez.</p>
+        <div class="account-actions"><button type="button" class="btn sc" data-copy-invite>Copiar link</button></div>
+      </div>
     </details>` : "") + `
     <div class="card account-profiles">
       <div class="account-toolbar"><h2>Cadastros</h2><button type="button" class="btn sc" data-refresh>Atualizar</button></div>
@@ -3977,16 +4047,7 @@ CV.PrivacyController={build:build,init:function(){
     <div class="card account-editor" hidden></div>`;
 
     const inviteForm = $(".account-invite form", administration);
-    if (inviteForm) bindForm(inviteForm, async (form) => {
-      await api.invite({
-        ...readProfile(form),
-        email: form.elements.email.value.trim(),
-        role: form.elements.role.value
-      });
-      form.reset();
-      if (id === adminId) await loadProfiles(0);
-      return "Convite enviado por e-mail.";
-    });
+    if (inviteForm) bindInvitationForm(inviteForm, id);
     $("[data-refresh]", administration).onclick = () => loadProfiles(page, selection);
     $("[data-previous]", administration).onclick = () => loadProfiles(page - 1);
     $("[data-next]", administration).onclick = () => loadProfiles(page + 1);
@@ -3997,6 +4058,39 @@ CV.PrivacyController={build:build,init:function(){
       if (profile) renderEditor(profile);
     };
     loadProfiles(0);
+  }
+
+  function bindInvitationForm(inviteForm, id) {
+    const result = $("[data-invite-result]", inviteForm.parentElement);
+    const link = $("#invite-link", result);
+    $("[data-copy-invite]", result).onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(link.value);
+        setStatus(inviteForm, "Link copiado.");
+      } catch {
+        link.focus();
+        link.select();
+        setStatus(inviteForm, "O link está selecionado para você copiar.");
+      }
+    };
+
+    bindForm(inviteForm, async (form, submitter) => {
+      const delivery = submitter?.value === "email" ? "email" : "link";
+      const invitation = await api.invite({
+        ...readProfile(form),
+        email: form.elements.email.value.trim(),
+        role: form.elements.role.value,
+        delivery
+      });
+      if (id !== adminId || !form.isConnected) return;
+      form.reset();
+      result.hidden = delivery !== "link";
+      link.value = invitation?.url || "";
+      $("label", result).textContent = invitation?.display_name
+        ? "Link de convite para " + invitation.display_name : "Link de convite";
+      await loadProfiles(0);
+      return delivery === "link" ? "Link de convite pronto para copiar." : "Convite enviado por e-mail.";
+    });
   }
 
   CV.AccountController = {

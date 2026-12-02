@@ -16,8 +16,10 @@ function readInvitation(input: unknown) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const name = typeof body.display_name === "string" ? body.display_name.trim() : "";
   const role = typeof body.role === "string" ? body.role : "";
+  const delivery = body.delivery ?? "email";
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    || !name || name.length > 100 || !["admin", "manager", "member", "viewer"].includes(role)) {
+    || !name || name.length > 100 || !["admin", "manager", "member", "viewer"].includes(role)
+    || (delivery !== "email" && delivery !== "link")) {
     return null;
   }
 
@@ -30,7 +32,7 @@ function readInvitation(input: unknown) {
       return null;
     }
   }
-  return { email, name, role, month, day };
+  return { email, name, role, month, day, delivery };
 }
 
 Deno.serve(async (request: Request) => {
@@ -52,32 +54,70 @@ Deno.serve(async (request: Request) => {
   const invitation = readInvitation(await request.json().catch(() => null));
   if (!invitation) return json({ error: "Confira o nome, o e-mail, o nível de acesso e o aniversário." }, 400);
 
+  const target = { p_admin_id: identity.user.id, p_email: invitation.email };
   const { data: reservation, error: reservationError } = await service.rpc("reserve_member_invite", {
-    p_admin_id: identity.user.id,
-    p_email: invitation.email,
+    ...target,
     p_display_name: invitation.name,
     p_role: invitation.role,
     p_birthday_month: invitation.month,
     p_birthday_day: invitation.day,
   });
+  const byLink = invitation.delivery === "link";
+  let pendingId: string | undefined;
   if (reservationError?.code === "42501") return json({ error: "Apenas administradores podem convidar pessoas." }, 403);
-  if (reservationError?.code === "23505") return json({ error: "Já existe uma conta ou um convite para este e-mail." }, 409);
-  if (reservationError || !reservation) return json({ error: "Não foi possível reservar o convite." }, 503);
+  if (reservationError?.code === "23505") {
+    if (byLink) {
+      const { data: pending, error } = await service.rpc("find_pending_member_invite", target);
+      if (error?.code === "42501") return json({ error: "Apenas administradores podem convidar pessoas." }, 403);
+      if (error) return json({ error: "Não foi possível consultar o convite." }, 503);
+      if (pending && pending.role !== invitation.role) {
+        return json({ error: "Escolha o perfil de acesso que já está no cadastro para renovar este convite." }, 409);
+      }
+      pendingId = pending?.id;
+    }
+    if (!pendingId) return json({ error: "Já existe uma conta ou um convite para este e-mail." }, 409);
+  } else if (reservationError || !reservation) return json({ error: "Não foi possível reservar o convite." }, 503);
 
   const redirectTo = Deno.env.get("CONVALOR_REDIRECT_URL") || undefined;
-  const { data: result, error: inviteError } = await service.auth.admin.inviteUserByEmail(invitation.email, {
+  const options = {
     redirectTo,
-    data: { convalor_invite_token: reservation },
-  });
+    data: reservation ? { convalor_invite_token: reservation } : undefined,
+  };
+  const { data: result, error: inviteError } = byLink
+    ? await service.auth.admin.generateLink({ type: "invite", email: invitation.email, options })
+    : await service.auth.admin.inviteUserByEmail(invitation.email, options);
   if (inviteError || !result?.user) {
-    if (inviteError?.status && inviteError.status >= 400 && inviteError.status < 500) {
+    if (reservation && inviteError?.status && inviteError.status >= 400 && inviteError.status < 500) {
       await service.rpc("release_member_invite", { p_token: reservation });
     }
     if (inviteError?.code === "email_exists" || inviteError?.code === "user_already_exists") {
       return json({ error: "Já existe uma conta ou um convite para este e-mail." }, 409);
     }
-    if (inviteError?.status === 429) return json({ error: "Limite de convites atingido. Tente novamente mais tarde." }, 429);
-    return json({ error: "O serviço de e-mail não confirmou o convite. Confira o cadastro antes de reenviar." }, 502);
+    if (inviteError?.status === 429) return json({
+      error: byLink ? "Muitas solicitações de convite. Aguarde e tente novamente."
+        : "Limite de e-mails atingido. Use Gerar link de convite ou tente mais tarde.",
+    }, 429);
+    return json({ error: byLink ? "Não foi possível gerar o link. Tente novamente."
+      : "O serviço de e-mail não confirmou o convite. Confira o cadastro antes de reenviar." }, 502);
+  }
+
+  if (byLink) {
+    const action = "properties" in result ? result.properties : null;
+    const token = action && typeof action === "object" && "hashed_token" in action ? action.hashed_token : null;
+    if (typeof token !== "string" || !token) return json({ error: "O Supabase não retornou um link válido." }, 502);
+    if (pendingId) {
+      const { data: pending, error } = await service.rpc("find_pending_member_invite", target);
+      if (error || pending?.id !== pendingId || result.user.id !== pendingId || pending.role !== invitation.role) {
+        return json({ error: "O cadastro mudou. Confira os dados antes de gerar outro link." }, 409);
+      }
+    } else if (result.user.user_metadata?.convalor_invite_token !== reservation) {
+      await service.rpc("release_member_invite", { p_token: reservation });
+      return json({ error: "O cadastro mudou. Confira os dados antes de gerar outro link." }, 409);
+    }
+    const { data: profile, error } = await service.from("profiles").select("display_name,active")
+      .eq("id", result.user.id).single();
+    if (error || !profile?.active) return json({ error: "Não foi possível confirmar o cadastro do convite." }, 502);
+    return json({ display_name: profile.display_name, token_hash: token }, 201);
   }
 
   const { data: profile, error: profileError } = await service.from("profiles").select().eq("id", result.user.id).single();

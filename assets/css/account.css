@@ -32,6 +32,16 @@
 .account-invite form {
   margin-top: 16px;
 }
+.account-invite-link {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--bo);
+  border-radius: 10px;
+  background: var(--s2);
+}
+.account-invite-link p {
+  margin: 8px 0 0;
+}
 .account-birthday {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
