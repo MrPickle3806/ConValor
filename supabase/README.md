@@ -41,7 +41,7 @@ O projeto **ConValor**, na organização **Confirmação**, já recebeu as migra
 | Perfil | Permissões |
 | --- | --- |
 | Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, movimenta canhotos e consulta relatórios. |
-| Gestor | Edita a grade e as férias da equipe, movimenta canhotos e consulta relatórios. |
+| Gestor | Edita a grade e as férias da equipe, cadastra aniversários em Usuários e permissões, movimenta canhotos e consulta relatórios. |
 | Equipe | Edita os próprios horários e férias, movimenta canhotos e consulta relatórios. |
 | Consulta | Consulta a grade, as férias, os aniversários e os canhotos. |
 

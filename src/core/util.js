@@ -9,13 +9,6 @@ CV.U={
  uid:function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)},
  today:function(){var d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())},
  parseDate:function(v){var p=v.split("-").map(Number);return new Date(p[0],p[1]-1,p[2])},
- birthdayFields:function(dayValue,monthValue){
-  if(!dayValue&&!monthValue)return {birthday_day:null,birthday_month:null};
-  var day=Number(dayValue),month=Number(monthValue);
-  if(!Number.isInteger(month)||month<1||month>12||!Number.isInteger(day)||day<1||day>new Date(2000,month,0).getDate())
-   throw new Error("Informe um dia e um mês de aniversário válidos.");
-  return {birthday_day:day,birthday_month:month};
- },
  fd:function(d){return d.toLocaleDateString("pt-BR")},
  fdt:function(iso){return new Date(iso).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})},
  lv:function(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes())},

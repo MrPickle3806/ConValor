@@ -42,7 +42,7 @@
   }
 
   function people(includeBirthdays = false) {
-    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path,updated_at" : "";
+    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path" : "";
     return list("profiles?select=id,display_name" + fields + "&active=eq.true&order=display_name.asc,id.asc");
   }
 
@@ -281,19 +281,7 @@
       '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
       '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
       '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
-      '<div class="card" data-birthday-days hidden></div>' +
-      (profile().role === "admin" ? `<details class="card" data-birthday-editor>
-        <summary>Editar aniversário</summary>
-        <form><div class="fg">
-          <div class="fld"><label for="birthday-person">Pessoa</label><select name="person" id="birthday-person" required></select></div>
-          <div class="fld"><label for="birthday-day">Dia</label><input id="birthday-day" name="day" type="number" min="1" max="31"></div>
-          <div class="fld"><label for="birthday-month">Mês</label><select id="birthday-month" name="month">
-            <option value="">Selecione</option>
-            ${months.map((name, index) => '<option value="' + (index + 1) + '">' + CV.U.cap(name) + '</option>').join("")}
-          </select></div>
-        </div><button class="btn" type="submit" disabled>Salvar aniversário</button>
-        <p class="team-status" data-team-status role="status" hidden></p></form>
-      </details>` : "");
+      '<div class="card" data-birthday-days hidden></div>';
     $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
     $("[data-birthday-months]", section).onclick = event => {
       const button = event.target.closest("[data-month]");
@@ -301,58 +289,6 @@
       birthdays.month = Number(button.dataset.month);
       renderBirthdayDays();
     };
-    const form = $("[data-birthday-editor] form", section);
-    if (form) {
-      form.elements.person.onchange = () => {
-        fillBirthday(form);
-        status(form, "");
-      };
-      form.onsubmit = event => {
-        event.preventDefault();
-        saveBirthday(form);
-      };
-    }
-  }
-
-  function fillBirthday(form) {
-    const person = birthdays.people.find(item => item.id === form.elements.person.value);
-    form.elements.day.value = person?.birthday_day ?? "";
-    form.elements.month.value = person?.birthday_month ?? "";
-    $("button[type=submit]", form).disabled = !person;
-  }
-
-  async function saveBirthday(form) {
-    const person = birthdays.people.find(item => item.id === form.elements.person.value);
-    if (!person || profile()?.role !== "admin" || $("button[type=submit]", form).disabled) return;
-    let fields;
-    try {
-      fields = CV.U.birthdayFields(form.elements.day.value, form.elements.month.value);
-    } catch (error) {
-      status(form, error.message, true);
-      return;
-    }
-    const controls = $$("select,input,button", form);
-    controls.forEach(control => { control.disabled = true; });
-    const current = generation;
-    status(form, "Salvando…");
-    try {
-      const filters = new URLSearchParams({ id: "eq." + person.id, updated_at: "eq." + person.updated_at, select: "id" });
-      const saved = await api.request("profiles?" + filters, {
-        method: "PATCH", body: fields, headers: { Prefer: "return=representation" }
-      });
-      if (current !== generation) return;
-      if (!saved?.length) {
-        status(form, "O cadastro mudou. Atualize a lista antes de tentar novamente.", true);
-        return;
-      }
-      if (fields.birthday_month) birthdays.month = fields.birthday_month - 1;
-      await refreshBirthdays();
-      if (current === generation) status(form, "Aniversário salvo.");
-    } catch (_) {
-      if (current === generation) status(form, "Falha ao salvar o aniversário. Tente novamente.", true);
-    } finally {
-      if (current === generation) controls.forEach(control => { control.disabled = false; });
-    }
   }
 
   function birthdaysForMonth(month) {
@@ -412,15 +348,6 @@
       }).join("");
       loadPhotos(strip);
       renderBirthdayDays();
-      const form = $("[data-birthday-editor] form", section);
-      if (form) {
-        const select = form.elements.person;
-        const selected = select.value || profile().id;
-        select.innerHTML = staff.map(person =>
-          '<option value="' + esc(person.id) + '">' + esc(person.display_name) + '</option>').join("");
-        if (staff.some(person => person.id === selected)) select.value = selected;
-        fillBirthday(form);
-      }
       status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
     } catch (_) {
       if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");

@@ -19,6 +19,7 @@
   let resetMode = false;
   let resetEmail = "";
   let adminId;
+  let editorKey;
   let selection;
   let listRequest = 0;
   let page = 0;
@@ -31,15 +32,18 @@
   }
 
   function profileFieldsHtml(prefix, profile = {}) {
-    const { display_name, role = "member", birthday_month, birthday_day } = profile;
+    const { display_name, role = "member" } = profile;
     const ownProfile = profile.id === adminId && !!adminId;
     return `<div class="fg">
       <div class="fld"><label for="${prefix}-name">Nome</label>
         <input id="${prefix}-name" name="display_name" value="${esc(display_name)}" maxlength="100" required></div>
       <div class="fld"><label for="${prefix}-role">Perfil de acesso</label>
         <select id="${prefix}-role" name="role" ${ownProfile ? "disabled" : ""}>${roleOptions(role)}</select></div>
-    </div>
-    <div class="account-birthday">
+    </div>${birthdayFieldsHtml(prefix, profile)}`;
+  }
+
+  function birthdayFieldsHtml(prefix, { birthday_month, birthday_day }) {
+    return `<div class="account-birthday">
       <div class="fld"><label for="${prefix}-day">Dia do aniversário</label>
         <input id="${prefix}-day" name="birthday_day" value="${esc(birthday_day)}" type="number" min="1" max="31" step="1"></div>
       <div class="fld"><label for="${prefix}-month">Mês do aniversário</label>
@@ -47,11 +51,24 @@
     </div>`;
   }
 
+  function readBirthday(data) {
+    const dayValue = data.get("birthday_day");
+    const monthValue = data.get("birthday_month");
+    if (!dayValue && !monthValue) return { birthday_day: null, birthday_month: null };
+    const day = Number(dayValue);
+    const month = Number(monthValue);
+    if (!Number.isInteger(month) || month < 1 || month > 12 ||
+      !Number.isInteger(day) || day < 1 || day > new Date(2000, month, 0).getDate()) {
+      throw new Error("Informe um dia e um mês de aniversário válidos.");
+    }
+    return { birthday_day: day, birthday_month: month };
+  }
+
   function readProfile(form) {
     const data = new FormData(form);
     const name = data.get("display_name").trim();
     if (!name) throw new Error("Informe o nome da pessoa.");
-    return { display_name: name, ...CV.U.birthdayFields(data.get("birthday_day"), data.get("birthday_month")) };
+    return { display_name: name, ...readBirthday(data) };
   }
 
   function setStatus(container, message, failed = false) {
@@ -185,7 +202,7 @@
         <td>${esc(roles[profile.role])}</td>
         <td>${profile.active ? "Ativo" : "Inativo"}</td>
         <td><button type="button" class="btn sc" data-profile-id="${esc(profile.id)}"
-          aria-label="Editar cadastro de ${esc(profile.display_name)}">Editar</button></td>
+          aria-label="${adminId ? "Editar cadastro de " : "Editar aniversário de "}${esc(profile.display_name)}">Editar</button></td>
       </tr>`).join("");
       $(".account-profile-table", results).innerHTML = profiles.length ? `<div class="tw">
         <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Acesso</th>
@@ -264,6 +281,30 @@
     selection = profile.id;
     const editor = $(".account-editor", administration);
     editor.hidden = false;
+    if (!adminId) {
+      const actor = editorKey;
+      editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Aniversário de ${esc(profile.display_name)}</h2>
+        <form>${birthdayFieldsHtml("edit-profile", profile)}
+          <div class="account-actions">
+            <button type="submit" class="btn">Salvar aniversário</button>
+            <button type="button" class="btn sc" data-close-profile>Fechar</button>
+          </div>${status}
+        </form>`;
+      bindForm($("form", editor), async (form) => {
+        const fields = readBirthday(new FormData(form));
+        const updatedAt = await api.rpc("save_profile_birthday", {
+          p_user_id: profile.id, p_birthday_day: fields.birthday_day,
+          p_birthday_month: fields.birthday_month, p_expected_updated_at: profile.updated_at
+        });
+        if (editorKey !== actor || selection !== profile.id || !form.isConnected) return;
+        if (!updatedAt) throw new Error("O cadastro mudou. Atualize a lista e tente novamente.");
+        renderEditor({ ...profile, ...fields, updated_at: updatedAt });
+        setStatus(editor, "Aniversário salvo.");
+        await loadProfiles(page);
+      });
+      bindCloseEditor(editor, profile.id);
+      return;
+    }
     editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Editar cadastro</h2>
       <form>
         ${profileFieldsHtml("edit-profile", profile)}
@@ -295,32 +336,39 @@
         img.onload = () => avatar.replaceChildren(img);
       }).catch(() => {});
     }
+    bindForm($("form", editor), (form) => saveProfile(form, profile));
+    bindCloseEditor(editor, profile.id);
+  }
+
+  function bindCloseEditor(editor, profileId) {
     $("[data-close-profile]", editor).onclick = () => {
       selection = null;
       editor.hidden = true;
       CV.U.$$("[data-profile-id]", administration)
-        .find((button) => button.dataset.profileId === profile.id)?.focus();
+        .find((button) => button.dataset.profileId === profileId)?.focus();
     };
-    bindForm($("form", editor), (form) => saveProfile(form, profile));
     $("#account-editor-title", editor).focus();
   }
 
   function renderAdministration() {
     const session = api.session;
-    const canManage = !api.recoveryPending && session?.profile.active && session.profile.role === "admin";
-    const id = canManage ? session.profile.id : null;
-    if (id === adminId) return;
-    adminId = id;
+    const person = session?.profile;
+    const canManage = !api.recoveryPending && person?.active && ["admin", "manager"].includes(person.role);
+    const id = canManage ? person.id : null;
+    const key = id ? person.role + ":" + id : null;
+    if (key === editorKey) return;
+    editorKey = key;
+    adminId = id && person.role === "admin" ? id : null;
     selection = null;
     listRequest++;
     if (!id) {
       administration.innerHTML = '<div class="card"><h2>Administração</h2>' +
-        '<p class="sub">Entre com uma conta de administrador para gerenciar os cadastros.</p>' +
+        '<p class="sub">Entre com uma conta de gestor ou administrador para acessar os cadastros.</p>' +
         '<a class="btn" href="#/conta">Ir para minha conta</a></div>';
       return;
     }
 
-    administration.innerHTML = `<details class="card account-invite">
+    administration.innerHTML = (adminId ? `<details class="card account-invite">
       <summary>Convidar pessoa</summary>
       <form>
         <div class="fld"><label for="invite-email">E-mail</label>
@@ -329,7 +377,7 @@
         <div class="account-actions"><button type="submit" class="btn">Enviar convite</button></div>
         ${status}
       </form>
-    </details>
+    </details>` : "") + `
     <div class="card account-profiles">
       <div class="account-toolbar"><h2>Cadastros</h2><button type="button" class="btn sc" data-refresh>Atualizar</button></div>
       <div class="account-profile-table"></div>
@@ -341,7 +389,8 @@
     </div>
     <div class="card account-editor" hidden></div>`;
 
-    bindForm($("form", administration), async (form) => {
+    const inviteForm = $(".account-invite form", administration);
+    if (inviteForm) bindForm(inviteForm, async (form) => {
       await api.invite({
         ...readProfile(form),
         email: form.elements.email.value.trim(),
@@ -371,7 +420,7 @@
       CV.Bus.on("route:administration", renderAdministration);
       CV.Bus.on("team:session", () => {
         renderAccount();
-        if (!administration.hidden || adminId) renderAdministration();
+        if (!administration.hidden || editorKey) renderAdministration();
       });
     }
   };

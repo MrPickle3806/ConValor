@@ -35,7 +35,7 @@ CV.App={start:function(){
  Bus.on("route",function(r){S.show(r);Bus.emit("route:"+r.key)});
  Bus.on("team:session",function(){
   var session=CV.TeamApi.session;
-  S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&session.profile.role==="admin"));
+  S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&["admin","manager"].includes(session.profile.role)));
  });
  Bus.on("returns:changed",function(){S.badge(CV.Returns.due())});
  $("#mn").onclick=function(){var c=S.toggleMenu();if(c!==null)Store.set(Store.KEYS.col,c?"1":"0")};
