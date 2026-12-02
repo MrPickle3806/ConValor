@@ -16,7 +16,7 @@ O projeto **ConValor**, na organização **Confirmação**, já recebeu as migra
    supabase functions deploy invite-member --no-verify-jwt
    ```
 
-   A função usa a Site URL para os convites. Se precisar de outro destino já permitido no Auth, configure a variável de ambiente `CONVALOR_REDIRECT_URL` na função. O cliente envia o token da sessão, que a função verifica no Auth antes de consultar o perfil e convidar por e-mail. As credenciais do servidor são fornecidas pelo Supabase à função.
+   Os convites por e-mail usam a Site URL. Para indicar outro destino permitido pelo Auth, configure a variável de ambiente `CONVALOR_REDIRECT_URL` na função. O cliente envia o token da sessão, que a função verifica no Auth antes de autorizar a criação do convite. As credenciais do servidor são fornecidas pelo Supabase à função.
 
 4. Envie o primeiro convite pela tela **Authentication → Users** do Supabase. Copie o UUID da conta criada e execute no SQL Editor, substituindo os valores de exemplo.
 
@@ -25,7 +25,7 @@ O projeto **ConValor**, na organização **Confirmação**, já recebeu as migra
    values ('ID_DA_CONTA', 'Nome do administrador', 'admin');
    ```
 
-   Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. O perfil nasce junto com a conta. Para reenviar um convite que já tem conta criada, consulte **Authentication → Users** no Supabase. Para enviar convites a endereços da equipe em produção, configure um servidor SMTP no Supabase Auth.
+   Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. **Gerar link de convite** registra o perfil e cria um link que pode ser compartilhado em particular. A pessoa aceita o convite no painel e escolhe a senha. Para renovar um link pendente, informe o mesmo e-mail e o perfil de acesso definido no cadastro. **Enviar convite por e-mail** usa o serviço de envio do Supabase Auth e segue os limites desse serviço.
 
 5. Gere o painel com a URL e a chave **publishable** (ou a chave legada **anon**). `--publish` atualiza o `index.html` da raiz para o GitHub Pages.
 
