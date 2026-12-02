@@ -238,6 +238,16 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   gap: 4px;
 }
 
+[data-birthday-editor] summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--pr);
+}
+
+[data-birthday-editor] form {
+  margin-top: 12px;
+}
+
 .team-avatar {
   display: inline-grid;
   position: relative;
@@ -278,7 +288,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   color: var(--pr);
 }
 
-.team-day ul, .team-calendar ul {
+.team-day ul {
   padding: 0;
   margin: 6px 0 0;
   list-style: none;
@@ -298,7 +308,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 }
 
 .team-calendar td {
-  height: 68px;
+  height: 86px;
   border: 1px solid var(--bo);
   overflow-wrap: anywhere;
 }
@@ -308,27 +318,40 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 }
 
 .team-calendar time {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  height: 24px;
   color: var(--pr);
   font-weight: 700;
 }
 
 .team-calendar time[aria-current] {
-  display: inline-grid;
-  place-items: center;
   width: 24px;
-  height: 24px;
   border-radius: 50%;
   background: var(--pr);
   color: var(--sf);
 }
 
-.team-calendar li {
+.team-calendar-names {
+  max-height: 40px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.team-calendar-names li {
   padding: 2px 6px;
-  margin-bottom: 4px;
   border-radius: 4px;
   background: var(--s2);
   box-shadow: inset 2px 0 var(--ac);
   font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 </style>
@@ -710,6 +733,13 @@ CV.U={
  uid:function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)},
  today:function(){var d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())},
  parseDate:function(v){var p=v.split("-").map(Number);return new Date(p[0],p[1]-1,p[2])},
+ birthdayFields:function(dayValue,monthValue){
+  if(!dayValue&&!monthValue)return {birthday_day:null,birthday_month:null};
+  var day=Number(dayValue),month=Number(monthValue);
+  if(!Number.isInteger(month)||month<1||month>12||!Number.isInteger(day)||day<1||day>new Date(2000,month,0).getDate())
+   throw new Error("Informe um dia e um mês de aniversário válidos.");
+  return {birthday_day:day,birthday_month:month};
+ },
  fd:function(d){return d.toLocaleDateString("pt-BR")},
  fdt:function(iso){return new Date(iso).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})},
  lv:function(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes())},
@@ -2510,7 +2540,7 @@ CV.PrivacyController={build:build,init:function(){
   }
 
   function people(includeBirthdays = false) {
-    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path" : "";
+    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path,updated_at" : "";
     return list("profiles?select=id,display_name" + fields + "&active=eq.true&order=display_name.asc,id.asc");
   }
 
@@ -2749,7 +2779,19 @@ CV.PrivacyController={build:build,init:function(){
       '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
       '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
       '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
-      '<div class="card" data-birthday-days hidden></div>';
+      '<div class="card" data-birthday-days hidden></div>' +
+      (profile().role === "admin" ? `<details class="card" data-birthday-editor>
+        <summary>Editar aniversário</summary>
+        <form><div class="fg">
+          <div class="fld"><label for="birthday-person">Pessoa</label><select name="person" id="birthday-person" required></select></div>
+          <div class="fld"><label for="birthday-day">Dia</label><input id="birthday-day" name="day" type="number" min="1" max="31"></div>
+          <div class="fld"><label for="birthday-month">Mês</label><select id="birthday-month" name="month">
+            <option value="">Selecione</option>
+            ${months.map((name, index) => '<option value="' + (index + 1) + '">' + CV.U.cap(name) + '</option>').join("")}
+          </select></div>
+        </div><button class="btn" type="submit" disabled>Salvar aniversário</button>
+        <p class="team-status" data-team-status role="status" hidden></p></form>
+      </details>` : "");
     $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
     $("[data-birthday-months]", section).onclick = event => {
       const button = event.target.closest("[data-month]");
@@ -2757,6 +2799,58 @@ CV.PrivacyController={build:build,init:function(){
       birthdays.month = Number(button.dataset.month);
       renderBirthdayDays();
     };
+    const form = $("[data-birthday-editor] form", section);
+    if (form) {
+      form.elements.person.onchange = () => {
+        fillBirthday(form);
+        status(form, "");
+      };
+      form.onsubmit = event => {
+        event.preventDefault();
+        saveBirthday(form);
+      };
+    }
+  }
+
+  function fillBirthday(form) {
+    const person = birthdays.people.find(item => item.id === form.elements.person.value);
+    form.elements.day.value = person?.birthday_day ?? "";
+    form.elements.month.value = person?.birthday_month ?? "";
+    $("button[type=submit]", form).disabled = !person;
+  }
+
+  async function saveBirthday(form) {
+    const person = birthdays.people.find(item => item.id === form.elements.person.value);
+    if (!person || profile()?.role !== "admin" || $("button[type=submit]", form).disabled) return;
+    let fields;
+    try {
+      fields = CV.U.birthdayFields(form.elements.day.value, form.elements.month.value);
+    } catch (error) {
+      status(form, error.message, true);
+      return;
+    }
+    const controls = $$("select,input,button", form);
+    controls.forEach(control => { control.disabled = true; });
+    const current = generation;
+    status(form, "Salvando…");
+    try {
+      const filters = new URLSearchParams({ id: "eq." + person.id, updated_at: "eq." + person.updated_at, select: "id" });
+      const saved = await api.request("profiles?" + filters, {
+        method: "PATCH", body: fields, headers: { Prefer: "return=representation" }
+      });
+      if (current !== generation) return;
+      if (!saved?.length) {
+        status(form, "O cadastro mudou. Atualize a lista antes de tentar novamente.", true);
+        return;
+      }
+      if (fields.birthday_month) birthdays.month = fields.birthday_month - 1;
+      await refreshBirthdays();
+      if (current === generation) status(form, "Aniversário salvo.");
+    } catch (_) {
+      if (current === generation) status(form, "Falha ao salvar o aniversário. Tente novamente.", true);
+    } finally {
+      if (current === generation) controls.forEach(control => { control.disabled = false; });
+    }
   }
 
   function birthdaysForMonth(month) {
@@ -2816,6 +2910,15 @@ CV.PrivacyController={build:build,init:function(){
       }).join("");
       loadPhotos(strip);
       renderBirthdayDays();
+      const form = $("[data-birthday-editor] form", section);
+      if (form) {
+        const select = form.elements.person;
+        const selected = select.value || profile().id;
+        select.innerHTML = staff.map(person =>
+          '<option value="' + esc(person.id) + '">' + esc(person.display_name) + '</option>').join("");
+        if (staff.some(person => person.id === selected)) select.value = selected;
+        fillBirthday(form);
+      }
       status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
     } catch (_) {
       if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");
@@ -2834,10 +2937,10 @@ CV.PrivacyController={build:build,init:function(){
       '<button class="ib" type="button" data-month-step="0">Hoje</button>' +
       '<button class="ib" type="button" data-month-step="1" aria-label="Próximo mês">›</button>' +
       '<button class="ib" type="button" data-vacation-refresh>Atualizar</button></div></div>' +
-      '<p class="team-status" data-team-status role="status">Carregando férias…</p>' +
       '<div class="tw" tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
       '<thead><tr>' + weekdays.map(day => '<th scope="col">' + day + "</th>").join("") +
-      "</tr></thead><tbody></tbody></table></div></div>" +
+      '</tr></thead><tbody></tbody></table></div>' +
+      '<p class="team-status" data-team-status role="status">Carregando férias…</p></div>' +
       '<div class="card" data-vacation-form hidden><h2>Novo período de férias</h2>' +
       '<form><div class="fg"><div class="fld" data-vacation-person hidden><label for="vacation-person">Pessoa</label>' +
       '<select name="user_id" id="vacation-person"></select></div>' +
@@ -2891,29 +2994,33 @@ CV.PrivacyController={build:build,init:function(){
     status(form, "");
   }
 
-  function renderVacations() {
+  function renderVacationCalendar(periods, byUser) {
     const section = sections.vacations;
     const year = vacations.month.getFullYear();
     const month = vacations.month.getMonth();
     const days = daysInMonth(year, month);
     const lead = vacations.month.getDay();
-    const byUser = new Map(vacations.people.map(person => [person.id, person.display_name]));
-    const periods = vacations.periods.filter(period => byUser.has(period.user_id));
     const today = CV.U.today();
-    const cells = Array.from({ length: Math.ceil((days + lead) / 7) * 7 }, (_, index) => {
+    const cells = Array.from({ length: 42 }, (_, index) => {
       const day = index - lead + 1;
       if (day < 1 || day > days) return '<td class="team-calendar-empty"></td>';
       const iso = dateKey(year, month, day);
       const onLeave = [...new Set(periods.filter(period => period.start_date <= iso && period.end_date >= iso)
         .map(period => period.user_id))];
       return '<td><time datetime="' + iso + '"' + (iso === today ? ' aria-current="date"' : "") + ">" + day +
-        "</time>" + (onLeave.length ? "<ul>" + onLeave.map(id => "<li>" + esc(byUser.get(id)) + "</li>").join("") + "</ul>" : "") +
-        "</td>";
+        "</time>" + (onLeave.length ? '<ul class="team-calendar-names" tabindex="0" aria-label="Pessoas de férias">' +
+          onLeave.map(id => '<li>' + esc(byUser.get(id)) + '</li>').join("") + "</ul>" : "") + "</td>";
     });
     let table = "";
     for (let i = 0; i < cells.length; i += 7) table += "<tr>" + cells.slice(i, i + 7).join("") + "</tr>";
     $("tbody", section).innerHTML = table;
+  }
 
+  function renderVacations() {
+    const section = sections.vacations;
+    const byUser = new Map(vacations.people.map(person => [person.id, person.display_name]));
+    const periods = vacations.periods.filter(period => byUser.has(period.user_id));
+    renderVacationCalendar(periods, byUser);
     const panel = $("[data-vacation-form]", section);
     const form = $("form", panel);
     panel.hidden = !canEdit(profile().id);
@@ -2942,9 +3049,13 @@ CV.PrivacyController={build:build,init:function(){
     const current = generation;
     const year = vacations.month.getFullYear();
     const month = vacations.month.getMonth();
-    $("[data-vacation-month]", section).textContent = CV.U.cap(months[month]) + " de " + year;
-    $("tbody", section).replaceChildren();
-    $("[data-vacation-periods]", section).hidden = true;
+    const heading = $("[data-vacation-month]", section);
+    const title = CV.U.cap(months[month]) + " de " + year;
+    if (heading.textContent !== title) {
+      heading.textContent = title;
+      renderVacationCalendar([], new Map());
+      $("[data-vacation-periods]", section).hidden = true;
+    }
     status(section, "Carregando férias…");
     const first = dateKey(year, month, 1);
     const last = dateKey(year, month, daysInMonth(year, month));
@@ -3449,12 +3560,7 @@ CV.PrivacyController={build:build,init:function(){
     const data = new FormData(form);
     const name = data.get("display_name").trim();
     if (!name) throw new Error("Informe o nome da pessoa.");
-    const day = Number(data.get("birthday_day")) || null;
-    const month = Number(data.get("birthday_month")) || null;
-    if ((day || month) && (!month || !day || day > new Date(2000, month, 0).getDate())) {
-      throw new Error("Informe um dia e um mês de aniversário válidos.");
-    }
-    return { display_name: name, birthday_month: month, birthday_day: day };
+    return { display_name: name, ...CV.U.birthdayFields(data.get("birthday_day"), data.get("birthday_month")) };
   }
 
   function setStatus(container, message, failed = false) {

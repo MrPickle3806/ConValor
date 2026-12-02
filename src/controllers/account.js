@@ -51,12 +51,7 @@
     const data = new FormData(form);
     const name = data.get("display_name").trim();
     if (!name) throw new Error("Informe o nome da pessoa.");
-    const day = Number(data.get("birthday_day")) || null;
-    const month = Number(data.get("birthday_month")) || null;
-    if ((day || month) && (!month || !day || day > new Date(2000, month, 0).getDate())) {
-      throw new Error("Informe um dia e um mês de aniversário válidos.");
-    }
-    return { display_name: name, birthday_month: month, birthday_day: day };
+    return { display_name: name, ...CV.U.birthdayFields(data.get("birthday_day"), data.get("birthday_month")) };
   }
 
   function setStatus(container, message, failed = false) {
