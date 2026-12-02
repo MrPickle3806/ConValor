@@ -7,7 +7,7 @@ Ferramenta de apoio operacional à confirmação de recebíveis (FIDC). O menu l
 1. Instale Node.js 24.15 ou posterior da série 24 e Python 3. Execute `npm ci`.
 2. Para trabalhar a partir do código-fonte, execute `python3 -m http.server 3000` e abra `http://localhost:3000/app.html`.
 3. Execute `npm test`. O build com `npm run build` gera os arquivos autossuficientes `dist/index.html` e `dist/convalor.html`.
-4. Para atualizar o HTML da raiz servido pelo GitHub Pages, gere-o com `npm run build -- --publish` e inclua `index.html` no commit.
+4. Para atualizar o HTML da raiz servido pelo GitHub Pages, gere-o com `npm run build -- --publish` usando a configuração da área compartilhada abaixo. Inclua `index.html` no commit.
 
 O servidor opcional de IA é iniciado com `npm run server` e usa `ANTHROPIC_API_KEY` no ambiente do servidor. O build aceita `--ai-origin` para liberar a origem desse servidor.
 

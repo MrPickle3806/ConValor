@@ -2,10 +2,12 @@
 
 O Supabase armazena perfis, horários de almoço, férias, fotos e a movimentação de canhotos. O repositório GitHub contém o código e o build do painel. Os registros da equipe ficam no projeto Supabase.
 
+O projeto **ConValor**, na organização **Confirmação**, já recebeu as migrações e a função de convite. O build de revisão aponta para ele. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
+
 ## Configurar o projeto
 
 1. Crie ou selecione o projeto Supabase da equipe. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up** para trabalhar com convites.
-2. Em **Authentication → URL Configuration**, informe a URL completa do painel em **Site URL**, incluindo o caminho do repositório se estiver no GitHub Pages. Cadastre URLs adicionais exatas em **Redirect URLs** quando usar outros ambientes.
+2. Em **Authentication → URL Configuration**, configure a **Site URL** com a URL completa do painel. Para este repositório, use `https://mrpickle3806.github.io/ConValor/`. Cadastre URLs adicionais exatas em **Redirect URLs** quando usar outros ambientes.
 3. Aplique as migrações e publique a função de convite.
 
    ```sh
