@@ -35,57 +35,80 @@
 }
 
 .team-birthday-greeting {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-inline-start: 3px solid var(--ac);
-  border-radius: 8px;
-  background: var(--s2);
+  display: grid;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 28px);
+  border-inline-start: 4px solid var(--ac);
   overflow-wrap: anywhere;
 }
 
-.team-birthday-greeting p,
-.team-vacation-wishes p {
+.team-birthday-greeting h2 {
+  font-size: 1rem;
+  margin-bottom: 6px;
+}
+
+.team-birthday-greeting p {
   margin: 0;
+  font-size: 1rem;
 }
 
 .team-birthday-wish {
-  color: var(--pr);
-}
-
-.team-birthday-greeting p + p,
-.team-vacation-wishes p + p {
-  margin-top: 6px;
-}
-
-.team-vacation-popup {
-  position: fixed;
-  z-index: 30;
-  inset-inline-end: 16px;
-  inset-block-end: calc(80px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: max-content;
-  max-width: min(22rem, calc(100vw - 32px));
-  padding: 6px;
-  border: 1px solid var(--bo);
-  border-inline-start: 3px solid var(--ac);
+  padding: 14px 16px;
   border-radius: 10px;
-  background: var(--sf);
-  box-shadow: var(--sh);
+  background: var(--s2);
 }
 
-.team-vacation-wishes {
-  padding: 10px 6px;
-  max-height: 40vh;
-  overflow: auto;
+.team-birthday-greeting .team-birthday-name,
+.team-birthday-wish strong {
+  color: var(--pr);
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.team-birthday-greeting time {
+  color: var(--mu);
+}
+
+.team-vacation-overview {
+  align-items: start;
+}
+
+.team-vacation-current {
+  margin-bottom: 16px;
+  padding: 12px;
+  border-inline-start: 3px solid var(--ac);
+  border-radius: 8px;
+  background: var(--s2);
+}
+
+.team-vacation-summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.team-vacation-summary-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  padding: 8px 0;
   overflow-wrap: anywhere;
-  font-weight: 600;
 }
 
-.team-vacation-popup button {
-  flex: none;
-  font-size: 1.25rem;
+.team-vacation-summary-list li + li {
+  border-block-start: 1px solid var(--bo);
+}
+
+.team-vacation-summary-list span {
+  color: var(--mu);
+}
+
+[data-vacation-upcoming] .team-vacation-summary-list {
+  max-height: 19rem;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 .team-lunch {
