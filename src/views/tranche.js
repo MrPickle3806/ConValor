@@ -1,0 +1,12 @@
+(function(CV){"use strict";var U=CV.U,$=U.$,esc=U.esc;
+/* View: aba Tempo na Tranche. */
+var LAB={normal:["Normal","DENTRO DO ESPERADO","var(--ok)"],atencao:["Atenção","ATENÇÃO","var(--wn)"],suspeito:["Suspeito","SUSPEITA","var(--rd)"]};
+CV.TrancheView={LAB:LAB,
+ read:function(){var v=function(i){return $("#"+i).value.trim()};return{em:$("#z_em").value,rf:$("#z_rf").value,lim:v("z_lim"),nf:v("z_nf"),ac:v("z_ac"),as:v("z_as"),km:v("z_km")}},
+ readReg:function(){var v=function(i){return $("#"+i).value.trim()};return{ced:v("z_ced"),cod:v("z_cod"),sac:v("z_sac"),ob:v("z_ob"),qd:$("#z_qd").value,ag:$("#z_ag").checked}},
+ clearReg:function(){["z_ced","z_cod","z_sac","z_ob","z_qd"].forEach(function(i){$("#"+i).value=""})},
+ busy:function(b){$("#z_go").disabled=b},
+ result:function(o){var c=LAB[o.nv],mp=o.ac&&o.as?' <a href="https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(o.ac)+"&destination="+encodeURIComponent(o.as)+'&travelmode=driving" target="_blank" rel="noopener" style="color:var(--ac)">Abrir rota no Google Maps</a>':"";
+  var rt=o.rt,rh=rt?'<ul class="fl"><li><span class="pt z">Rota</span><span>'+Math.round(rt.km)+" km · ~"+rt.h.toFixed(1).replace(".",",")+" h de direção (caminhão) · ~"+o.via+" dia(s) de viagem; com carregamento e descarga, ~"+o.esp+" dia(s)."+(rt.manual?" (distância informada)":"")+(rt.aprox?" (linha reta × 1,3, serviço de rotas indisponível)":"")+mp+"</span></li></ul>":"";
+  $("#z_out").innerHTML='<div class="res"><div class="rr"><div class="gauge" style="--p:'+Math.min(100,Math.round(o.dias/o.lim*100))+";--c:"+c[2]+'"><b>'+o.dias+'</b></div><div style="flex:1;min-width:220px"><div class="mu">dias corridos: '+U.fd(U.parseDate(o.em))+" → "+U.fd(U.parseDate(o.ref))+'</div><div class="alert" style="--c:'+c[2]+';margin:8px 0 0"><b>'+c[1]+"</b>"+o.msgs.map(function(m){return'<p style="margin:6px 0 0">'+esc(m)+"</p>"}).join("")+"</div></div></div>"+rh+(o.note?'<p class="mu">'+esc(o.note)+"</p>":"")+'<p class="mu"><b>Estimativa, não garantia.</b> Premissas: limite de '+o.lim+" dias; "+(rt?"caminhão = tempo de carro × "+CV.Config.RULES.transporte.fatorCaminhao.valor+", "+CV.Config.RULES.transporte.horasDiretasPorDia.valor+" h de direção por dia, +"+CV.Config.RULES.transporte.diasCarregamentoDescarga.valor+" dia(s) de carregamento e descarga; ":"sem rota; ")+"parâmetros padrão ainda pendentes de validação documental (veja docs/REGRAS.md).</p>"+"</div>"}
+};})(window.CV);

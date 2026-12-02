@@ -1,0 +1,383 @@
+(function (CV) {
+  "use strict";
+
+  const api = CV.TeamApi;
+  const { $, esc } = CV.U;
+  const roles = {
+    admin: "Administrador",
+    manager: "Gestor",
+    member: "Equipe",
+    viewer: "Consulta"
+  };
+  const profileFields = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at";
+  const pageSize = 50;
+  const photoTypes = ["image/jpeg", "image/png", "image/webp"];
+  const status = '<p class="account-status" data-account-status role="status"></p>';
+  let account;
+  let administration;
+  let accountKey;
+  let resetMode = false;
+  let resetEmail = "";
+  let adminId;
+  let selection;
+  let listRequest = 0;
+  let page = 0;
+  let profiles = [];
+
+  function roleOptions(selected) {
+    return Object.entries(roles).map(([value, label]) =>
+      `<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`
+    ).join("");
+  }
+
+  function profileFieldsHtml(prefix, profile = {}) {
+    const { display_name, role = "member", birthday_month, birthday_day } = profile;
+    const ownProfile = profile.id === adminId && !!adminId;
+    return `<div class="fg">
+      <div class="fld"><label for="${prefix}-name">Nome</label>
+        <input id="${prefix}-name" name="display_name" value="${esc(display_name)}" maxlength="100" required></div>
+      <div class="fld"><label for="${prefix}-role">Perfil de acesso</label>
+        <select id="${prefix}-role" name="role" ${ownProfile ? "disabled" : ""}>${roleOptions(role)}</select></div>
+    </div>
+    <div class="account-birthday">
+      <div class="fld"><label for="${prefix}-day">Dia do aniversário</label>
+        <input id="${prefix}-day" name="birthday_day" value="${esc(birthday_day)}" type="number" min="1" max="31" step="1"></div>
+      <div class="fld"><label for="${prefix}-month">Mês do aniversário</label>
+        <input id="${prefix}-month" name="birthday_month" value="${esc(birthday_month)}" type="number" min="1" max="12" step="1"></div>
+    </div>`;
+  }
+
+  function readProfile(form) {
+    const data = new FormData(form);
+    const name = data.get("display_name").trim();
+    if (!name) throw new Error("Informe o nome da pessoa.");
+    const day = Number(data.get("birthday_day")) || null;
+    const month = Number(data.get("birthday_month")) || null;
+    if ((day || month) && (!month || !day || day > new Date(2000, month, 0).getDate())) {
+      throw new Error("Informe um dia e um mês de aniversário válidos.");
+    }
+    return { display_name: name, birthday_month: month, birthday_day: day };
+  }
+
+  function setStatus(container, message, failed = false) {
+    const feedback = $("[data-account-status]", container);
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle("account-error", failed);
+  }
+
+  function bindForm(form, submit) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (form.hasAttribute("aria-busy")) return;
+      const buttons = CV.U.$$("button:not(:disabled)", form);
+      buttons.forEach((button) => { button.disabled = true; });
+      form.setAttribute("aria-busy", "true");
+      setStatus(form, "Aguarde…");
+      try {
+        setStatus(form, await submit(form) || "");
+      } catch (error) {
+        setStatus(form, error.message || "Não foi possível concluir a operação.", true);
+      } finally {
+        buttons.forEach((button) => { button.disabled = false; });
+        form.removeAttribute("aria-busy");
+      }
+    });
+  }
+
+  function renderAccount(force = false) {
+    const session = api.session;
+    const mode = !api.configured() ? "off" : api.recoveryPending ? "password" :
+      session ? "connected" : resetMode ? "reset" : "login";
+    const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
+      session?.profile.role, api.lastError]);
+    if (!force && accountKey === key) return;
+    accountKey = key;
+
+    if (mode === "off") {
+      account.innerHTML = '<div class="card account-card"><h2>Acesso compartilhado</h2>' +
+        '<p class="sub">Peça a um administrador para configurar a conexão do ConValor com o Supabase.</p></div>';
+      return;
+    }
+
+    if (mode === "connected") {
+      resetMode = false;
+      resetEmail = "";
+      account.innerHTML = `<div class="card account-card">
+        <h2>${esc(session.profile.display_name)}</h2>
+        <p class="sub"><span>${esc(session.user.email)}</span> · ${esc(roles[session.profile.role])}</p>
+        <form><button type="submit" class="btn sc">Sair da conta</button>${status}</form>
+      </div>`;
+      bindForm($("form", account), () => api.signOut());
+      return;
+    }
+
+    if (mode === "password") {
+      account.innerHTML = `<div class="card account-card"><h2>Definir senha</h2>
+        <form class="account-stack">
+          <div class="fld"><label for="account-new-password">Nova senha</label>
+            <input id="account-new-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+          <div class="fld"><label for="account-confirm-password">Confirme a senha</label>
+            <input id="account-confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+          <p class="mu">Use pelo menos 8 caracteres.</p>
+          <div class="account-actions"><button type="submit" class="btn">Salvar senha</button></div>
+          ${status}
+        </form></div>`;
+      bindForm($("form", account), async (form) => {
+        const data = new FormData(form);
+        if (data.get("password") !== data.get("confirm")) throw new Error("As senhas devem ser iguais.");
+        await api.setPassword(data.get("password"));
+        CV.Bus.emit("toast", "Senha definida.");
+      });
+      setStatus(account, api.lastError || "", !!api.lastError);
+      return;
+    }
+
+    const isReset = mode === "reset";
+    account.innerHTML = `<div class="card account-card">
+      <h2>${isReset ? "Redefinir senha" : "Entrar"}</h2>
+      <form class="account-stack">
+        <div class="fld"><label for="account-email">E-mail</label>
+          <input id="account-email" name="email" type="email" autocomplete="username" maxlength="254"
+            value="${esc(resetEmail)}" required></div>
+        ${isReset ? "" : `<div class="fld"><label for="account-password">Senha</label>
+          <input id="account-password" name="password" type="password" autocomplete="current-password" required></div>`}
+        <div class="account-actions">
+          <button type="submit" class="btn">${isReset ? "Enviar link" : "Entrar"}</button>
+          <button type="button" class="btn sc" data-account-reset>${isReset ? "Voltar" : "Esqueci a senha"}</button>
+        </div>
+        ${status}
+      </form>
+    </div>`;
+    $("[data-account-reset]", account).onclick = () => {
+      resetEmail = $("#account-email", account).value;
+      resetMode = !isReset;
+      renderAccount(true);
+      $("#account-email", account).focus();
+    };
+    bindForm($("form", account), async (form) => {
+      const data = new FormData(form);
+      const email = data.get("email").trim();
+      if (isReset) {
+        await api.requestPasswordReset(email);
+        return "Se houver uma conta para esse e-mail, você receberá um link para redefinir a senha.";
+      }
+      await api.signIn(email, data.get("password"));
+    });
+    setStatus(account, api.lastError || "", !!api.lastError);
+  }
+
+  function profileQuery(filters) {
+    return "profiles?" + new URLSearchParams({ select: profileFields, ...filters });
+  }
+
+  async function loadProfiles(nextPage, selectedId) {
+    const request = ++listRequest;
+    const results = $(".account-profiles", administration);
+    if (!results) return;
+    setStatus(results, "Carregando cadastros…");
+    try {
+      const rows = await api.request(profileQuery({
+        order: "display_name.asc,id.asc",
+        limit: String(pageSize + 1),
+        offset: String(nextPage * pageSize)
+      }));
+      if (request !== listRequest) return;
+      page = nextPage;
+      profiles = rows.slice(0, pageSize);
+      const table = profiles.map((profile) => `<tr>
+        <td><strong>${esc(profile.display_name)}</strong></td>
+        <td>${esc(roles[profile.role])}</td>
+        <td>${profile.active ? "Ativo" : "Inativo"}</td>
+        <td><button type="button" class="btn sc" data-profile-id="${esc(profile.id)}"
+          aria-label="Editar cadastro de ${esc(profile.display_name)}">Editar</button></td>
+      </tr>`).join("");
+      $(".account-profile-table", results).innerHTML = profiles.length ? `<div class="tw">
+        <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Acesso</th>
+          <th scope="col">Situação</th><th scope="col">Cadastro</th></tr></thead>
+          <tbody>${table}</tbody></table></div>`
+        : '<p class="mu">Nenhum cadastro nesta página.</p>';
+      $("[data-previous]", results).disabled = page === 0;
+      $("[data-next]", results).disabled = rows.length <= pageSize;
+      setStatus(results, "");
+      if (selectedId) {
+        const selected = profiles.find((profile) => profile.id === selectedId);
+        if (selected) renderEditor(selected);
+      }
+    } catch (error) {
+      if (request === listRequest) setStatus(results, error.message, true);
+    }
+  }
+
+  async function saveProfile(form, original) {
+    const changes = readProfile(form);
+    const actor = adminId;
+    if (original.id !== actor) {
+      changes.role = form.elements.role.value;
+      changes.active = form.elements.active.checked;
+    }
+    const file = form.elements.photo.files[0];
+    const remove = form.elements.remove_photo?.checked;
+    if (file && remove) throw new Error("Escolha uma ação para a foto.");
+    if (file && (!photoTypes.includes(file.type) || file.size > 3 * 1024 * 1024 || file.size === 0)) {
+      throw new Error("Selecione um arquivo JPEG, PNG ou WebP de até 3 MB.");
+    }
+    if (file) changes.photo_path = await api.uploadPhoto(original.id, file);
+    if (remove) changes.photo_path = null;
+    if (actor !== adminId) return;
+
+    const sameProfile = { id: "eq." + original.id };
+    let latest;
+    try {
+      const [saved] = await api.request(profileQuery({
+        ...sameProfile, updated_at: "eq." + original.updated_at
+      }), { method: "PATCH", body: changes, headers: { Prefer: "return=representation" } });
+      if (!saved) throw new Error("O cadastro foi alterado em outra sessão. Atualize a lista e abra o cadastro novamente.");
+      latest = saved;
+    } catch (error) {
+      if (file && actor === adminId) {
+        // A confirmação da gravação pode se perder na rede. Consulte o cadastro antes de excluir a imagem.
+        try {
+          const [current] = await api.request(profileQuery(sameProfile));
+          if (current && current.photo_path !== changes.photo_path) await api.removePhoto(changes.photo_path);
+        } catch {
+          // Mantenha a imagem se não for possível confirmar qual arquivo o cadastro usa.
+        }
+      }
+      throw error;
+    }
+
+    let message = "Cadastro atualizado.";
+    if (actor !== adminId) return;
+    if ((file || remove) && original.photo_path && original.photo_path !== latest.photo_path) {
+      try {
+        await api.removePhoto(original.photo_path);
+      } catch {
+        message = "Cadastro atualizado. A foto anterior permanece no armazenamento.";
+      }
+    }
+    if (actor !== adminId) return;
+    if (original.id === actor) await api.reloadProfile();
+    if (actor === adminId && selection === original.id && form.isConnected) {
+      renderEditor(latest);
+      setStatus($(".account-editor", administration), message);
+      await loadProfiles(page);
+    }
+  }
+
+  function renderEditor(profile) {
+    selection = profile.id;
+    const editor = $(".account-editor", administration);
+    editor.hidden = false;
+    editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Editar cadastro</h2>
+      <form>
+        ${profileFieldsHtml("edit-profile", profile)}
+        <div class="account-stack">
+          <label class="chk"><input type="checkbox" name="active" ${profile.active ? "checked" : ""}
+            ${profile.id === adminId ? "disabled" : ""}> Conta ativa</label>
+          <div class="account-photo">
+            <div data-profile-photo class="account-avatar">${esc(profile.display_name.charAt(0).toUpperCase())}</div>
+            <div class="fld"><label for="edit-profile-photo">Foto do perfil</label>
+              <input type="file" id="edit-profile-photo" name="photo" accept="image/jpeg,image/png,image/webp">
+              <small class="mu">JPEG, PNG ou WebP de até 3 MB.</small>
+            </div>
+          </div>
+          ${profile.photo_path ? '<label class="chk"><input type="checkbox" name="remove_photo"> Remover a foto atual</label>' : ""}
+          <div class="account-actions">
+            <button type="submit" class="btn">Salvar cadastro</button>
+            <button type="button" class="btn sc" data-close-profile>Fechar</button>
+          </div>
+          ${status}
+        </div>
+      </form>`;
+    if (profile.photo_path) {
+      const avatar = $("[data-profile-photo]", editor);
+      api.signedPhoto(profile.photo_path).then((url) => {
+        if (!url || !avatar.isConnected) return;
+        const img = document.createElement("img");
+        img.alt = "Foto de " + profile.display_name;
+        img.src = url;
+        img.onload = () => avatar.replaceChildren(img);
+      }).catch(() => {});
+    }
+    $("[data-close-profile]", editor).onclick = () => {
+      selection = null;
+      editor.hidden = true;
+      CV.U.$$("[data-profile-id]", administration)
+        .find((button) => button.dataset.profileId === profile.id)?.focus();
+    };
+    bindForm($("form", editor), (form) => saveProfile(form, profile));
+    $("#account-editor-title", editor).focus();
+  }
+
+  function renderAdministration() {
+    const session = api.session;
+    const canManage = !api.recoveryPending && session?.profile.active && session.profile.role === "admin";
+    const id = canManage ? session.profile.id : null;
+    if (id === adminId) return;
+    adminId = id;
+    selection = null;
+    listRequest++;
+    if (!id) {
+      administration.innerHTML = '<div class="card"><h2>Administração</h2>' +
+        '<p class="sub">Entre com uma conta de administrador para gerenciar os cadastros.</p>' +
+        '<a class="btn" href="#/conta">Ir para minha conta</a></div>';
+      return;
+    }
+
+    administration.innerHTML = `<details class="card account-invite">
+      <summary>Convidar pessoa</summary>
+      <form>
+        <div class="fld"><label for="invite-email">E-mail</label>
+          <input id="invite-email" name="email" type="email" maxlength="254" required></div>
+        ${profileFieldsHtml("invite-profile")}
+        <div class="account-actions"><button type="submit" class="btn">Enviar convite</button></div>
+        ${status}
+      </form>
+    </details>
+    <div class="card account-profiles">
+      <div class="account-toolbar"><h2>Cadastros</h2><button type="button" class="btn sc" data-refresh>Atualizar</button></div>
+      <div class="account-profile-table"></div>
+      <div class="account-actions" aria-label="Páginas dos cadastros">
+        <button type="button" class="btn sc" data-previous disabled>Anterior</button>
+        <button type="button" class="btn sc" data-next disabled>Próxima</button>
+      </div>
+      ${status}
+    </div>
+    <div class="card account-editor" hidden></div>`;
+
+    bindForm($("form", administration), async (form) => {
+      await api.invite({
+        ...readProfile(form),
+        email: form.elements.email.value.trim(),
+        role: form.elements.role.value
+      });
+      form.reset();
+      if (id === adminId) await loadProfiles(0);
+      return "Convite enviado por e-mail.";
+    });
+    $("[data-refresh]", administration).onclick = () => loadProfiles(page, selection);
+    $("[data-previous]", administration).onclick = () => loadProfiles(page - 1);
+    $("[data-next]", administration).onclick = () => loadProfiles(page + 1);
+    $(".account-profile-table", administration).onclick = (event) => {
+      if ($(".account-editor form[aria-busy]", administration)) return;
+      const button = event.target.closest("[data-profile-id]");
+      const profile = profiles.find((item) => item.id === button?.dataset.profileId);
+      if (profile) renderEditor(profile);
+    };
+    loadProfiles(0);
+  }
+
+  CV.AccountController = {
+    init() {
+      account = $("#v-account");
+      administration = $("#v-administration");
+      CV.Bus.on("route:account", () => renderAccount());
+      CV.Bus.on("route:administration", renderAdministration);
+      CV.Bus.on("team:session", () => {
+        renderAccount();
+        if (!administration.hidden || adminId) renderAdministration();
+      });
+    }
+  };
+})(window.CV);

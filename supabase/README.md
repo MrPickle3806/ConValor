@@ -1,0 +1,58 @@
+# Banco compartilhado do ConValor
+
+O Supabase armazena perfis, horários de almoço, férias, fotos e a movimentação de canhotos. O repositório GitHub contém o código e o build do painel. Os registros da equipe ficam no projeto Supabase.
+
+O projeto **ConValor**, na organização **Confirmação**, já recebeu as migrações e a função de convite. O build de revisão aponta para ele. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
+
+## Configurar o projeto
+
+1. Crie ou selecione o projeto Supabase da equipe. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up** para trabalhar com convites.
+2. Em **Authentication → URL Configuration**, configure a **Site URL** com a URL completa do painel. Para este repositório, use `https://mrpickle3806.github.io/ConValor/`. Cadastre URLs adicionais exatas em **Redirect URLs** quando usar outros ambientes.
+3. Aplique as migrações e publique a função de convite.
+
+   ```sh
+   supabase link --project-ref ID_DO_PROJETO
+   supabase db push
+   supabase functions deploy invite-member --no-verify-jwt
+   ```
+
+   A função usa a Site URL para os convites. Se precisar de outro destino já permitido no Auth, configure a variável de ambiente `CONVALOR_REDIRECT_URL` na função. O cliente envia o token da sessão, que a função verifica no Auth antes de consultar o perfil e convidar por e-mail. As credenciais do servidor são fornecidas pelo Supabase à função.
+
+4. Envie o primeiro convite pela tela **Authentication → Users** do Supabase. Copie o UUID da conta criada e execute no SQL Editor, substituindo os valores de exemplo.
+
+   ```sql
+   insert into public.profiles (id, display_name, role)
+   values ('ID_DA_CONTA', 'Nome do administrador', 'admin');
+   ```
+
+   Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. O perfil nasce junto com a conta. Para reenviar um convite que já tem conta criada, consulte **Authentication → Users** no Supabase. Para enviar convites a endereços da equipe em produção, configure um servidor SMTP no Supabase Auth.
+
+5. Gere o painel com a URL e a chave **publishable** (ou a chave legada **anon**). `--publish` atualiza o `index.html` da raiz para o GitHub Pages.
+
+   ```sh
+   npm ci
+   npm run build -- --supabase-url https://ID_DO_PROJETO.supabase.co --supabase-key sb_publishable_EXEMPLO --publish
+   ```
+
+   Mantenha a chave `service_role` no ambiente do servidor.
+
+## Permissões e registros
+
+| Perfil | Permissões |
+| --- | --- |
+| Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, movimenta canhotos e consulta relatórios. |
+| Gestor | Edita a grade e as férias da equipe, movimenta canhotos e consulta relatórios. |
+| Equipe | Edita os próprios horários e férias, movimenta canhotos e consulta relatórios. |
+| Consulta | Consulta a grade, as férias, os aniversários e os canhotos. |
+
+Use a desativação de perfil para remover o acesso de quem saiu da equipe e preservar o histórico dos canhotos. A regra do banco vale para acessos diretos à API e assinaturas da grade. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
+
+Uma baixa entra no relatório no momento em que o canhoto é marcado como baixado. O banco guarda a data e a hora, a observação e a identificação de quem realizou cada etapa. O período do relatório segue o horário de São Paulo. Cada combinação de cedente e referência identifica um canhoto, ignorando maiúsculas e minúsculas.
+
+## Verificar em ambiente local
+
+Na raiz do projeto, com Supabase CLI e Docker disponíveis, execute `supabase start` e `supabase test db`. O comando `supabase status` indica a URL e a chave pública do serviço local. O Studio local fica em `http://127.0.0.1:54323` e a caixa de e-mail de teste em `http://127.0.0.1:54324`.
+
+Configure o painel local com a chave pública e a URL local informadas pela CLI. Use a porta `3000` ou adicione a URL de desenvolvimento ao Auth. Com duas contas em navegadores ou perfis distintos, deixe a grade aberta nos dois e altere um horário. Depois, confirme que a segunda sessão recebe a atualização, que o acesso de consulta apenas lê e que a conta da equipe pode editar seu horário e suas férias.
+
+O backup Git protege a versão do código. Para recuperar registros operacionais depois da ativação, configure backups e retenção no projeto Supabase.

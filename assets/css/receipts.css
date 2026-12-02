@@ -1,0 +1,64 @@
+#v-receipts .receipt-actions,
+#v-receipts .receipt-heading,
+#v-receipts .receipt-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#v-receipts .receipt-heading {
+  justify-content: space-between;
+}
+
+#v-receipts .receipt-filter {
+  align-items: end;
+}
+
+#v-receipts .receipt-actions,
+#v-receipts .receipt-result {
+  margin-top: 12px;
+}
+
+#v-receipts .receipt-result:empty {
+  margin-top: 0;
+}
+
+#v-receipts button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+#v-receipts .receipt-reference {
+  color: var(--tx);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+}
+
+#v-receipts .receipt-history {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+#v-receipts .receipt-history li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bo);
+}
+
+#v-receipts h2,
+#v-receipts th,
+#v-receipts td,
+#v-receipts p,
+#v-receipts .mu {
+  overflow-wrap: anywhere;
+}
+
+#v-receipts .receipt-history p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+#v-receipts textarea {
+  min-height: 64px;
+}

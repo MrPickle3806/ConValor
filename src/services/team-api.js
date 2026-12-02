@@ -1,0 +1,414 @@
+(function (CV) {
+  "use strict";
+
+  const BUCKET = "profile-photos";
+  const REQUEST_TIMEOUT_MS = 12000;
+  const PHOTO_LIMIT = 3 * 1024 * 1024;
+  const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+  const PROFILE_FIELDS = "id,display_name,role,birthday_month,birthday_day,photo_path,active";
+  const CALLBACK_FIELDS = [
+    "access_token", "refresh_token", "token_type", "expires_in", "expires_at",
+    "provider_token", "provider_refresh_token", "error", "error_code", "error_description", "type"
+  ];
+  let client;
+  let boot;
+  let ready = false;
+  let sessionStore;
+  let pendingUser;
+  let pendingKey;
+  let profileRead;
+  let profileVersion = 0;
+  let authVersion = 0;
+  let channelNumber = 0;
+  const unsubscribeFunctions = new Set();
+
+  function problem(message, status, code) {
+    const error = new Error(message);
+    error.status = status;
+    error.code = code;
+    return error;
+  }
+
+  function jwtClaims(token) {
+    try {
+      const chunks = token.split(".");
+      if (chunks.length !== 3) return null;
+      const payload = window.atob(chunks[1].replace(/-/g, "+").replace(/_/g, "/"));
+      return JSON.parse(payload);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function publicKey(key) {
+    return /^sb_publishable_[A-Za-z0-9_-]+$/.test(key) || jwtClaims(key)?.role === "anon";
+  }
+
+  function configuration() {
+    const urlValue = document.querySelector('meta[name="convalor-supabase-url"]')?.content.trim();
+    const key = document.querySelector('meta[name="convalor-supabase-key"]')?.content.trim();
+    if (!urlValue || !key || !publicKey(key)) return null;
+    try {
+      const url = new URL(urlValue);
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if (url.protocol !== "https:" && !(loopback && url.protocol === "http:")) return null;
+      if (url.pathname !== "/" || url.username || url.password || url.search || url.hash) return null;
+      return { origin: url.origin, key };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  const config = configuration();
+
+  async function timedFetch(url, options = {}) {
+    const controller = new AbortController();
+    const signal = options.signal;
+    const abort = () => controller.abort(signal.reason);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      return await window.fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+
+  async function json(response) {
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  async function rest(path, accessToken, options = {}) {
+    if (!/^(?:rpc\/)?[a-z_][a-z0-9_]*(?:\?[^#]*)?$/.test(path)) {
+      throw problem("Endereço inválido para a operação.", 400);
+    }
+    const headers = new Headers(options.headers);
+    headers.set("apikey", config.key);
+    headers.set("Authorization", "Bearer " + accessToken);
+    headers.set("Accept", "application/json");
+    if (options.body != null) headers.set("Content-Type", "application/json");
+    let response;
+    try {
+      response = await timedFetch(config.origin + "/rest/v1/" + path, {
+        method: options.method || "GET",
+        headers,
+        body: options.body == null ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+        redirect: "error",
+        cache: "no-store"
+      });
+    } catch (_) {
+      throw problem("Não foi possível conectar ao servidor. Tente novamente.", 503);
+    }
+    let payload;
+    try {
+      payload = await json(response);
+    } catch (_) {
+      throw problem("O servidor devolveu uma resposta inválida.", response.status);
+    }
+    if (response.ok) return payload;
+    const message = response.status === 401 ? "Sua sessão expirou. Entre novamente."
+      : response.status === 403 ? "Seu perfil não tem permissão para esta operação."
+      : "Não foi possível concluir a operação.";
+    const domainError = ["22023", "40001", "P0001", "P0002"].includes(payload?.code);
+    throw problem(domainError && payload.message ? payload.message : message, response.status, payload?.code);
+  }
+
+  function authProblem(error, fallback) {
+    const messages = {
+      invalid_credentials: "E-mail ou senha incorretos.",
+      email_not_confirmed: "Confirme seu e-mail antes de entrar.",
+      weak_password: "Escolha uma senha que atenda aos requisitos do projeto.",
+      same_password: "Escolha uma senha diferente da anterior.",
+      over_email_send_rate_limit: "Aguarde um pouco antes de solicitar outro e-mail.",
+      otp_expired: "O link expirou. Solicite um novo link para continuar."
+    };
+    return problem(messages[error?.code] || fallback, error?.status, error?.code);
+  }
+
+  function callbackInfo() {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const fields = ["access_token", "error", "error_code", "error_description"];
+    const matches = fields.some(field => fragment.has(field) || url.searchParams.has(field));
+    if (!matches) return null;
+    const type = fragment.get("type") || url.searchParams.get("type");
+    return { password: type === "invite" || type === "recovery" };
+  }
+
+  function finishCallback() {
+    const url = new URL(window.location.href);
+    CALLBACK_FIELDS.forEach(field => url.searchParams.delete(field));
+    url.hash = "/conta";
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  function setPending(userId) {
+    pendingUser = userId;
+    try {
+      if (userId) sessionStore?.setItem(pendingKey, userId);
+      else sessionStore?.removeItem(pendingKey);
+    } catch (_) {
+      // A sessão em memória continua válida quando o navegador bloqueia o armazenamento.
+    }
+  }
+
+  function publish(session, error = null) {
+    if (!session || api.session?.user.id !== session.user.id) {
+      unsubscribeFunctions.forEach(unsubscribe => unsubscribe());
+    }
+    api.session = session;
+    api.recoveryPending = !!session && pendingUser === session.user.id;
+    api.lastError = error;
+    CV.Bus.emit("team:session", session);
+  }
+
+  async function loadProfile(authSession, callbackError = null) {
+    if (!authSession) {
+      profileVersion++;
+      profileRead = null;
+      publish(null, callbackError);
+      return null;
+    }
+    if (profileRead?.token === authSession.access_token) return profileRead.promise;
+    if (api.session && api.session.user.id !== authSession.user.id) publish(null);
+    const version = ++profileVersion;
+    const promise = (async () => {
+      const user = authSession.user;
+      try {
+        const subject = jwtClaims(authSession.access_token)?.sub;
+        if (!subject || subject !== user?.id) throw problem("Sua sessão é inválida. Entre novamente.", 401);
+        // O PostgREST valida a assinatura e usa o mesmo titular para aplicar as regras de acesso.
+        const profiles = await rest("profiles?select=" + PROFILE_FIELDS + "&id=eq." + encodeURIComponent(user.id), authSession.access_token);
+        if (version !== profileVersion) return null;
+        const profile = profiles?.[0];
+        if (!profile?.active) {
+          publish(null, "Sua conta precisa de um convite ativo do administrador do ConValor.");
+          return null;
+        }
+        const session = { user, profile };
+        publish(session, callbackError);
+        return session;
+      } catch (error) {
+        if (version === profileVersion) publish(null, error.message);
+        return null;
+      }
+    })();
+    profileRead = { token: authSession.access_token, promise };
+    try {
+      return await promise;
+    } finally {
+      if (profileRead?.promise === promise) profileRead = null;
+    }
+  }
+
+  function authChanged(event, session) {
+    if (!ready || event === "INITIAL_SESSION") return;
+    const version = ++authVersion;
+    if (event === "SIGNED_OUT") {
+      setPending(null);
+      void loadProfile(null);
+      return;
+    }
+    if (event === "PASSWORD_RECOVERY" && session) setPending(session.user.id);
+    if (event === "TOKEN_REFRESHED" && api.session?.user.id === session?.user.id) return;
+    // O SDK mantém um lock durante a notificação. Consultas devem ocorrer fora dela.
+    setTimeout(() => {
+      if (version === authVersion) void loadProfile(session);
+    }, 0);
+  }
+
+  async function initialize() {
+    if (!api.configured()) return;
+    const callback = callbackInfo();
+    let callbackError = null;
+    try {
+      const keyPrefix = "convalor-auth:" + new URL(config.origin).host + window.location.pathname;
+      let storageKey = keyPrefix;
+      try {
+        sessionStore = window.sessionStorage;
+        // O SDK usa esse identificador no BroadcastChannel. Sessões de abas diferentes têm chaves próprias.
+        const tabKey = keyPrefix + ":tab";
+        const tab = sessionStore.getItem(tabKey) || window.crypto.randomUUID();
+        sessionStore.setItem(tabKey, tab);
+        storageKey += ":" + tab;
+        pendingKey = storageKey + ":password";
+        pendingUser = sessionStore.getItem(pendingKey);
+      } catch (_) {
+        sessionStore = undefined;
+      }
+      client = window.supabase.createClient(config.origin, config.key, {
+        auth: {
+          storage: sessionStore,
+          storageKey,
+          persistSession: !!sessionStore,
+          flowType: "implicit",
+          detectSessionInUrl: !!callback
+        },
+        global: { fetch: timedFetch }
+      });
+      client.auth.onAuthStateChange(authChanged);
+      const initial = await client.auth.initialize();
+      if (initial.error) {
+        callbackError = authProblem(initial.error, "Este link é inválido ou expirou. Solicite um novo link.").message;
+      }
+      const { data, error } = await client.auth.getSession();
+      if (callback?.password && !initial.error && data.session) setPending(data.session.user.id);
+      if (callback) finishCallback();
+      await loadProfile(data?.session, callbackError || (error && authProblem(error, "Não foi possível restaurar a sessão. Entre novamente.").message));
+    } catch (_) {
+      if (callback) finishCallback();
+      publish(null, "Não foi possível iniciar a conexão com o ConValor.");
+    } finally {
+      ready = true;
+    }
+  }
+
+  async function requireClient() {
+    await api.start();
+    if (!client) throw problem("A conexão da equipe precisa ser configurada pelo administrador.", 503);
+    return client;
+  }
+
+  async function checkedSession(allowPasswordSetup = false) {
+    const activeClient = await requireClient();
+    const expectedUser = api.session?.user.id;
+    if (!expectedUser || (api.recoveryPending && !allowPasswordSetup)) {
+      throw problem("Entre na sua conta do ConValor para continuar.", 401);
+    }
+    const { data, error } = await activeClient.auth.getSession();
+    if (error || data?.session?.user.id !== expectedUser || api.session?.user.id !== expectedUser) {
+      throw problem("Sua sessão expirou. Entre novamente.", 401);
+    }
+    return data.session;
+  }
+
+  async function requireAdmin() {
+    await checkedSession();
+    if (api.session.profile.role !== "admin") {
+      throw problem("Apenas administradores podem realizar esta operação.", 403);
+    }
+  }
+
+  const api = {
+    session: null,
+    recoveryPending: false,
+    lastError: null,
+    configured: () => !!config && typeof window.supabase?.createClient === "function",
+    start() {
+      if (!boot) boot = initialize();
+      return boot;
+    },
+    redirectUrl() {
+      const url = new URL(window.location.href);
+      return url.origin + url.pathname;
+    },
+    async signIn(email, password) {
+      const activeClient = await requireClient();
+      const { data, error } = await activeClient.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw authProblem(error, "Não foi possível entrar. Tente novamente.");
+      setPending(null);
+      const session = await loadProfile(data.session);
+      if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
+      return session;
+    },
+    async signOut() {
+      const activeClient = await requireClient();
+      const { error } = await activeClient.auth.signOut({ scope: "local" });
+      if (error) throw authProblem(error, "Não foi possível sair. Tente novamente.");
+      if (api.session || api.lastError) authChanged("SIGNED_OUT", null);
+    },
+    async requestPasswordReset(email) {
+      const activeClient = await requireClient();
+      const { error } = await activeClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: api.redirectUrl() });
+      if (error) throw authProblem(error, "Não foi possível solicitar a redefinição de senha.");
+    },
+    async setPassword(password) {
+      const session = await checkedSession(true);
+      if (!api.recoveryPending) throw problem("Abra o link de convite ou de redefinição antes de cadastrar a senha.", 400);
+      const { data, error } = await client.auth.updateUser({ password });
+      if (error) throw authProblem(error, "Não foi possível cadastrar a senha.");
+      setPending(null);
+      if (api.session?.user.id === session.user.id) publish({ ...api.session, user: data.user });
+    },
+    async reloadProfile() {
+      const activeClient = await requireClient();
+      const { data, error } = await activeClient.auth.getSession();
+      if (error) throw authProblem(error, "Não foi possível atualizar seu perfil.");
+      return loadProfile(data.session);
+    },
+    async request(path, options) {
+      const session = await checkedSession();
+      return rest(path, session.access_token, options);
+    },
+    rpc(name, body) {
+      return api.request("rpc/" + name, { method: "POST", body });
+    },
+    async invite(body) {
+      await requireAdmin();
+      const { data, error } = await client.functions.invoke("invite-member", { body });
+      if (!error) return data;
+      const response = error.context;
+      const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
+      const status = response?.status;
+      const message = status >= 400 && status < 500 && typeof payload?.error === "string"
+        ? payload.error
+        : "Não foi possível enviar o convite. Verifique a configuração da função de convites.";
+      throw problem(message, status, payload?.code);
+    },
+    async uploadPhoto(profileId, file) {
+      await requireAdmin();
+      const extension = PHOTO_TYPES[file?.type];
+      if (!extension || file.size < 1 || file.size > PHOTO_LIMIT) {
+        throw problem("Selecione uma foto JPEG, PNG ou WebP de até 3 MB.", 400);
+      }
+      const path = profileId + "/" + window.crypto.randomUUID() + "." + extension;
+      const { error } = await client.storage.from(BUCKET).upload(path, file, {
+        contentType: file.type, cacheControl: "300", upsert: false
+      });
+      if (error) throw problem("Não foi possível enviar a foto.", Number(error.statusCode));
+      return path;
+    },
+    async removePhoto(path) {
+      if (!path) return;
+      await requireAdmin();
+      const { error } = await client.storage.from(BUCKET).remove([path]);
+      if (error) throw problem("Não foi possível remover a foto.", Number(error.statusCode));
+    },
+    async signedPhoto(path) {
+      if (!path) return null;
+      await checkedSession();
+      const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 300);
+      if (Number(error?.statusCode) === 404) return null;
+      if (error) throw problem("Não foi possível carregar a foto.", Number(error.statusCode));
+      const url = new URL(data.signedUrl);
+      return url.origin === config.origin ? url.href : null;
+    },
+    subscribe(callback) {
+      if (!client || !api.session || api.recoveryPending) return () => {};
+      let listening = true;
+      const notify = () => {
+        if (listening) callback();
+      };
+      const channel = client.channel("convalor-lunch-" + ++channelNumber, {
+        config: { postgres_changes_options: { wait: true } }
+      }).on("postgres_changes", { event: "*", schema: "public", table: "lunch_schedules" }, notify)
+        .subscribe(status => {
+          if (status === "SUBSCRIBED") notify();
+        });
+      const unsubscribe = () => {
+        if (!listening) return;
+        listening = false;
+        unsubscribeFunctions.delete(unsubscribe);
+        void client.removeChannel(channel).catch(() => {});
+      };
+      unsubscribeFunctions.add(unsubscribe);
+      return unsubscribe;
+    }
+  };
+
+  CV.TeamApi = api;
+})(window.CV);

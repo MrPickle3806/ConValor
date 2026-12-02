@@ -1,0 +1,634 @@
+(function (CV) {
+  "use strict";
+
+  const { $, $$, esc, parseDate, fd } = CV.U;
+  const { Bus } = CV;
+  const api = CV.TeamApi;
+  const routes = ["lunch", "birthdays", "vacations"];
+  const months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const pageSize = 200;
+  const sections = {};
+  const lunch = { rows: new Map(), stop: null, timer: null, load: 0 };
+  const birthdays = { people: [], photos: new Map(), load: 0, month: new Date().getMonth() };
+  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()) };
+
+  let activeRoute;
+  let sessionKey;
+  let generation = 0;
+
+  function profile() {
+    const person = api.session?.profile;
+    return person?.active && !api.recoveryPending ? person : null;
+  }
+
+  function managesTeam() {
+    return ["admin", "manager"].includes(profile()?.role);
+  }
+
+  function canEdit(id) {
+    const person = profile();
+    return managesTeam() || (person?.role === "member" && person.id === id);
+  }
+
+  async function list(path) {
+    const rows = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await api.request(path + "&limit=" + pageSize + "&offset=" + offset);
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
+  function people(includeBirthdays = false) {
+    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path" : "";
+    return list("profiles?select=id,display_name" + fields + "&active=eq.true&order=display_name.asc,id.asc");
+  }
+
+  function status(section, message, error = false) {
+    const element = $("[data-team-status]", section);
+    element.textContent = message;
+    element.classList.toggle("team-error", error);
+    element.hidden = !message;
+  }
+
+  function signIn(section) {
+    const hint = api.recoveryPending ? "Conclua o cadastro da senha para acessar a equipe." : api.configured()
+      ? "Entre com sua conta para consultar os dados da equipe."
+      : "O compartilhamento precisa da configuração do Supabase.";
+    section.innerHTML = '<div class="card"><p class="sub">' + hint +
+      '</p><a class="btn" href="#/conta">Abrir conta</a></div>';
+  }
+
+  function loadFailed(section, message) {
+    status(section, message + " Tente atualizar.", true);
+  }
+
+  function time(value) {
+    return value ? value.slice(0, 5) : "";
+  }
+
+  function lunchValue(stored) {
+    return stored?.starts_at ? time(stored.starts_at) + "–" + time(stored.ends_at) : "Sem horário";
+  }
+
+  function lunchShell() {
+    const section = sections.lunch;
+    section.innerHTML = '<div class="card"><div class="team-toolbar"><p class="sub">Horários compartilhados com a equipe.</p>' +
+      '<button type="button" class="ib" data-lunch-refresh>Atualizar</button></div>' +
+      '<p class="team-status" data-team-status role="status">Carregando horários…</p>' +
+      '<div class="tw" tabindex="0" role="region" aria-label="Grade de almoço"><table class="team-lunch">' +
+      '<thead><tr><th scope="col">Pessoa</th><th scope="col">Início</th><th scope="col">Fim</th>' +
+      '<th scope="col">Ações</th></tr></thead><tbody></tbody></table></div></div>';
+    $("[data-lunch-refresh]", section).onclick = refreshLunch;
+  }
+
+  function lunchRow(person) {
+    const element = document.createElement("tr");
+    const name = esc(person.display_name);
+    const row = { element, stored: null, revision: null, pending: false };
+    if (canEdit(person.id)) {
+      const formId = "lunch-" + person.id;
+      element.innerHTML = '<th scope="row">' + name + '</th><td><input type="time" form="' + esc(formId) +
+        '" name="starts_at" aria-label="Início do almoço de ' + name +
+        '"></td><td><input type="time" form="' + esc(formId) + '" name="ends_at" aria-label="Fim do almoço de ' +
+        name + '"></td><td><form id="' + esc(formId) + '"><button class="ib" type="submit" disabled>Salvar</button></form>' +
+        '<button class="ib team-reload-row" type="button" hidden>Usar horário atual</button>' +
+        '<p class="mu team-row-status" role="status" hidden></p></td>';
+      row.start = $("[name=starts_at]", element);
+      row.end = $("[name=ends_at]", element);
+      row.save = $("button[type=submit]", element);
+      row.reload = $(".team-reload-row", element);
+      row.feedback = $(".team-row-status", element);
+      row.start.oninput = row.end.oninput = () => {
+        row.error = "";
+        updateLunchControls(row);
+      };
+      row.reload.onclick = () => acceptLunch(row);
+      $("form", element).onsubmit = event => {
+        event.preventDefault();
+        saveLunch(person.id, row);
+      };
+    } else {
+      element.innerHTML = '<th scope="row">' + name + "</th><td></td><td></td><td></td>";
+    }
+    return row;
+  }
+
+  function acceptLunch(row) {
+    row.revision = row.stored?.revision ?? null;
+    row.currentStart = time(row.stored?.starts_at);
+    row.currentEnd = time(row.stored?.ends_at);
+    row.start.value = row.currentStart;
+    row.end.value = row.currentEnd;
+    row.error = "";
+    updateLunchControls(row);
+  }
+
+  function isLunchDirty(row) {
+    return row.start.value !== (row.currentStart ?? "") || row.end.value !== (row.currentEnd ?? "");
+  }
+
+  function updateLunchControls(row) {
+    const conflict = row.revision !== (row.stored?.revision ?? null);
+    const dirty = isLunchDirty(row);
+    row.save.disabled = row.pending || conflict || !dirty;
+    row.start.disabled = row.end.disabled = row.pending;
+    row.reload.hidden = !conflict || row.pending;
+    row.feedback.textContent = conflict
+      ? "Horário atualizado em outra sessão. Agora está " + lunchValue(row.stored) + "."
+      : row.error || "";
+    row.feedback.hidden = !row.feedback.textContent;
+  }
+
+  function updateLunchRow(row, stored) {
+    row.stored = stored;
+    if (row.start) {
+      if (!row.pending && !isLunchDirty(row)) acceptLunch(row);
+      else updateLunchControls(row);
+    } else {
+      row.element.cells[1].textContent = time(stored?.starts_at) || "—";
+      row.element.cells[2].textContent = time(stored?.ends_at) || "—";
+    }
+  }
+
+  async function refreshLunch() {
+    if (!profile() || activeRoute !== "lunch") return false;
+
+    const load = ++lunch.load;
+    const current = generation;
+    const section = sections.lunch;
+    try {
+      const [staff, schedules] = await Promise.all([
+        people(),
+        list("lunch_schedules?select=user_id,starts_at,ends_at,revision&order=user_id.asc")
+      ]);
+      if (load !== lunch.load || current !== generation || activeRoute !== "lunch") return false;
+      const byId = new Map(schedules.map(schedule => [schedule.user_id, schedule]));
+      const ids = new Set(staff.map(person => person.id));
+      for (const [id, row] of lunch.rows) {
+        if (!ids.has(id)) {
+          row.element.remove();
+          lunch.rows.delete(id);
+        }
+      }
+
+      const table = $("tbody", section);
+      let next = table.firstChild;
+      for (const person of staff) {
+        let row = lunch.rows.get(person.id);
+        if (!row) {
+          row = lunchRow(person);
+          lunch.rows.set(person.id, row);
+        }
+        row.element.cells[0].textContent = person.display_name;
+        const stored = byId.get(person.id);
+        if ((stored?.revision ?? 0) >= (row.stored?.revision ?? 0)) updateLunchRow(row, stored);
+        if (row.element !== next) table.insertBefore(row.element, next);
+        next = row.element.nextSibling;
+      }
+      status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
+      return true;
+    } catch (_) {
+      if (load === lunch.load && current === generation && activeRoute === "lunch") {
+        loadFailed(section, "Falha ao carregar os horários.");
+      }
+      return false;
+    }
+  }
+
+  async function saveLunch(user, row) {
+    if (!canEdit(user) || row.save.disabled) return;
+    const start = row.start.value;
+    const end = row.end.value;
+    if (Boolean(start) !== Boolean(end) || (start && end <= start)) {
+      row.error = "Preencha os dois horários, com o fim após o início, ou deixe ambos vazios para limpar.";
+      updateLunchControls(row);
+      return;
+    }
+    row.pending = true;
+    row.error = "";
+    updateLunchControls(row);
+    const current = generation;
+    try {
+      const saved = await api.rpc("save_lunch_schedule", {
+        p_user_id: user,
+        p_starts_at: start || null,
+        p_ends_at: end || null,
+        p_expected_revision: row.revision
+      });
+      if (generation !== current) return;
+      const record = Array.isArray(saved) ? saved[0] : saved;
+      if (record?.revision >= (row.stored?.revision ?? 0)) row.stored = record;
+      acceptLunch(row);
+      Bus.emit("toast", "Horário de almoço salvo.");
+      refreshLunch();
+    } catch (error) {
+      if (generation !== current) return;
+      row.error = error.code === "40001"
+        ? "O horário mudou. Atualize a grade antes de salvar."
+        : "Falha ao salvar o horário. Tente novamente.";
+      if (error.code === "40001") refreshLunch();
+    } finally {
+      if (generation === current) {
+        row.pending = false;
+        updateLunchControls(row);
+      }
+    }
+  }
+
+  function firstOfMonth(date) {
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+
+  function daysInMonth(year, month) {
+    return new Date(year, month + 1, 0).getDate();
+  }
+
+  function avatar(person) {
+    const initials = person.display_name.split(/\s+/).slice(0, 2)
+      .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase("pt-BR");
+    const photo = person.photo_path
+      ? '<img alt="" width="34" height="34" referrerpolicy="no-referrer" data-photo="' + esc(person.photo_path) + '" hidden>'
+      : "";
+    return '<span class="team-avatar" aria-hidden="true" title="' + esc(person.display_name) +
+      '">' + esc(initials) + photo + "</span>";
+  }
+
+  function loadPhotos(container) {
+    for (const image of $$("[data-photo]", container)) {
+      const path = image.dataset.photo;
+      const cached = birthdays.photos.get(path);
+      if (!cached || cached.expires < Date.now()) {
+        birthdays.photos.set(path, {
+          url: api.signedPhoto(path).catch(() => null),
+          expires: Date.now() + 30_000
+        });
+      }
+      birthdays.photos.get(path).url.then(url => {
+        if (!url || !image.isConnected) return;
+        image.onload = () => { image.hidden = false; };
+        image.onerror = () => { image.hidden = true; };
+        image.src = url;
+      });
+    }
+  }
+
+  function birthdaysShell() {
+    const section = sections.birthdays;
+    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
+      '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
+      '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
+      '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
+      '<div class="card" data-birthday-days hidden></div>';
+    $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
+    $("[data-birthday-months]", section).onclick = event => {
+      const button = event.target.closest("[data-month]");
+      if (!button) return;
+      birthdays.month = Number(button.dataset.month);
+      renderBirthdayDays();
+    };
+  }
+
+  function birthdaysForMonth(month) {
+    return birthdays.people.filter(person => person.birthday_month === month + 1);
+  }
+
+  function renderBirthdayDays() {
+    const section = sections.birthdays;
+    for (const button of $$("[data-month]", section)) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.month) === birthdays.month));
+    }
+
+    const year = new Date().getFullYear();
+    const month = birthdays.month;
+    const name = CV.U.cap(months[month]);
+    const days = daysInMonth(year, month);
+    const staff = birthdaysForMonth(month);
+    const panel = $("[data-birthday-days]", section);
+    const peopleItems = items => items.length
+      ? '<ul>' + items.map(person => "<li>" + avatar(person) + "<span>" +
+        esc(person.display_name) + "</span></li>").join("") + "</ul>"
+      : "";
+    panel.innerHTML = "<h2>" + name + "</h2>" +
+      (staff.length ? "" : '<p class="sub">Nenhum aniversário neste mês.</p>') +
+      '<div class="team-day-strip" tabindex="0" role="region" aria-label="Dias de ' + months[month] + '">' +
+      Array.from({ length: days }, (_, index) => {
+        const day = index + 1;
+        return '<div class="team-day"><span class="team-day-number">' + day + "</span>" +
+          peopleItems(staff.filter(person => person.birthday_day === day)) + "</div>";
+      }).join("") + "</div>" +
+      (month === 1 && days === 28 && staff.some(person => person.birthday_day === 29)
+        ? '<div class="team-day team-leap-day"><span class="team-day-number">29/02 · anos bissextos</span>' +
+          peopleItems(staff.filter(person => person.birthday_day === 29)) + "</div>"
+        : "");
+    panel.hidden = false;
+    loadPhotos(panel);
+  }
+
+  async function refreshBirthdays() {
+    const section = sections.birthdays;
+    const load = ++birthdays.load;
+    const current = generation;
+    try {
+      const staff = await people(true);
+      if (current !== generation || load !== birthdays.load) return;
+      birthdays.people = staff;
+      birthdays.photos.clear();
+      $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
+      const strip = $("[data-birthday-months]", section);
+      strip.innerHTML = months.map((name, month) => {
+        const matches = birthdaysForMonth(month);
+        const count = matches.length;
+        return '<button type="button" class="team-month" data-month="' + month +
+          '" aria-pressed="false" aria-label="' + name + ", " + count + (count === 1 ? " aniversário" : " aniversários") +
+          '"><span>' + CV.U.cap(name) + '</span><span class="team-month-photos">' +
+          matches.map(avatar).join("") + "</span></button>";
+      }).join("");
+      loadPhotos(strip);
+      renderBirthdayDays();
+      status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
+    } catch (_) {
+      if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");
+    }
+  }
+
+  function dateKey(year, month, day) {
+    return String(year).padStart(4, "0") + "-" +
+      String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+  }
+
+  function vacationsShell() {
+    const section = sections.vacations;
+    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-vacation-month></h2>' +
+      '<div class="team-actions"><button class="ib" type="button" data-month-step="-1" aria-label="Mês anterior">‹</button>' +
+      '<button class="ib" type="button" data-month-step="0">Hoje</button>' +
+      '<button class="ib" type="button" data-month-step="1" aria-label="Próximo mês">›</button>' +
+      '<button class="ib" type="button" data-vacation-refresh>Atualizar</button></div></div>' +
+      '<p class="team-status" data-team-status role="status">Carregando férias…</p>' +
+      '<div class="tw" tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
+      '<thead><tr>' + weekdays.map(day => '<th scope="col">' + day + "</th>").join("") +
+      "</tr></thead><tbody></tbody></table></div></div>" +
+      '<div class="card" data-vacation-form hidden><h2>Novo período de férias</h2>' +
+      '<form><div class="fg"><div class="fld" data-vacation-person hidden><label for="vacation-person">Pessoa</label>' +
+      '<select name="user_id" id="vacation-person"></select></div>' +
+      '<div class="fld"><label for="vacation-start">Primeiro dia</label><input required type="date" name="start_date" id="vacation-start"></div>' +
+      '<div class="fld"><label for="vacation-end">Último dia</label><input required type="date" name="end_date" id="vacation-end"></div></div>' +
+      '<div class="team-actions"><button type="submit" class="btn">Salvar período</button>' +
+      '<button type="button" class="ib" data-vacation-cancel hidden>Cancelar edição</button></div>' +
+      '<p class="team-status" data-team-status role="status" hidden></p></form></div>' +
+      '<div class="card" data-vacation-periods hidden><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+    $("[data-vacation-refresh]", section).onclick = refreshVacations;
+    for (const button of $$("[data-month-step]", section)) {
+      button.onclick = () => {
+        const step = Number(button.dataset.monthStep);
+        const date = vacations.month;
+        vacations.month = step
+          ? new Date(date.getFullYear(), date.getMonth() + step, 1)
+          : firstOfMonth(new Date());
+        refreshVacations();
+      };
+    }
+
+    const form = $("form", section);
+    form.onsubmit = event => {
+      event.preventDefault();
+      saveVacation(form);
+    };
+    $("[data-vacation-cancel]", section).onclick = () => fillVacation(null);
+    $("[data-vacation-list]", section).onclick = event => {
+      if ($("button[type=submit]", form).disabled) return;
+      const action = event.target.closest("[data-period]");
+      const period = vacations.periods.find(item => item.id === action?.dataset.period);
+      if (!period || !canEdit(period.user_id)) return;
+      if (action.dataset.action === "delete") removeVacation(period, action);
+      else {
+        fillVacation(period);
+        form.elements.start_date.focus();
+      }
+    };
+  }
+
+  function fillVacation(period) {
+    const panel = $("[data-vacation-form]", sections.vacations);
+    const form = $("form", panel);
+    vacations.editing = period;
+    $("h2", panel).textContent = period ? "Editar período de férias" : "Novo período de férias";
+    form.elements.start_date.value = period?.start_date || "";
+    form.elements.end_date.value = period?.end_date || "";
+    form.elements.user_id.value = period?.user_id || profile().id;
+    form.elements.user_id.disabled = Boolean(period);
+    $("[data-vacation-cancel]", panel).hidden = !period;
+    status(form, "");
+  }
+
+  function renderVacations() {
+    const section = sections.vacations;
+    const year = vacations.month.getFullYear();
+    const month = vacations.month.getMonth();
+    const days = daysInMonth(year, month);
+    const lead = vacations.month.getDay();
+    const byUser = new Map(vacations.people.map(person => [person.id, person.display_name]));
+    const periods = vacations.periods.filter(period => byUser.has(period.user_id));
+    const today = CV.U.today();
+    const cells = Array.from({ length: Math.ceil((days + lead) / 7) * 7 }, (_, index) => {
+      const day = index - lead + 1;
+      if (day < 1 || day > days) return '<td class="team-calendar-empty"></td>';
+      const iso = dateKey(year, month, day);
+      const onLeave = [...new Set(periods.filter(period => period.start_date <= iso && period.end_date >= iso)
+        .map(period => period.user_id))];
+      return '<td><time datetime="' + iso + '"' + (iso === today ? ' aria-current="date"' : "") + ">" + day +
+        "</time>" + (onLeave.length ? "<ul>" + onLeave.map(id => "<li>" + esc(byUser.get(id)) + "</li>").join("") + "</ul>" : "") +
+        "</td>";
+    });
+    let table = "";
+    for (let i = 0; i < cells.length; i += 7) table += "<tr>" + cells.slice(i, i + 7).join("") + "</tr>";
+    $("tbody", section).innerHTML = table;
+
+    const panel = $("[data-vacation-form]", section);
+    const form = $("form", panel);
+    panel.hidden = !canEdit(profile().id);
+    $("[data-vacation-person]", form).hidden = !managesTeam();
+    if (managesTeam()) {
+      const select = form.elements.user_id;
+      const selected = select.value || profile().id;
+      select.innerHTML = vacations.people.map(person =>
+        '<option value="' + esc(person.id) + '">' + esc(person.display_name) + "</option>").join("");
+      select.value = selected;
+    }
+    $("[data-vacation-periods]", section).hidden = false;
+    $("[data-vacation-list]", section).innerHTML = periods.length ? periods.map(period => {
+      const name = esc(byUser.get(period.user_id));
+      return '<div class="pi"><div><strong>' + name + "</strong><p>" + fd(parseDate(period.start_date)) + " a " +
+        fd(parseDate(period.end_date)) + "</p></div>" +
+        (canEdit(period.user_id) ? '<div class="team-actions"><button class="ib" type="button" data-action="edit" data-period="' +
+          esc(period.id) + '">Editar</button><button class="ib" type="button" data-action="delete" data-period="' +
+          esc(period.id) + '">Excluir</button></div>' : "") + "</div>";
+    }).join("") : '<p class="mu">Sem férias registradas neste mês.</p>';
+  }
+
+  async function refreshVacations() {
+    const section = sections.vacations;
+    const load = ++vacations.load;
+    const current = generation;
+    const year = vacations.month.getFullYear();
+    const month = vacations.month.getMonth();
+    $("[data-vacation-month]", section).textContent = CV.U.cap(months[month]) + " de " + year;
+    $("tbody", section).replaceChildren();
+    $("[data-vacation-periods]", section).hidden = true;
+    status(section, "Carregando férias…");
+    const first = dateKey(year, month, 1);
+    const last = dateKey(year, month, daysInMonth(year, month));
+    try {
+      const [staff, periods] = await Promise.all([
+        people(),
+        list("vacations?select=id,user_id,start_date,end_date,revision&start_date=lte." + last +
+          "&end_date=gte." + first + "&order=start_date.asc,id.asc")
+      ]);
+      if (current !== generation || load !== vacations.load) return;
+      vacations.people = staff;
+      vacations.periods = periods;
+      renderVacations();
+      status(section, "");
+    } catch (_) {
+      if (current === generation && load === vacations.load) loadFailed(section, "Falha ao carregar as férias.");
+    }
+  }
+
+  function periodPath(period) {
+    return "vacations?id=eq." + encodeURIComponent(period.id) + "&revision=eq." + period.revision;
+  }
+
+  async function saveVacation(form) {
+    if ($("button[type=submit]", form).disabled) return;
+    const period = vacations.editing;
+    const user = period?.user_id || (managesTeam() ? form.elements.user_id.value : profile()?.id);
+    if (!user || !canEdit(user)) return;
+    const start = form.elements.start_date.value;
+    const end = form.elements.end_date.value;
+    if (!start || !end || end < start) {
+      status(form, "Escolha um último dia igual ou posterior ao primeiro.", true);
+      return;
+    }
+
+    const controls = $$("input, select, button", form);
+    for (const control of controls) control.disabled = true;
+    const current = generation;
+    try {
+      const saved = await api.request(period ? periodPath(period) : "vacations", {
+        method: period ? "PATCH" : "POST",
+        body: period ? { start_date: start, end_date: end } : { user_id: user, start_date: start, end_date: end },
+        headers: { Prefer: "return=representation" }
+      });
+      if (current !== generation) return;
+      if (!saved?.length) {
+        status(form, "O período mudou em outra sessão. Cancele a edição e abra o período atualizado.", true);
+        refreshVacations();
+        return;
+      }
+      fillVacation(null);
+      const firstDay = dateKey(vacations.month.getFullYear(), vacations.month.getMonth(), 1);
+      const lastDay = dateKey(vacations.month.getFullYear(), vacations.month.getMonth(),
+        daysInMonth(vacations.month.getFullYear(), vacations.month.getMonth()));
+      if (end < firstDay || start > lastDay) vacations.month = firstOfMonth(parseDate(start));
+      Bus.emit("toast", "Período de férias salvo.");
+      refreshVacations();
+    } catch (_) {
+      if (current === generation) status(form, "Falha ao salvar o período. Verifique as datas ou tente novamente.", true);
+    } finally {
+      if (current === generation) {
+        for (const control of controls) control.disabled = false;
+        form.elements.user_id.disabled = Boolean(vacations.editing);
+      }
+    }
+  }
+
+  async function removeVacation(period, button) {
+    if (!window.confirm("Excluir este período de férias?")) return;
+    button.disabled = true;
+    const current = generation;
+    try {
+      const removed = await api.request(periodPath(period), {
+        method: "DELETE",
+        headers: { Prefer: "return=representation" }
+      });
+      if (current !== generation) return;
+      if (removed?.length && vacations.editing?.id === period.id) fillVacation(null);
+      Bus.emit("toast", removed?.length ? "Período excluído." : "O período mudou. Consulte a lista atualizada.");
+      refreshVacations();
+    } catch (_) {
+      if (current === generation) Bus.emit("toast", "Falha ao excluir o período. Tente novamente.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function stopLunch() {
+    lunch.stop?.();
+    lunch.stop = null;
+    clearTimeout(lunch.timer);
+  }
+
+  function openActive() {
+    if (!sections[activeRoute]) return;
+    if (!profile()) {
+      signIn(sections[activeRoute]);
+      return;
+    }
+    if (activeRoute === "lunch") {
+      if (!lunch.stop) {
+        lunch.stop = api.subscribe(() => {
+          clearTimeout(lunch.timer);
+          lunch.timer = setTimeout(refreshLunch, 120);
+        });
+      }
+      refreshLunch();
+    } else if (activeRoute === "birthdays") {
+      refreshBirthdays();
+    } else {
+      refreshVacations();
+    }
+  }
+
+  function sessionChanged() {
+    const person = profile();
+    const key = person ? person.id + ":" + person.role : api.recoveryPending ? "recovery" : null;
+    if (key === sessionKey) return;
+    sessionKey = key;
+    generation++;
+    stopLunch();
+    lunch.rows.clear();
+    birthdays.people = [];
+    birthdays.photos.clear();
+    birthdays.month = new Date().getMonth();
+    vacations.people = [];
+    vacations.periods = [];
+    vacations.editing = null;
+    vacations.month = firstOfMonth(new Date());
+    if (person) {
+      lunchShell();
+      birthdaysShell();
+      vacationsShell();
+    } else {
+      for (const route of routes) signIn(sections[route]);
+    }
+    openActive();
+  }
+
+  CV.TeamController = {
+    init() {
+      for (const route of routes) sections[route] = $("#v-" + route);
+      sessionChanged();
+      Bus.on("team:session", sessionChanged);
+      Bus.on("route", route => {
+        if (activeRoute === "lunch" && route.key !== "lunch") stopLunch();
+        activeRoute = route.key;
+        openActive();
+      });
+      window.addEventListener("focus", () => {
+        if (activeRoute === "lunch") refreshLunch();
+      });
+    }
+  };
+})(window.CV);
