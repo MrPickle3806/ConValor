@@ -12,7 +12,9 @@
   const sections = {};
   const lunch = { rows: new Map(), stop: null, timer: null, load: 0 };
   const birthdays = { people: [], photos: new Map(), load: 0, month: new Date().getMonth() };
-  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()) };
+  const vacations = {
+    people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()), dismissedGreeting: null
+  };
 
   let activeRoute;
   let sessionKey;
@@ -280,6 +282,7 @@
     section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
       '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
       '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
+      '<div class="team-birthday-greeting" data-birthday-greeting role="status" hidden></div>' +
       '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
       '<div class="card" data-birthday-days hidden></div>';
     $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
@@ -293,6 +296,42 @@
 
   function birthdaysForMonth(month) {
     return birthdays.people.filter(person => person.birthday_month === month + 1);
+  }
+
+  function renderBirthdayGreeting(section) {
+    const today = CV.U.today();
+    const year = Number(today.slice(0, 4));
+    const todayNames = [];
+    let nextDate;
+    let nextNames = [];
+    for (const person of birthdays.people) {
+      const month = person.birthday_month - 1;
+      const day = person.birthday_day;
+      if (!Number.isInteger(month) || month < 0 || month > 11 ||
+        !Number.isInteger(day) || day < 1 || day > daysInMonth(2000, month)) continue;
+
+      let occurrenceYear = year;
+      let date = dateKey(occurrenceYear, month, day);
+      if (date === today) todayNames.push(person.display_name);
+      while (date <= today || day > daysInMonth(occurrenceYear, month)) {
+        date = dateKey(++occurrenceYear, month, day);
+      }
+      if (!nextDate || date < nextDate) {
+        nextDate = date;
+        nextNames = [];
+      }
+      if (date === nextDate) nextNames.push(person.display_name);
+    }
+
+    const panel = $("[data-birthday-greeting]", section);
+    panel.hidden = false;
+    const wishes = todayNames.map(name =>
+      '<p class="team-birthday-wish"><strong>Feliz aniversário, ' + esc(name) + '!</strong> Que seu dia seja lindo! 🎉</p>'
+    ).join("");
+    const next = nextDate
+      ? esc(nextNames.join(", ")) + ' · <time datetime="' + nextDate + '">' + fd(parseDate(nextDate)) + '</time>'
+      : "Nenhum aniversário cadastrado.";
+    panel.innerHTML = wishes + "<p><strong>Próximo aniversariante:</strong> " + next + "</p>";
   }
 
   function renderBirthdayDays() {
@@ -337,6 +376,7 @@
       birthdays.people = staff;
       birthdays.photos.clear();
       $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
+      renderBirthdayGreeting(section);
       const strip = $("[data-birthday-months]", section);
       strip.innerHTML = months.map((name, month) => {
         const matches = birthdaysForMonth(month);
@@ -378,8 +418,16 @@
       '<div class="team-actions"><button type="submit" class="btn">Salvar período</button>' +
       '<button type="button" class="ib" data-vacation-cancel hidden>Cancelar edição</button></div>' +
       '<p class="team-status" data-team-status role="status" hidden></p></form></div>' +
-      '<div class="card" data-vacation-periods hidden><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+      '<div class="card" data-vacation-periods hidden><h2>Períodos no mês</h2><div data-vacation-list></div></div>' +
+      '<div class="team-vacation-popup" data-vacation-greeting hidden>' +
+      '<div class="team-vacation-wishes" role="status"></div>' +
+      '<button type="button" class="ib" data-dismiss-vacation-greeting aria-label="Fechar aviso de férias">×</button></div>';
     $("[data-vacation-refresh]", section).onclick = refreshVacations;
+    const greeting = $("[data-vacation-greeting]", section);
+    $("[data-dismiss-vacation-greeting]", greeting).onclick = () => {
+      vacations.dismissedGreeting = greeting.dataset.key;
+      greeting.hidden = true;
+    };
     for (const button of $$("[data-month-step]", section)) {
       button.onclick = () => {
         const step = Number(button.dataset.monthStep);
@@ -423,6 +471,24 @@
     status(form, "");
   }
 
+  function usersOnVacation(periods, day) {
+    return new Set(periods.filter(period => period.start_date <= day && period.end_date >= day)
+      .map(period => period.user_id));
+  }
+
+  function renderVacationGreeting(staff, periods, today) {
+    const panel = $("[data-vacation-greeting]", sections.vacations);
+    const onLeave = usersOnVacation(periods, today);
+    const coworkers = staff.filter(person => onLeave.has(person.id));
+    const key = today + ":" + coworkers.map(person => person.id).sort().join(",");
+    panel.hidden = !coworkers.length || vacations.dismissedGreeting === key;
+    if (panel.hidden) return;
+    panel.dataset.key = key;
+    $(".team-vacation-wishes", panel).innerHTML = coworkers.map(person =>
+      "<p>Boas-Férias " + esc(person.display_name) + "!!</p>"
+    ).join("");
+  }
+
   function renderVacationCalendar(periods, byUser) {
     const section = sections.vacations;
     const year = vacations.month.getFullYear();
@@ -434,8 +500,7 @@
       const day = index - lead + 1;
       if (day < 1 || day > days) return '<td class="team-calendar-empty"></td>';
       const iso = dateKey(year, month, day);
-      const onLeave = [...new Set(periods.filter(period => period.start_date <= iso && period.end_date >= iso)
-        .map(period => period.user_id))];
+      const onLeave = [...usersOnVacation(periods, iso)];
       return '<td><time datetime="' + iso + '"' + (iso === today ? ' aria-current="date"' : "") + ">" + day +
         "</time>" + (onLeave.length ? '<ul class="team-calendar-names" tabindex="0" aria-label="Pessoas de férias">' +
           onLeave.map(id => '<li>' + esc(byUser.get(id)) + '</li>').join("") + "</ul>" : "") + "</td>";
@@ -488,20 +553,26 @@
     status(section, "Carregando férias…");
     const first = dateKey(year, month, 1);
     const last = dateKey(year, month, daysInMonth(year, month));
+    const today = CV.U.today();
     try {
-      const [staff, periods] = await Promise.all([
-        people(),
-        list("vacations?select=id,user_id,start_date,end_date,revision&start_date=lte." + last +
-          "&end_date=gte." + first + "&order=start_date.asc,id.asc")
-      ]);
+      const monthPeriods = vacationPeriods(first, last);
+      const todayPeriods = first <= today && today <= last
+        ? monthPeriods : vacationPeriods(today, today).catch(() => []);
+      const [staff, periods, currentPeriods] = await Promise.all([people(), monthPeriods, todayPeriods]);
       if (current !== generation || load !== vacations.load) return;
       vacations.people = staff;
       vacations.periods = periods;
       renderVacations();
+      renderVacationGreeting(staff, currentPeriods, today);
       status(section, "");
     } catch (_) {
       if (current === generation && load === vacations.load) loadFailed(section, "Falha ao carregar as férias.");
     }
+  }
+
+  function vacationPeriods(first, last) {
+    return list("vacations?select=id,user_id,start_date,end_date,revision&start_date=lte." + last +
+      "&end_date=gte." + first + "&order=start_date.asc,id.asc");
   }
 
   function periodPath(period) {
@@ -614,6 +685,7 @@
     vacations.periods = [];
     vacations.editing = null;
     vacations.month = firstOfMonth(new Date());
+    vacations.dismissedGreeting = null;
     if (person) {
       lunchShell();
       birthdaysShell();
