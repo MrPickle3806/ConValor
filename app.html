@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ConValor · Confirmação de Recebíveis FIDC</title>
+<meta name="description" content="Ferramenta interna do ConValor para confirmação de recebíveis em FIDC: retornos de ligações, tempo na tranche, pareceres, checklists e histórico local.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1a3a">
+<meta name="convalor-supabase-url" content="">
+<meta name="convalor-supabase-key" content="">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://nominatim.openstreetmap.org https://router.project-osrm.org http://127.0.0.1:8787 http://localhost:8787; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312356b'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff' font-family='Arial'%3EV%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="stylesheet" href="assets/css/team.css">
+<link rel="stylesheet" href="assets/css/account.css">
+<link rel="stylesheet" href="assets/css/receipts.css">
+</head>
+<body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17v.01"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="diff" viewBox="0 0 24 24"><path d="M8 3L4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-5M13 16V8M18 16v-3"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+</defs></svg>
+<div class="app" id="app">
+<aside><a class="brand" href="#/dashboard" aria-label="Valorem ConValor: ir para o Dashboard"><span class="lg" aria-hidden="true">V</span><span class="lb"><img class="logo" src="assets/img/valorem-logo-branco.webp" alt="Valorem" width="134" height="24" decoding="async"><small>ConValor · Confirmação FIDC</small></span></a><nav id="nav" aria-label="Principal"></nav></aside>
+<div class="ov" id="ov"></div>
+<main id="main">
+<header class="top"><button class="ib" id="mn" aria-label="Menu"><svg class="i"><use href="#menu"/></svg></button><h1 id="ttl" tabindex="-1">Dashboard Executivo</h1>
+<button class="ib" id="xc"><svg class="i"><use href="#down"/></svg><span class="lb">CSV</span></button><button class="ib" id="xj"><svg class="i"><use href="#down"/></svg><span class="lb">JSON</span></button><button class="ib" id="th" aria-label="Alternar tema"><svg class="i"><use href="#moon"/></svg></button></header>
+<div class="wrap">
+
+<section class="view" id="v-dash"><div class="grid g4" id="kpis"></div>
+<div class="grid g2"><div class="card"><h2>Situação das NF-e analisadas</h2><p class="sub">Resultado dos cálculos de tempo na tranche.</p><div id="dist"></div></div><div class="card"><h2>Atividade recente</h2><p class="sub">Últimos registros do histórico local.</p><div id="recent"></div></div></div>
+<div class="card"><h2>Retornos a fazer</h2><p class="sub">Atrasados e programados para hoje.</p><div id="dret"></div></div>
+<div class="card"><h2>Casos suspeitos na tranche</h2><p class="sub">NF-e acima do limite de dias aceitável.</p><div id="dal"></div></div></section>
+
+<section class="view" id="v-ret" hidden><div class="card"><h2>Retornos de Ligações</h2><p class="sub">Anote o que ficou pendente com o sacado e defina quando retornar. Retornos vencidos ficam destacados, aparecem no menu e no dashboard.</p>
+<div class="fg"><div class="fld"><label for="a_ced">Cedente</label><input id="a_ced" placeholder="Nome do cedente"></div><div class="fld"><label for="a_cod">Código do sacado</label><input id="a_cod"></div><div class="fld"><label for="a_sac">Nome do sacado</label><input id="a_sac"></div><div class="fld"><label for="a_qd">Retornar em (opcional)</label><input type="datetime-local" id="a_qd"></div></div>
+<div class="chips" style="margin-top:0"><button class="chip" data-q="60">+1 hora</button><button class="chip" data-q="amanha">Amanhã 9h</button><button class="chip" data-q="0">Sem horário</button></div>
+<div class="fld"><label for="a_not">Anotação</label><textarea id="a_not" style="min-height:90px" placeholder="Ex.: sacado pediu para ligar após o almoço; ficou de verificar o pedido com o financeiro."></textarea></div>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="a_sv"><svg class="i"><use href="#phone"/></svg><span id="a_svt">Salvar retorno</span></button><button class="btn sc" id="a_cn" hidden>Cancelar edição</button><button class="btn sc" id="a_pop"><svg class="i"><use href="#note"/></svg>Bloco de notas em janela separada</button></div></div>
+<div class="card"><div class="chips" id="a_fl" style="margin-top:0"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="a_q" aria-label="Buscar retornos" placeholder="Buscar por cedente, código, sacado ou anotação…" style="max-width:380px"><button class="btn sc" id="a_ex"><svg class="i"><use href="#down"/></svg>Exportar retornos (CSV)</button></div><div id="a_ls" style="margin-top:8px"></div></div></section>
+
+<section class="view" id="v-par" hidden><div class="card"><h2>Biblioteca de Pareceres</h2><p class="sub">Modelos de parecer para e-mail. Preencha os dados do caso: os campos entre chaves, como {sacado} e {valor}, são trocados ao copiar ou abrir o e-mail. A saudação muda sozinha conforme o horário.</p>
+<div class="fg"><div class="fld"><label for="pc_sac">Sacado</label><input id="pc_sac"></div><div class="fld"><label for="pc_cod">Código do sacado</label><input id="pc_cod"></div><div class="fld"><label for="pc_ced">Cedente</label><input id="pc_ced"></div><div class="fld"><label for="pc_val">Valor total (R$)</label><input id="pc_val" inputmode="decimal" placeholder="Ex.: 15.320,50"></div><div class="fld"><label for="pc_dias">Dias na tranche</label><input id="pc_dias" inputmode="numeric"></div></div>
+<details class="ai"><summary>Mais campos</summary><div class="fg"><div class="fld"><label for="pc_tit">Títulos (lista)</label><input id="pc_tit" placeholder="Ex.: 19250, 19257 e 19258"></div><div class="fld"><label for="pc_ven">Vencimento</label><input type="date" id="pc_ven"></div><div class="fld"><label for="pc_set">Setor contatado</label><input id="pc_set" placeholder="Recebimento / Fiscal / Faturamento"></div><div class="fld"><label for="pc_tent">Nº de tentativas</label><input id="pc_tent" inputmode="numeric"></div><div class="fld"><label for="pc_nf">NF-e</label><input id="pc_nf"></div><div class="fld"><label for="pc_dt">Data</label><input type="date" id="pc_dt"></div><div class="fld"><label for="pc_an">Analista (assinatura)</label><input id="pc_an"></div></div></details>
+<div class="chips" id="p_ch"></div><div id="p_ls"></div></div>
+<div class="card"><h2 id="pe_h">Novo parecer</h2><p class="sub">Campos disponíveis: {saudacao} (bom dia, boa tarde ou boa noite, automático) {sacado} {codigo} {cedente} {valor} {dias} {tentativas} {setor} {titulos} {vencimento} {nf} {data} {analista}.</p>
+<div class="fg"><div class="fld"><label for="pe_cat">Categoria</label><input id="pe_cat" list="pe_cl" placeholder="Ex.: Não entregue"><datalist id="pe_cl"></datalist></div><div class="fld"><label for="pe_ti">Título</label><input id="pe_ti"></div><div class="fld"><label for="pe_as">Assunto do e-mail</label><input id="pe_as" placeholder="Ex.: Confirmação NF {nf} - {sacado}"></div></div>
+<div class="fld"><label for="pe_co">Texto do parecer</label><textarea id="pe_co" style="min-height:140px"></textarea></div>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pe_sv"><svg class="i" aria-hidden="true"><use href="#ok"/></svg><span>Salvar parecer</span></button><button class="btn sc" id="pe_cn" hidden>Cancelar edição</button></div></div>
+<div class="card"><h2>Importar e exportar</h2><p class="sub">Cole aqui pareceres vindos do seu agente ou de e-mails antigos. Separe cada um com uma linha “---”, comece com “# Categoria &gt; Título” e, se quiser, “Assunto: …”. Também aceita JSON exportado daqui.</p>
+<textarea id="pi_tx" aria-label="Texto para importar" style="min-height:130px" placeholder="# Não entregue &gt; Sacado informa não recebimento&#10;Assunto: Confirmação NF {nf}&#10;Prezados, em contato com {sacado}...&#10;---&#10;# Prorrogação &gt; Pedido de novo vencimento&#10;..."></textarea>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pi_go">Importar</button><button class="btn sc" id="pi_ex"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Exportar JSON</button><button class="btn sc" id="pi_rs">Restaurar pareceres padrão</button></div></div></section>
+
+<section class="view" id="v-per" hidden><div class="card"><h2>Gerador de Perguntas Inteligentes</h2><p class="sub">Perguntas sugeridas conforme o cenário.</p><div class="fld" style="max-width:340px"><label for="q_sc">Cenário</label><select id="q_sc"></select></div><div id="q_ls" style="margin-top:12px"></div><button class="btn" id="q_cp"><svg class="i"><use href="#copy"/></svg>Copiar todas</button></div></section>
+
+<section class="view" id="v-chk" hidden><div class="card"><h2>Checklist de Investigação</h2><p class="sub">O checklist é gerado automaticamente ao escolher o cenário.</p><div class="fld" style="max-width:340px"><label for="c_sc">Cenário</label><select id="c_sc"></select></div><div class="bar" style="margin:16px 0 8px"><i id="c_pb"></i></div><div class="mu" id="c_pt"></div><div id="c_ls" style="margin:10px 0 16px"></div><button class="btn" id="c_sv"><svg class="i"><use href="#ok"/></svg>Registrar no histórico</button></div></section>
+
+<section class="view" id="v-prz" hidden><div class="card"><h2>Tempo na Tranche</h2><p class="sub">Conta os dias corridos desde a emissão da NF-e. Até o limite (padrão de 15 dias, conforme local do cedente e do sacado) é aceitável; acima disso, caracteriza suspeita. O valor de 15 dias é o padrão em uso e ainda está pendente de validação documental.</p>
+<div class="fg"><div class="fld"><label for="z_em">Emissão da NF-e</label><input type="date" id="z_em"></div><div class="fld"><label for="z_rf">Data de referência</label><input type="date" id="z_rf"></div><div class="fld"><label for="z_lim">Limite aceitável (dias)</label><input type="number" id="z_lim" min="1" value="15"></div><div class="fld"><label for="z_nf">NF-e nº (opcional)</label><input id="z_nf"></div></div>
+<div class="fg"><div class="fld"><label for="z_ac">Endereço do cedente (origem)</label><input id="z_ac" placeholder="Rua, nº, cidade - UF"></div><div class="fld"><label for="z_as">Endereço do sacado (destino)</label><input id="z_as" placeholder="Rua, nº, cidade - UF"></div><div class="fld"><label for="z_km">Distância manual (km, opcional)</label><input type="number" id="z_km" min="0"></div></div>
+<button class="btn" id="z_go"><svg class="i"><use href="#cal"/></svg>Calcular</button><p class="mu">Com os dois endereços, a rota é estimada via OpenStreetMap/OSRM (precisa de internet): tempo de caminhão = tempo de carro × 1,3, com 10 h de direção por dia. É uma estimativa, sem trânsito, paradas ou restrições.</p><div id="z_out"></div></div>
+<div class="card"><h2>Registrar situação</h2><p class="sub">Grava o resultado no histórico e cria um retorno na agenda para a investigação.</p>
+<div class="fg"><div class="fld"><label for="z_ced">Cedente</label><input id="z_ced"></div><div class="fld"><label for="z_cod">Código do sacado</label><input id="z_cod"></div><div class="fld"><label for="z_sac">Nome do sacado</label><input id="z_sac"></div><div class="fld"><label for="z_qd">Retornar em (opcional)</label><input type="datetime-local" id="z_qd"></div></div>
+<div class="fld"><label for="z_ob">Observação</label><textarea id="z_ob" style="min-height:70px"></textarea></div><label class="chk" style="margin:12px 0"><input type="checkbox" id="z_ag" checked> Criar retorno na agenda</label>
+<button class="btn" id="z_rg"><svg class="i"><use href="#ok"/></svg>Registrar situação</button></div></section>
+
+<section class="view" id="v-tit" hidden><div class="card"><h2>Reescritor e Títulos</h2><p class="sub">Escreva ou cole o relato do jeito que vier (pode ter várias linhas, data e assinatura). O sistema corrige o texto, reescreve em linguagem corporativa e já indica o título da ocorrência.</p>
+<textarea id="t_in" aria-label="Relato do atendimento" placeholder="Ex.: 20/10 - cliente disse q nao recebeu a mercadoria e pediu mais prazo. ligar amanha - Nome"></textarea>
+<div class="fg"><div class="fld"><label for="t_dt">Data do contato</label><input type="date" id="t_dt"></div><div class="fld"><label for="t_cn">Canal</label><select id="t_cn"><option value="telefone">Telefone</option><option value="e-mail">E-mail</option><option value="WhatsApp">WhatsApp</option><option value="portal">Portal da transportadora</option></select></div><div class="fld"><label for="t_who">Interlocutor (opcional)</label><input id="t_who" placeholder="Nome ou setor"></div><div class="fld"><label for="t_nx">Próximo passo</label><select id="t_nx"><option value="">Não informar</option><option value="r">Retornar o contato</option><option value="a">Aguardar retorno do sacado</option><option value="c">Solicitar documentação ao cedente</option><option value="e">Encaminhar para investigação</option></select></div></div>
+<details class="ai"><summary>Dados para o título completo (opcional)</summary><div class="fg"><div class="fld"><label for="t_ced">Cedente</label><input id="t_ced"></div><div class="fld"><label for="t_sac">Sacado</label><input id="t_sac"></div><div class="fld"><label for="t_nf">NF-e / título</label><input id="t_nf"></div></div></details>
+<details class="ai"><summary>Link do seu agente no Copilot</summary><div class="fld"><label for="t_cpl">Endereço (https)</label><input id="t_cpl"></div><p class="mu">O botão “Pedir ao Copilot” copia o pedido e abre este link; o envio acontece no Copilot, com o seu login.</p></details>
+<div style="margin-top:12px"><button class="btn" id="t_go"><svg class="i" aria-hidden="true"><use href="#edit"/></svg>Corrigir e gerar título</button></div><div id="t_out"></div></div></section>
+
+<section class="view" id="v-kb" hidden><div class="card"><h2>Assistente de dúvidas</h2><p class="sub">Pergunte em linguagem natural. A resposta usa só a base abaixo (portais da Fazenda e orientações da mesa) e cita as fontes.</p>
+<div class="chips" id="as_sg"></div><div class="chat" id="as_log" aria-live="polite"></div>
+<div class="r2"><input id="as_q" aria-label="Sua pergunta" placeholder="Ex.: como saber se o MDF-e foi encerrado?"><button class="btn" id="as_go"><svg class="i" aria-hidden="true"><use href="#help"/></svg>Perguntar</button></div>
+<details class="ai"><summary>IA generativa (opcional)</summary><p class="mu">Sem configuração, o assistente responde por busca local, sem internet. Com um servidor de IA do ConValor (pasta <code>server/</code>), a resposta é redigida por IA a partir dos trechos encontrados. A chave da Anthropic fica <b>somente no servidor</b>, nunca neste navegador. Ao usar a IA, a pergunta e os trechos são enviados a esse servidor e dele à Anthropic.</p>
+<div class="fg"><div class="fld"><label for="ai_ep">Endereço do servidor de IA</label><input id="ai_ep" inputmode="url" autocomplete="off"></div><div class="fld"><label for="ai_tk">Token de acesso (se o servidor exigir)</label><input type="password" id="ai_tk" autocomplete="off"><span class="mu">Não é salvo: vale só nesta aba.</span></div></div>
+<label class="chk"><input type="checkbox" id="ai_on"> Usar IA nas respostas</label><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sc" id="ai_sv">Salvar configuração</button><button class="btn sc" id="ai_test">Testar conexão</button></div></details></div>
+<div class="card"><h2>Artigos</h2><p class="sub">Nível de confiança de cada fonte indicado na etiqueta. “Conferir no portal oficial” = prática do Manual de Orientação ainda não conferida na página.</p>
+<input id="k_q" aria-label="Buscar termo" placeholder="Buscar nos artigos…" style="max-width:340px"><div class="chips" id="k_ct"></div><div id="k_ls"></div><p class="mu" id="k_pt"></p></div>
+<div class="card"><h2>Meus documentos</h2><p class="sub">Cole um texto ou carregue um arquivo .txt, .md, .csv ou .json para que o assistente também responda com base nele.</p>
+<div class="fg"><div class="fld"><label for="d_ti">Título</label><input id="d_ti"></div><div class="fld"><label for="d_fl">Arquivo de texto</label><input type="file" id="d_fl" accept=".txt,.md,.csv,.json,text/plain"></div></div>
+<div class="fld"><label for="d_tx">Texto</label><textarea id="d_tx" style="min-height:120px"></textarea></div>
+<div style="margin:12px 0"><button class="btn" id="d_sv"><svg class="i" aria-hidden="true"><use href="#book"/></svg>Adicionar à base</button></div><div id="d_ls"></div></div></section>
+
+<section class="view" id="v-tend" hidden><div class="card"><h2>Ocorrências por tema</h2><p class="sub">Contagem a partir dos registros do histórico.</p><div class="vc" id="tr_b"></div></div>
+<div class="grid g2"><div class="card"><h2>Participação por tema</h2><div id="tr_p"></div></div><div class="card"><h2>Atividade nos últimos 14 dias</h2><div class="vc sm" id="tr_d"></div></div></div></section>
+
+<section class="view" id="v-his" hidden><div class="card"><h2>Histórico Local</h2><p class="sub">Registro local de trabalho, guardado neste navegador. Pode ser alterado ou apagado por quem tiver acesso a ele: <b>não é uma trilha de auditoria</b>.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><input id="h_q" aria-label="Filtrar registros" placeholder="Filtrar registros…" style="max-width:280px"><button class="btn sc" id="h_c"><svg class="i"><use href="#down"/></svg>CSV</button><button class="btn sc" id="h_j"><svg class="i"><use href="#down"/></svg>JSON</button><button class="btn sc" id="h_x"><svg class="i"><use href="#trash"/></svg>Limpar tudo</button></div>
+<div class="tw"><table><thead><tr><th>Data</th><th>Tipo</th><th>Resumo</th><th>Nível</th><th></th></tr></thead><tbody id="h_tb"></tbody></table></div></div></section>
+
+<section class="view" id="v-priv" hidden><div class="card"><h2>Privacidade e Dados (LGPD)</h2><p class="sub">Como o ConValor trata as informações que você registra.</p>
+<ul class="fl"><li><span class="pt z">Local</span><span>Retornos, notas e histórico ficam neste navegador. Quem tiver acesso a este perfil do navegador pode ler estes registros.</span></li>
+<li><span class="pt z">Equipe</span><span>Horários de almoço, perfis, fotos, férias e canhotos são armazenados no banco compartilhado quando o acesso da equipe está configurado. O acesso usa login e permissões por perfil.</span></li>
+<li><span class="pt z">Rota</span><span>Ao calcular uma rota, os endereços digitados são enviados ao OpenStreetMap (Nominatim) e ao OSRM. Sem endereços, nada sai do seu computador.</span></li>
+<li><span class="pt z">IA</span><span>A IA generativa é opcional e vem desligada. Se ativada, a pergunta e os trechos da base usados na resposta passam pelo servidor de IA do ConValor e dele seguem à Anthropic. A chave de API fica só no servidor; este navegador não a guarda.</span></li>
+<li><span class="pt z">Copilot</span><span>O botão “Pedir ao Copilot” apenas copia o texto e abre o link do seu agente. O envio é feito dentro do Copilot, com o seu login; o ConValor não recebe nem guarda nada de lá.</span></li>
+<li><span class="pt z">Boa prática</span><span>Registre apenas o necessário para a operação e evite dados pessoais sensíveis nas anotações.</span></li>
+<li><span class="pt z">Cópias</span><span>Arquivos exportados e backups contêm seus registros: guarde-os com o mesmo cuidado.</span></li></ul></div>
+<div class="card"><h2>Backup e restauração deste navegador</h2><p class="sub">Exporte seus registros locais para outro computador ou guarde uma cópia de segurança.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pv_bk"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Exportar backup (JSON)</button><button class="btn sc" id="pv_rs">Restaurar backup…</button><button class="btn sc" id="pv_cl"><svg class="i" aria-hidden="true"><use href="#trash"/></svg>Apagar dados locais</button></div>
+<input type="file" id="pv_file" accept="application/json,.json" hidden aria-label="Arquivo de backup"></div></section>
+<section class="view" id="v-lunch" hidden></section>
+<section class="view" id="v-birthdays" hidden></section>
+<section class="view" id="v-vacations" hidden></section>
+<section class="view" id="v-receipts" hidden></section>
+<section class="view" id="v-account" hidden></section>
+<section class="view" id="v-administration" hidden></section>
+<footer class="foot"><a href="#/privacidade">Privacidade e dados</a></footer></div></main></div>
+<noscript><p style="padding:24px">O ConValor precisa de JavaScript habilitado para funcionar.</p></noscript>
+<div id="toast" role="status" aria-live="polite"></div>
+<button class="fab" id="fab" title="Bloco de notas em janela separada (Alt+N)" aria-label="Abrir bloco de notas em janela separada"><svg class="i" style="width:24px;height:24px"><use href="#note"/></svg></button>
+<div id="pi" role="dialog" aria-label="Post-it de retorno"><div class="ph" id="ph"><svg class="i"><use href="#phone"/></svg><span>Retornar ligação</span><button id="pmin" title="Fechar" aria-label="Fechar">×</button></div>
+<div class="pb"><input id="p_ced" placeholder="Cedente"><div class="pr"><input id="p_cod" placeholder="Cód. sacado" style="flex:1"><input id="p_sac" placeholder="Nome do sacado" style="flex:2"></div><textarea id="p_not" placeholder="Anotação…"></textarea><div class="pr"><input type="datetime-local" id="p_qd" style="flex:1" title="Retornar em (opcional)"><button class="ib" id="p_1h" title="Daqui a 1 hora">+1h</button></div><button class="btn" id="p_sv"><svg class="i"><use href="#phone"/></svg>Salvar retorno</button></div><div class="pz" id="pz" title="Arraste para redimensionar"></div></div>
+<template id="pop-tpl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ConValor · Bloco de notas</title>
+<style>
+:root{--bg:#dff0ff;--hd:#c5e0fa;--tx:#1b2a3a;--fd:rgba(255,255,255,.7);--bo:rgba(20,70,130,.22);--ac:#1f63b8;--rd:#c0332b}
+[data-theme=dark]{--bg:#0d1a35;--hd:#12356b;--tx:#e6edfa;--fd:rgba(255,255,255,.07);--bo:#27406f;--ac:#f7d44c;--rd:#ff6b6b}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
+.hd{background:var(--hd);padding:4px 8px;display:flex;align-items:center;gap:8px}.hd span{flex:1;font-weight:600;font-size:12px}.hd #cnt{flex:none;color:var(--rd);font-weight:700}.hd button{border:0;background:none;color:inherit;font-size:22px;line-height:1;cursor:pointer;padding:2px 9px;border-radius:4px}.hd button:hover{background:rgba(0,0,0,.09)}.m{font-size:11px;opacity:.8}
+.tabs{display:flex;border-bottom:1px solid var(--bo)}.tabs button{flex:1;padding:9px 4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{border-color:var(--ac);font-weight:700}
+.pn{flex:1;min-height:0;display:none;flex-direction:column;gap:6px;padding:10px;overflow:auto}.pn.on{display:flex}
+input,textarea{width:100%;padding:7px 9px;border:1px solid var(--bo);border-radius:6px;background:var(--fd);color:inherit;font:inherit}textarea{flex:1;min-height:90px;resize:none}
+.r{display:flex;gap:6px}.b{border:0;border-radius:6px;padding:8px 12px;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}.b.s{background:none;color:inherit;border:1px solid var(--bo)}
+.it{border:1px solid var(--bo);border-left:4px solid var(--ac);border-radius:8px;padding:8px;background:var(--fd);margin-bottom:8px}.it.late{border-left-color:var(--rd)}.it p{margin:4px 0;white-space:pre-wrap}
+#np{border:0;border-radius:0;background:transparent;font-size:17px;line-height:1.55;padding:6px 4px}#np:focus{outline:0}#t-b{padding:8px 12px}
+#ms{position:fixed;left:10px;right:10px;bottom:10px;background:var(--tx);color:var(--bg);padding:8px 12px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none}#ms.on{opacity:1}
+</style>
+<div class="hd"><button id="hp" title="Nova linha com a data de hoje (dd/mm - )" aria-label="Nova linha datada">+</button><span>Bloco de notas</span><span class="m" id="cnt"></span><button id="hx" title="Fechar" aria-label="Fechar">×</button></div>
+<div class="tabs"><button data-t="b" class="on">Bloco de notas</button><button data-t="n">Novo retorno</button><button data-t="p" id="tp">Pendentes</button></div>
+<div class="pn" id="t-n"><input id="p_ced" placeholder="Cedente"><div class="r"><input id="p_cod" placeholder="Cód. sacado" style="flex:1"><input id="p_sac" placeholder="Nome do sacado" style="flex:2"></div><textarea id="p_not" placeholder="Anotação… (Ctrl+Enter salva)"></textarea><div class="r"><input type="datetime-local" id="p_qd" title="Retornar em (opcional)"><button class="b s" id="p_1h">+1h</button></div><div class="r"><button class="b" id="p_sv" style="flex:1">Salvar retorno</button><button class="b s" id="p_cl">Limpar</button></div></div>
+<div class="pn" id="t-p"><div id="ls"></div></div>
+<div class="pn on" id="t-b"><textarea id="np" placeholder="Escreva livremente. Salva sozinho. Use o + no topo para iniciar uma linha com a data."></textarea><div class="r"><button class="b" id="bu" title="Usa o trecho selecionado, ou todo o texto">Usar como anotação</button><button class="b s" id="bc">Copiar</button><button class="b s" id="bx">Limpar</button></div><div class="m" id="bs"></div></div>
+<div id="ms"></div>
+<script>
+(function(){
+var K="credops_ret",D="convalor_pidraft",N="convalor_notepad",F=["p_ced","p_cod","p_sac","p_not","p_qd"];
+function $(s){return document.querySelector(s)}
+function g(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
+function st(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function api(){try{return opener&&!opener.closed&&opener.convalorApi?opener.convalorApi:null}catch(e){return null}}
+function load(){try{var a=JSON.parse(g(K,"[]"));return Array.isArray(a)?a:[]}catch(e){return[]}}
+function items(){var a=api();return a?a.list():load()}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fdt(i){return new Date(i).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}
+function p2(n){return(n<10?"0":"")+n}
+function lv(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes())}
+var mt;function msg(t){var m=$("#ms");m.textContent=t;m.className="on";clearTimeout(mt);mt=setTimeout(function(){m.className=""},2400)}
+function copy(t){try{navigator.clipboard.writeText(t).then(function(){msg("Copiado")},fb)}catch(e){fb()}function fb(){var x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy")}catch(e){}x.remove();msg("Copiado")}}
+document.documentElement.setAttribute("data-theme",g("credops_theme","light"));
+function tab(t){["n","p","b"].forEach(function(k){$("#t-"+k).className="pn"+(k===t?" on":"")});[].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.className=b.getAttribute("data-t")===t?"on":""});if(t==="n")$("#p_sac").focus();if(t==="b")$("#np").focus()}
+[].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.onclick=function(){tab(b.getAttribute("data-t"))}});
+var last="";
+function render(){
+ var now=new Date(),a=items().filter(function(r){return!r.feito}).sort(function(x,y){return String(x.quando||"9999").localeCompare(String(y.quando||"9999"))});
+ var late=a.filter(function(r){return r.quando&&new Date(r.quando)<=now}).length;
+ $("#tp").textContent="Pendentes ("+a.length+")";$("#cnt").textContent=late?late+" vencido(s)":"";document.title=(late?"("+late+") ":"")+"ConValor · Bloco de notas";
+ var h=a.length?a.map(function(r){var l=r.quando&&new Date(r.quando)<=now;return '<div class="it'+(l?" late":"")+'"><b>'+esc(r.sacado||"(sem nome)")+'</b> <span class="m">cód. '+esc(r.codigo||"—")+" · "+esc(r.cedente||"—")+'</span><p>'+esc(r.nota)+'</p><div class="m">'+(l?"VENCIDO · ":"")+"Retornar: "+(r.quando?fdt(r.quando):"sem horário")+'</div><div class="r" style="margin-top:6px"><button class="b" data-a="d" data-id="'+esc(r.id)+'">Concluir</button><button class="b s" data-a="c" data-id="'+esc(r.id)+'">Copiar</button></div></div>'}).join(""):'<div class="m">Nenhum retorno pendente.</div>';
+ if(h!==last){$("#ls").innerHTML=h;last=h}}
+$("#ls").onclick=function(e){var b=e.target.closest("[data-a]");if(!b)return;var id=b.getAttribute("data-id"),r=items().filter(function(x){return x.id===id})[0];if(!r)return;
+ if(b.getAttribute("data-a")==="c"){copy("Cedente: "+(r.cedente||"—")+" | Cód. sacado: "+(r.codigo||"—")+" | Sacado: "+(r.sacado||"—")+" | Retornar: "+(r.quando?fdt(r.quando):"sem horário")+" | Anotação: "+r.nota);return}
+ var a=api();if(a)a.done(id);else{var L=load();L.forEach(function(x){if(x.id===id){x.feito=true;x.feitoEm=new Date().toISOString()}});st(K,JSON.stringify(L))}
+ last="";render();msg("Retorno concluído")};
+function save(){
+ var o={cedente:$("#p_ced").value.trim(),codigo:$("#p_cod").value.trim(),sacado:$("#p_sac").value.trim(),nota:$("#p_not").value.trim(),quando:$("#p_qd").value};
+ if(!(o.sacado||o.codigo)||!o.nota){msg("Informe o sacado (nome ou código) e a anotação.");return}
+ var a=api();if(a){var rs=a.add(o);if(rs&&rs.ok===false){msg(rs.errors[0]);return}}else{var L=load();L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),criado:new Date().toISOString(),feito:false,feitoEm:"",cedente:o.cedente,codigo:o.codigo,sacado:o.sacado,nota:o.nota,quando:o.quando});st(K,JSON.stringify(L))}
+ clr();msg("Retorno salvo na agenda do ConValor");last="";render();$("#p_sac").focus()}
+function clr(){F.forEach(function(i){$("#"+i).value=""});st(D,"{}")}
+function sd(){var d={};F.forEach(function(k){d[k]=$("#"+k).value});st(D,JSON.stringify(d))}
+try{var dr=JSON.parse(g(D,"{}"));F.forEach(function(i){if(dr[i])$("#"+i).value=dr[i]})}catch(e){}
+F.forEach(function(i){$("#"+i).addEventListener("input",sd)});
+$("#p_sv").onclick=save;$("#p_cl").onclick=clr;$("#p_not").onkeydown=function(e){if(e.ctrlKey&&e.key==="Enter")save()};
+$("#p_1h").onclick=function(){$("#p_qd").value=lv(new Date(Date.now()+36e5));sd()};
+var np=$("#np"),nt;np.value=g(N,"");
+np.addEventListener("input",function(){clearTimeout(nt);nt=setTimeout(function(){st(N,np.value);var d=new Date();$("#bs").textContent="Salvo às "+p2(d.getHours())+":"+p2(d.getMinutes())},300)});
+$("#bu").onclick=function(){var t=np.value.substring(np.selectionStart,np.selectionEnd)||np.value;if(!t.trim()){msg("O bloco está vazio.");return}var pn=$("#p_not");pn.value=(pn.value?pn.value+"\n":"")+t.trim();sd();tab("n")};
+$("#bc").onclick=function(){if(np.value)copy(np.value)};
+$("#hx").onclick=function(){window.close()};
+$("#hp").onclick=function(){tab("b");var d=new Date(),v=np.value,t=p2(d.getDate())+"/"+p2(d.getMonth()+1)+" - ",sep=!v?"":/\n\n$/.test(v)?"":/\n$/.test(v)?"\n":"\n\n";np.value=v+sep+t;np.focus();np.setSelectionRange(np.value.length,np.value.length);np.scrollTop=np.scrollHeight;np.dispatchEvent(new Event("input"))};
+$("#bx").onclick=function(){if(np.value&&confirm("Limpar o bloco de notas?")){np.value="";st(N,"");$("#bs").textContent=""}};
+addEventListener("storage",function(e){if(e.key===K){last="";render()}});
+setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.length,np.value.length);
+})();
+</script></template>
+<script src="src/config/config.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/core/storage.js"></script>
+<script src="src/core/bus.js"></script>
+<script src="src/core/router.js"></script>
+<script src="src/validators/validators.js"></script>
+<script src="src/data/rules.js"></script>
+<script src="src/data/dicionario.js"></script>
+<script src="src/data/opinions.js"></script>
+<script src="src/data/scenarios.js"></script>
+<script src="src/data/knowledge.js"></script>
+<script src="src/models/history.js"></script>
+<script src="src/models/returns.js"></script>
+<script src="src/models/tranche.js"></script>
+<script src="src/models/speller.js"></script>
+<script src="src/models/rules.js"></script>
+<script src="src/models/documents.js"></script>
+<script src="src/models/opinions.js"></script>
+<script src="src/models/knowledge.js"></script>
+<script src="src/models/assistant.js"></script>
+<script src="src/services/maps.js"></script>
+<script src="src/services/ai.js"></script>
+<script src="node_modules/@supabase/supabase-js/dist/umd/supabase.js"></script>
+<script src="src/services/team-api.js"></script>
+<script src="src/views/common.js"></script>
+<script src="src/views/shell.js"></script>
+<script src="src/views/dashboard.js"></script>
+<script src="src/views/returns.js"></script>
+<script src="src/views/tranche.js"></script>
+<script src="src/views/lists.js"></script>
+<script src="src/views/knowledge.js"></script>
+<script src="src/views/opinions.js"></script>
+<script src="src/views/titles.js"></script>
+<script src="src/views/receipts.js"></script>
+<script src="src/controllers/dashboard.js"></script>
+<script src="src/controllers/returns.js"></script>
+<script src="src/controllers/popup.js"></script>
+<script src="src/controllers/postit.js"></script>
+<script src="src/controllers/opinions.js"></script>
+<script src="src/controllers/scenarios.js"></script>
+<script src="src/controllers/tranche.js"></script>
+<script src="src/controllers/titles.js"></script>
+<script src="src/controllers/knowledge.js"></script>
+<script src="src/controllers/trends.js"></script>
+<script src="src/controllers/history.js"></script>
+<script src="src/controllers/privacy.js"></script>
+<script src="src/controllers/team.js"></script>
+<script src="src/controllers/receipts.js"></script>
+<script src="src/controllers/account.js"></script>
+<script src="src/main.js"></script>
+<script>
+/* Diagnóstico de publicação: se os arquivos de assets/ e src/ não chegarem (upload incompleto), mostra a causa em vez de uma página quebrada. */
+window.addEventListener("load",function(){if(window.CV&&window.CV.App)return;var d=document.createElement("div");d.id="aviso-arquivos";d.setAttribute("role","alert");
+d.style.cssText="background:#fff3cd;color:#3b2f00;border:2px solid #d98a00;padding:16px;margin:16px;font:16px/1.5 system-ui,sans-serif";
+d.innerHTML="<b>O ConValor não conseguiu carregar seus arquivos.</b><br>Para desenvolvimento, mantenha as pastas <code>assets/</code> e <code>src/</code> ao lado de <code>app.html</code> e execute <code>npm ci</code>. Para publicar, use o arquivo gerado <code>dist/index.html</code>.";
+document.body.insertBefore(d,document.body.firstChild)});
+</script>
+</body>
+</html>

@@ -8,6 +8,11 @@
     "server": "node server/index.js",
     "test": "node --test --test-timeout=60000 \"tests/**/*.test.js\""
   },
-  "engines": { "node": ">=18" },
-  "devDependencies": { "jsdom": "^30.0.0" }
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "jsdom": "^30.0.0"
+  }
 }

@@ -1,0 +1,205 @@
+:is(#v-lunch, #v-birthdays, #v-vacations) [hidden] {
+  display: none;
+}
+
+:is(#v-lunch, #v-birthdays, #v-vacations) a.btn {
+  text-decoration: none;
+}
+
+.team-toolbar, .team-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.team-toolbar {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.team-toolbar p, .team-toolbar h2 {
+  margin: 0;
+}
+
+.team-toolbar p, .team-status {
+  color: var(--mu);
+}
+
+.team-status {
+  margin: 8px 0;
+}
+
+.team-status.team-error {
+  color: var(--rd);
+}
+
+.team-lunch {
+  min-width: 410px;
+}
+
+.team-lunch td, .team-lunch th[scope=row] {
+  vertical-align: middle;
+}
+
+.team-lunch th[scope=row] {
+  color: var(--tx);
+  font-size: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  width: 38%;
+  overflow-wrap: anywhere;
+}
+
+.team-lunch input[type=time] {
+  min-width: 7.5rem;
+  max-width: 12rem;
+}
+
+.team-lunch button:disabled, [data-vacation-form] button:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+.team-reload-row {
+  margin-top: 8px;
+}
+
+.team-row-status {
+  margin: 4px 0 0;
+  min-width: 6rem;
+}
+
+.team-month-strip, .team-day-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+  align-items: stretch;
+}
+
+.team-month {
+  flex: 1 0 5.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 5px 12px;
+  border: 1px solid var(--bo);
+  border-top: 3px solid var(--bo);
+  border-radius: 0 0 8px 8px;
+  background: var(--s2);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.team-month:hover, .team-month[aria-pressed=true] {
+  border-top-color: var(--ac);
+}
+
+.team-month[aria-pressed=true] {
+  color: var(--pr);
+  font-weight: 700;
+}
+
+.team-month-photos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.team-avatar {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pr);
+  color: var(--sf);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.team-avatar img {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.team-day {
+  flex: 1 0 auto;
+  min-width: 44px;
+  max-width: 180px;
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--s2);
+}
+
+.team-leap-day {
+  margin-top: 8px;
+  max-width: fit-content;
+}
+
+.team-day-number {
+  font-weight: 700;
+  color: var(--pr);
+}
+
+.team-day ul, .team-calendar ul {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+
+.team-day li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.team-calendar {
+  min-width: 620px;
+  table-layout: fixed;
+}
+
+.team-calendar td {
+  height: 68px;
+  border: 1px solid var(--bo);
+  overflow-wrap: anywhere;
+}
+
+.team-calendar-empty {
+  background: var(--s2);
+}
+
+.team-calendar time {
+  color: var(--pr);
+  font-weight: 700;
+}
+
+.team-calendar time[aria-current] {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pr);
+  color: var(--sf);
+}
+
+.team-calendar li {
+  padding: 2px 6px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: var(--s2);
+  box-shadow: inset 2px 0 var(--ac);
+  font-size: 12px;
+}
