@@ -1,8 +1,8 @@
 # Banco compartilhado do ConValor
 
-O Supabase armazena perfis, horários de almoço, férias, fotos e a movimentação de canhotos. O repositório GitHub contém o código e o build do painel. Os registros da equipe ficam no projeto Supabase.
+O Supabase armazena perfis, horários de almoço, férias, fotos e os registros de canhotos. O repositório GitHub contém o código e o build do painel. Os registros da equipe ficam no projeto Supabase.
 
-O projeto **ConValor**, na organização **Confirmação**, já recebeu as migrações e a função de convite. O build de revisão aponta para ele. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
+O projeto **ConValor**, na organização **Confirmação**, hospeda o banco compartilhado e a função de convite. Aplique a migração de registros de canhotos antes de publicar a interface com a guia Gestor. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
 
 ## Configurar o projeto
 
@@ -40,14 +40,14 @@ O projeto **ConValor**, na organização **Confirmação**, já recebeu as migra
 
 | Perfil | Permissões |
 | --- | --- |
-| Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, movimenta canhotos e consulta relatórios. |
-| Gestor | Edita a grade e as férias da equipe, cadastra aniversários em Usuários e permissões, movimenta canhotos e consulta relatórios. |
-| Equipe | Edita os próprios horários e férias, movimenta canhotos e consulta relatórios. |
-| Consulta | Consulta a grade, as férias, os aniversários e os canhotos. |
+| Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, registra canhotos e consulta o relatório do Gestor. |
+| Gestor | Edita a grade e as férias da equipe, cadastra aniversários em Usuários e permissões, registra canhotos e consulta o relatório do Gestor. |
+| Equipe | Edita os próprios horários e férias, registra canhotos e consulta os próprios registros. |
+| Consulta | Consulta a grade, as férias, os aniversários e o histórico anterior de canhotos. |
 
 Use a desativação de perfil para remover o acesso de quem saiu da equipe e preservar o histórico dos canhotos. A regra do banco vale para acessos diretos à API e assinaturas da grade. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
 
-Uma baixa entra no relatório no momento em que o canhoto é marcado como baixado. O banco guarda a data e a hora, a observação e a identificação de quem realizou cada etapa. O período do relatório segue o horário de São Paulo. Cada combinação de cedente e referência identifica um canhoto, ignorando maiúsculas e minúsculas.
+Cada registro de baixa guarda o cedente, o valor em centavos, as NF-es opcionais, as ocorrências, a pessoa que salvou e o horário do registro. Os percentuais do Gestor usam como base todos os registros do período, no horário de São Paulo. O histórico anterior conserva as movimentações por canhoto e fica disponível para consulta na própria guia.
 
 ## Verificar em ambiente local
 

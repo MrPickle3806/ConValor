@@ -31,7 +31,10 @@ nav{padding:10px;overflow:auto;flex:1}
 .ov{display:none}
 main{flex:1;min-width:0}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--sf);border-bottom:1px solid var(--bo)}
-.top h1{font-size:17px;margin:0;flex:1;color:var(--pr)}
+.top h1{font-size:17px;margin:0;flex:1;min-width:0;color:var(--pr);overflow-wrap:anywhere}
+.top-export{display:flex;align-items:center;gap:8px}
+.top-export > span{color:var(--mu);font-size:12px}
+.top-export-formats{display:flex;gap:6px}
 .ib{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bo);background:var(--sf);color:var(--tx);padding:8px 11px;border-radius:9px;cursor:pointer;font:inherit;font-size:13px;transition:.2s}
 .ib:hover{border-color:var(--ac);color:var(--ac)}
 .wrap{padding:24px;max-width:1280px;margin:auto}
@@ -39,7 +42,28 @@ main{flex:1;min-width:0}
 .grid{display:grid;gap:16px;margin-bottom:16px}.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 .card{background:var(--sf);border:1px solid var(--bo);border-radius:14px;padding:20px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
 .grid>.card{margin-bottom:0}
-.card h2{margin:0 0 4px;font-size:15px;color:var(--pr)}.card>p.sub{margin:0 0 14px;color:var(--mu);font-size:13px}
+.card h2,.dashboard-local .card h3{margin:0 0 4px;font-size:15px;color:var(--pr)}.card>p.sub{margin:0 0 14px;color:var(--mu);font-size:13px}
+.data-scope:not([hidden]){
+  display:inline-block;
+  margin:0 0 12px;
+  padding:4px 10px;
+  border:1px solid var(--bo);
+  border-radius:7px;
+  background:var(--sf);
+  color:var(--pr);
+  font-size:13px;
+  font-weight:600;
+}
+.dashboard-access a{text-decoration:none}
+#dashboard-welcome:not([hidden]){
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.dashboard-access .sub{margin:0;color:var(--mu)}
+.dashboard-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .kpi{display:flex;gap:14px;align-items:center}.kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--s2);color:var(--c,var(--ac))}
 .kpi b{font-size:28px;line-height:1;display:block;color:var(--tx)}.kpi span{color:var(--mu);font-size:12px}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:14px 0}
@@ -80,7 +104,19 @@ textarea{min-height:110px;resize:vertical}
 #pi input:focus,#pi textarea:focus{border-color:#a07c00;box-shadow:0 0 0 2px rgba(160,124,0,.25)}#pi .ib{background:rgba(255,255,255,.6);color:#2b2500;border-color:rgba(0,0,0,.18);padding:6px 9px}
 #pi .btn{background:#2b2500;color:#fff7c2;padding:8px 12px;justify-content:center}
 .pz{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 48%,rgba(0,0,0,.4) 48% 56%,transparent 56% 70%,rgba(0,0,0,.4) 70% 78%,transparent 78%)}
-@media(max-width:860px){aside{position:fixed;left:0;top:0;transform:translateX(-100%);width:250px!important}.open aside{transform:none}.col .lb{display:inline}.open .ov{display:block;position:fixed;inset:0;background:rgba(3,10,25,.55);z-index:35}.top,.wrap{padding-left:14px;padding-right:14px}.top .lb{display:none}}
+@media(max-width:860px){
+  aside{position:fixed;left:0;top:0;transform:translateX(-100%);width:250px!important;visibility:hidden;max-height:100dvh}
+  .open aside{transform:none;visibility:visible}
+  .col .lb{display:inline}
+  .open .ov{display:block;position:fixed;inset:0;background:rgba(3,10,25,.55);z-index:35}
+  .top,.wrap{padding-left:14px;padding-right:14px}
+  .top{gap:5px}
+  .top h1{font-size:16px;line-height:1.25}
+  .top-export{flex-direction:column;gap:2px;line-height:1.15}
+  .top-export-formats{gap:4px}
+  .top-export-formats .ib{padding-inline:7px}
+  .top-export-formats .i{display:none}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* --- marca (logo Valorem) --- */
@@ -201,6 +237,18 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   align-items: start;
 }
 
+.team-vacation-modes:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+[data-vacation-list] .pi {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
 .team-vacation-current {
   margin-bottom: 16px;
   padding: 12px;
@@ -242,6 +290,10 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   min-width: 410px;
 }
 
+.team-lunch-label {
+  display: none;
+}
+
 .team-lunch td, .team-lunch th[scope=row] {
   vertical-align: middle;
 }
@@ -272,6 +324,70 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 .team-row-status {
   margin: 4px 0 0;
   min-width: 6rem;
+}
+
+@media (max-width: 660px) {
+  .team-lunch,
+  .team-lunch tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .team-lunch thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .team-lunch tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid var(--bo);
+    border-radius: 10px;
+  }
+
+  .team-lunch tbody tr + tr {
+    margin-top: 8px;
+  }
+
+  .team-lunch td,
+  .team-lunch th[scope=row] {
+    padding: 0;
+    border: 0;
+  }
+
+  .team-lunch th[scope=row],
+  .team-lunch td:last-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .team-lunch td:last-child:empty {
+    display: none;
+  }
+
+  .team-lunch-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--mu);
+    font-size: 12px;
+  }
+
+  .team-lunch input[type=time] {
+    min-width: 0;
+    max-width: none;
+    padding-inline: 6px;
+  }
+
+  .team-lunch button[type=submit] {
+    width: 100%;
+  }
 }
 
 .team-month-strip, .team-day-strip {
@@ -516,12 +632,76 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
 </style>
 <style>
-#v-receipts .receipt-actions,
-#v-receipts .receipt-heading,
-#v-receipts .receipt-filter {
+.receipt-entry-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.receipt-entry-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.receipt-entry-form textarea {
+  min-height: 4rem;
+}
+
+.receipt-entry-form .btn {
+  justify-self: start;
+}
+
+.receipt-issues {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 10px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+}
+
+.receipt-issues legend {
+  padding-inline: 5px;
+  font-weight: 600;
+}
+
+.receipt-entry-form .receipt-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.receipt-check input {
+  width: auto;
+  flex: none;
+  accent-color: var(--ac);
+}
+
+.receipt-days {
+  max-width: 17rem;
+  margin-top: 6px;
+}
+
+.receipt-entry-status,
+.receipt-heading p,
+.receipt-report-head p {
+  margin: 0;
+}
+
+.receipt-entry-status:empty,
+.receipt-result:empty {
+  position: absolute;
+}
+
+#v-receipts .receipt-actions,
+#v-receipts .receipt-heading,
+#v-receipts .receipt-filter,
+#v-receipts .receipt-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -531,6 +711,24 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
 #v-receipts .receipt-filter {
   align-items: end;
+  margin: 12px 0;
+}
+
+.receipt-filter .fld {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+#v-receipts .receipt-tabs {
+  padding: 0;
+  margin-bottom: 14px;
+  overflow: visible;
+}
+
+.receipt-tabs a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 #v-receipts .receipt-actions,
@@ -538,47 +736,148 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   margin-top: 12px;
 }
 
-#v-receipts .receipt-result:empty {
-  margin-top: 0;
-}
-
-#v-receipts button:disabled {
+#v-receipts button:disabled,
+#pi .receipt-entry-form button:disabled {
   opacity: .55;
   cursor: default;
 }
 
-#v-receipts .receipt-reference {
-  color: var(--tx);
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: inherit;
+.receipt-list,
+.receipt-tags,
+.receipt-report-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-#v-receipts .receipt-history {
+.receipt-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--bo);
+  overflow-wrap: anywhere;
+}
+
+.receipt-invoices {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.receipt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.receipt-legacy summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--pr);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.receipt-legacy-detail {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-legacy-detail h3 {
+  margin: 0;
+}
+
+.receipt-legacy-detail .receipt-heading + h3 {
+  margin-top: 12px;
+}
+
+.receipt-history {
   margin: 0;
   padding-inline-start: 20px;
 }
 
-#v-receipts .receipt-history li {
+.receipt-history li {
   padding: 8px 0;
   border-bottom: 1px solid var(--bo);
 }
 
-#v-receipts h2,
-#v-receipts th,
-#v-receipts td,
-#v-receipts p,
-#v-receipts .mu {
-  overflow-wrap: anywhere;
-}
-
-#v-receipts .receipt-history p {
+.receipt-history p {
   margin: 6px 0 0;
   white-space: pre-wrap;
 }
 
-#v-receipts textarea {
-  min-height: 64px;
+.receipt-report-head {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 9px;
+  background: var(--s2);
+}
+
+.receipt-report-head strong {
+  display: block;
+  font-size: clamp(1.15rem, 4vw, 1.65rem);
+  color: var(--pr);
+  overflow-wrap: anywhere;
+}
+
+.receipt-report-issues li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bo);
+}
+
+#pi .postit-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+
+#pi .postit-tabs button {
+  flex: 1;
+}
+
+#pi .postit-tabs [aria-pressed=true] {
+  border-color: #75530b;
+  font-weight: 700;
+}
+
+#pi .pb {
+  overflow: auto;
+}
+
+#pi .pb[hidden] {
+  display: none;
+}
+
+#pi .receipt-entry-form {
+  margin-top: 0;
+}
+
+#pi .receipt-entry-fields {
+  grid-template-columns: 1fr;
+}
+
+#pi .receipt-entry-form textarea {
+  min-height: 3rem;
+}
+
+#pi .receipt-entry-form .receipt-issues {
+  border-color: rgba(0, 0, 0, .18);
+}
+
+#pi .receipt-entry-form label {
+  color: inherit;
+  text-transform: none;
+}
+
+#pi .receipt-entry-form .btn {
+  width: 100%;
 }
 
 </style>
@@ -609,17 +908,45 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
 </defs></svg>
 <div class="app" id="app">
-<aside><a class="brand" href="#/dashboard" aria-label="Valorem ConValor: ir para o Dashboard"><span class="lg" aria-hidden="true">V</span><span class="lb"><img class="logo" src="data:image/webp;base64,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" alt="Valorem" width="134" height="24" decoding="async"><small>ConValor · Confirmação FIDC</small></span></a><nav id="nav" aria-label="Principal"></nav></aside>
+<aside id="sidebar"><a class="brand" href="#/dashboard" aria-label="Valorem ConValor: ir para o Dashboard"><span class="lg" aria-hidden="true">V</span><span class="lb"><img class="logo" src="data:image/webp;base64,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" alt="Valorem" width="134" height="24" decoding="async"><small>ConValor · Confirmação FIDC</small></span></a><nav id="nav" aria-label="Principal"></nav></aside>
 <div class="ov" id="ov"></div>
 <main id="main">
-<header class="top"><button class="ib" id="mn" aria-label="Menu"><svg class="i"><use href="#menu"/></svg></button><h1 id="ttl" tabindex="-1">Dashboard Executivo</h1>
-<button class="ib" id="xc"><svg class="i"><use href="#down"/></svg><span class="lb">CSV</span></button><button class="ib" id="xj"><svg class="i"><use href="#down"/></svg><span class="lb">JSON</span></button><button class="ib" id="th" aria-label="Alternar tema"><svg class="i"><use href="#moon"/></svg></button></header>
+<header class="top">
+  <button class="ib" id="mn" aria-label="Menu" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#menu"/></svg></button>
+  <h1 id="ttl" tabindex="-1">Dashboard Executivo</h1>
+  <div class="top-export" role="group" aria-labelledby="top-export-source">
+    <span id="top-export-source">Histórico local</span>
+    <div class="top-export-formats">
+      <button class="ib" id="xc" aria-label="Exportar histórico deste navegador em CSV" title="Exportar histórico deste navegador em CSV"><svg class="i" aria-hidden="true"><use href="#down"/></svg>CSV</button>
+      <button class="ib" id="xj" aria-label="Exportar histórico deste navegador em JSON" title="Exportar histórico deste navegador em JSON"><svg class="i" aria-hidden="true"><use href="#down"/></svg>JSON</button>
+    </div>
+  </div>
+  <button class="ib" id="th" aria-label="Alternar tema"><svg class="i" aria-hidden="true"><use href="#moon"/></svg></button>
+</header>
 <div class="wrap">
+<p class="data-scope" id="team-data-scope" hidden>Dados da equipe</p>
 
-<section class="view" id="v-dash"><div class="grid g4" id="kpis"></div>
-<div class="grid g2"><div class="card"><h2>Situação das NF-e analisadas</h2><p class="sub">Resultado dos cálculos de tempo na tranche.</p><div id="dist"></div></div><div class="card"><h2>Atividade recente</h2><p class="sub">Últimos registros do histórico local.</p><div id="recent"></div></div></div>
-<div class="card"><h2>Retornos a fazer</h2><p class="sub">Atrasados e programados para hoje.</p><div id="dret"></div></div>
-<div class="card"><h2>Casos suspeitos na tranche</h2><p class="sub">NF-e acima do limite de dias aceitável.</p><div id="dal"></div></div></section>
+<section class="view" id="v-dash">
+  <div class="card dashboard-access" id="dashboard-welcome" hidden>
+    <div><h2>Acesso da equipe</h2><p class="sub" id="dashboard-access-hint">Entre para consultar horários de almoço, férias e canhotos.</p></div>
+    <a class="btn" id="dashboard-login" href="#/conta?voltar=dashboard">Entrar</a>
+  </div>
+  <div class="card dashboard-access" id="dashboard-shortcuts" hidden>
+    <h2>Hoje na equipe</h2>
+    <div class="dashboard-shortcuts">
+      <a class="btn sc" href="#/almoco"><svg class="i" aria-hidden="true"><use href="#clock"/></svg>Horário de almoço</a>
+      <a class="btn sc" href="#/ferias"><svg class="i" aria-hidden="true"><use href="#cal"/></svg>Férias</a>
+      <a class="btn sc" href="#/canhotos"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Canhotos de entrega</a>
+    </div>
+  </div>
+  <section class="dashboard-local" aria-labelledby="dashboard-local-title">
+    <h2 class="data-scope" id="dashboard-local-title">Dados deste navegador</h2>
+    <div class="grid g4" id="kpis"></div>
+    <div class="grid g2"><div class="card"><h3>Situação das NF-e analisadas</h3><p class="sub">Resultado dos cálculos de tempo na tranche.</p><div id="dist"></div></div><div class="card"><h3>Atividade recente</h3><div id="recent"></div></div></div>
+    <div class="card"><h3>Retornos a fazer</h3><p class="sub">Atrasados e programados para hoje.</p><div id="dret"></div></div>
+    <div class="card"><h3>Casos suspeitos na tranche</h3><p class="sub">NF-e acima do limite de dias aceitável.</p><div id="dal"></div></div>
+  </section>
+</section>
 
 <section class="view" id="v-ret" hidden><div class="card"><h2>Retornos de Ligações</h2><p class="sub">Anote o que ficou pendente com o sacado e defina quando retornar. Retornos vencidos ficam destacados, aparecem no menu e no dashboard.</p>
 <div class="fg"><div class="fld"><label for="a_ced">Cedente</label><input id="a_ced" placeholder="Nome do cedente"></div><div class="fld"><label for="a_cod">Código do sacado</label><input id="a_cod"></div><div class="fld"><label for="a_sac">Nome do sacado</label><input id="a_sac"></div><div class="fld"><label for="a_qd">Retornar em (opcional)</label><input type="datetime-local" id="a_qd"></div></div>
@@ -677,7 +1004,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <div class="grid g2"><div class="card"><h2>Participação por tema</h2><div id="tr_p"></div></div><div class="card"><h2>Atividade nos últimos 14 dias</h2><div class="vc sm" id="tr_d"></div></div></div></section>
 
 <section class="view" id="v-his" hidden><div class="card"><h2>Histórico Local</h2><p class="sub">Registro local de trabalho, guardado neste navegador. Pode ser alterado ou apagado por quem tiver acesso a ele: <b>não é uma trilha de auditoria</b>.</p>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><input id="h_q" aria-label="Filtrar registros" placeholder="Filtrar registros…" style="max-width:280px"><button class="btn sc" id="h_c"><svg class="i"><use href="#down"/></svg>CSV</button><button class="btn sc" id="h_j"><svg class="i"><use href="#down"/></svg>JSON</button><button class="btn sc" id="h_x"><svg class="i"><use href="#trash"/></svg>Limpar tudo</button></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><input id="h_q" aria-label="Filtrar registros" placeholder="Filtrar registros…" style="max-width:280px"><button class="btn sc" id="h_c" aria-label="Exportar histórico deste navegador em CSV"><svg class="i" aria-hidden="true"><use href="#down"/></svg>CSV</button><button class="btn sc" id="h_j" aria-label="Exportar histórico deste navegador em JSON"><svg class="i" aria-hidden="true"><use href="#down"/></svg>JSON</button><button class="btn sc" id="h_x"><svg class="i"><use href="#trash"/></svg>Limpar tudo</button></div>
 <div class="tw"><table><thead><tr><th>Data</th><th>Tipo</th><th>Resumo</th><th>Nível</th><th></th></tr></thead><tbody id="h_tb"></tbody></table></div></div></section>
 
 <section class="view" id="v-priv" hidden><div class="card"><h2>Privacidade e Dados (LGPD)</h2><p class="sub">Como o ConValor trata as informações que você registra.</p>
@@ -701,27 +1028,46 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <noscript><p style="padding:24px">O ConValor precisa de JavaScript habilitado para funcionar.</p></noscript>
 <div id="toast" role="status" aria-live="polite"></div>
 <button class="fab" id="fab" title="Bloco de notas em janela separada (Alt+N)" aria-label="Abrir bloco de notas em janela separada"><svg class="i" style="width:24px;height:24px"><use href="#note"/></svg></button>
-<div id="pi" role="dialog" aria-label="Post-it de retorno"><div class="ph" id="ph"><svg class="i"><use href="#phone"/></svg><span>Retornar ligação</span><button id="pmin" title="Fechar" aria-label="Fechar">×</button></div>
-<div class="pb"><input id="p_ced" placeholder="Cedente"><div class="pr"><input id="p_cod" placeholder="Cód. sacado" style="flex:1"><input id="p_sac" placeholder="Nome do sacado" style="flex:2"></div><textarea id="p_not" placeholder="Anotação…"></textarea><div class="pr"><input type="datetime-local" id="p_qd" style="flex:1" title="Retornar em (opcional)"><button class="ib" id="p_1h" title="Daqui a 1 hora">+1h</button></div><button class="btn" id="p_sv"><svg class="i"><use href="#phone"/></svg>Salvar retorno</button></div><div class="pz" id="pz" title="Arraste para redimensionar"></div></div>
+<div id="pi" role="dialog" aria-label="Bloco de notas interno"><div class="ph" id="ph"><svg class="i" aria-hidden="true"><use href="#note"/></svg><span>Bloco de notas</span><button id="pmin" title="Fechar" aria-label="Fechar">×</button></div>
+<div class="postit-tabs" role="group" aria-label="Opções do bloco de notas">
+  <button class="ib" id="postit-return-tab" type="button" aria-pressed="true" aria-controls="postit-return">Novo retorno</button>
+  <button class="ib" id="postit-receipts-tab" type="button" aria-pressed="false" aria-controls="postit-receipts">Canhotos</button>
+</div>
+<div class="pb" id="postit-return"><input id="p_ced" placeholder="Cedente"><div class="pr"><input id="p_cod" placeholder="Cód. sacado" style="flex:1"><input id="p_sac" placeholder="Nome do sacado" style="flex:2"></div><textarea id="p_not" placeholder="Anotação…"></textarea><div class="pr"><input type="datetime-local" id="p_qd" style="flex:1" title="Retornar em (opcional)"><button class="ib" id="p_1h" title="Daqui a 1 hora">+1h</button></div><button class="btn" id="p_sv"><svg class="i"><use href="#phone"/></svg>Salvar retorno</button></div>
+<div class="pb" id="postit-receipts" hidden></div>
+<div class="pz" id="pz" title="Arraste para redimensionar"></div></div>
 <template id="pop-tpl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ConValor · Bloco de notas</title>
 <style>
 :root{--bg:#dff0ff;--hd:#c5e0fa;--tx:#1b2a3a;--fd:rgba(255,255,255,.7);--bo:rgba(20,70,130,.22);--ac:#1f63b8;--rd:#c0332b}
 [data-theme=dark]{--bg:#0d1a35;--hd:#12356b;--tx:#e6edfa;--fd:rgba(255,255,255,.07);--bo:#27406f;--ac:#f7d44c;--rd:#ff6b6b}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
 .hd{background:var(--hd);padding:4px 8px;display:flex;align-items:center;gap:8px}.hd span{flex:1;font-weight:600;font-size:12px}.hd #cnt{flex:none;color:var(--rd);font-weight:700}.hd button{border:0;background:none;color:inherit;font-size:22px;line-height:1;cursor:pointer;padding:2px 9px;border-radius:4px}.hd button:hover{background:rgba(0,0,0,.09)}.m{font-size:11px;opacity:.8}
-.tabs{display:flex;border-bottom:1px solid var(--bo)}.tabs button{flex:1;padding:9px 4px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{border-color:var(--ac);font-weight:700}
+.tabs{display:flex;border-bottom:1px solid var(--bo)}.tabs button{flex:1;min-height:44px;padding:7px 4px;border:0;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{border-color:var(--ac);font-weight:700}
 .pn{flex:1;min-height:0;display:none;flex-direction:column;gap:6px;padding:10px;overflow:auto}.pn.on{display:flex}
 input,textarea{width:100%;padding:7px 9px;border:1px solid var(--bo);border-radius:6px;background:var(--fd);color:inherit;font:inherit}textarea{flex:1;min-height:90px;resize:none}
 .r{display:flex;gap:6px}.b{border:0;border-radius:6px;padding:8px 12px;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}.b.s{background:none;color:inherit;border:1px solid var(--bo)}
 .it{border:1px solid var(--bo);border-left:4px solid var(--ac);border-radius:8px;padding:8px;background:var(--fd);margin-bottom:8px}.it.late{border-left-color:var(--rd)}.it p{margin:4px 0;white-space:pre-wrap}
 #np{border:0;border-radius:0;background:transparent;font-size:17px;line-height:1.55;padding:6px 4px}#np:focus{outline:0}#t-b{padding:8px 12px}
 #ms{position:fixed;left:10px;right:10px;bottom:10px;background:var(--tx);color:var(--bg);padding:8px 12px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none}#ms.on{opacity:1}
+.receipt-entry-form{display:grid;gap:9px}
+.receipt-entry-fields{display:grid;gap:9px}
+.receipt-entry-form label{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.receipt-entry-form textarea{min-height:3rem;resize:vertical}
+.receipt-entry-form fieldset{min-width:0;margin:0;padding:6px 8px;border:1px solid var(--bo);border-radius:6px}
+.receipt-entry-form legend{padding:0 4px;font-weight:600}
+.receipt-entry-form .receipt-check{display:flex;align-items:start;gap:6px;padding:4px 0;font-weight:400}
+.receipt-check input{width:auto;flex:none}
+.receipt-entry-form .btn{min-height:40px;padding:7px 12px;border:0;border-radius:6px;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
+.receipt-entry-form .btn:disabled{opacity:.6;cursor:default}
+.receipt-entry-status{margin:0}
+.receipt-entry-status:empty{position:absolute}
 </style>
 <div class="hd"><button id="hp" title="Nova linha com a data de hoje (dd/mm - )" aria-label="Nova linha datada">+</button><span>Bloco de notas</span><span class="m" id="cnt"></span><button id="hx" title="Fechar" aria-label="Fechar">×</button></div>
-<div class="tabs"><button data-t="b" class="on">Bloco de notas</button><button data-t="n">Novo retorno</button><button data-t="p" id="tp">Pendentes</button></div>
+<div class="tabs" role="group" aria-label="Opções do bloco de notas"><button data-t="b" class="on" aria-pressed="true" aria-controls="t-b">Bloco de notas</button><button data-t="n" aria-pressed="false" aria-controls="t-n">Novo retorno</button><button data-t="p" id="tp" aria-pressed="false" aria-controls="t-p">Pendentes</button><button data-t="c" aria-pressed="false" aria-controls="t-c">Canhotos</button></div>
 <div class="pn" id="t-n"><input id="p_ced" placeholder="Cedente"><div class="r"><input id="p_cod" placeholder="Cód. sacado" style="flex:1"><input id="p_sac" placeholder="Nome do sacado" style="flex:2"></div><textarea id="p_not" placeholder="Anotação… (Ctrl+Enter salva)"></textarea><div class="r"><input type="datetime-local" id="p_qd" title="Retornar em (opcional)"><button class="b s" id="p_1h">+1h</button></div><div class="r"><button class="b" id="p_sv" style="flex:1">Salvar retorno</button><button class="b s" id="p_cl">Limpar</button></div></div>
 <div class="pn" id="t-p"><div id="ls"></div></div>
 <div class="pn on" id="t-b"><textarea id="np" placeholder="Escreva livremente. Salva sozinho. Use o + no topo para iniciar uma linha com a data."></textarea><div class="r"><button class="b" id="bu" title="Usa o trecho selecionado, ou todo o texto">Usar como anotação</button><button class="b s" id="bc">Copiar</button><button class="b s" id="bx">Limpar</button></div><div class="m" id="bs"></div></div>
+<div class="pn" id="t-c" tabindex="-1"><div id="popup-receipts"><p>Abra o bloco de notas pelo ConValor para registrar canhotos.</p></div></div>
 <div id="ms"></div>
 <script>
 (function(){
@@ -739,7 +1085,17 @@ function lv(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())
 var mt;function msg(t){var m=$("#ms");m.textContent=t;m.className="on";clearTimeout(mt);mt=setTimeout(function(){m.className=""},2400)}
 function copy(t){try{navigator.clipboard.writeText(t).then(function(){msg("Copiado")},fb)}catch(e){fb()}function fb(){var x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy")}catch(e){}x.remove();msg("Copiado")}}
 document.documentElement.setAttribute("data-theme",g("credops_theme","light"));
-function tab(t){["n","p","b"].forEach(function(k){$("#t-"+k).className="pn"+(k===t?" on":"")});[].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.className=b.getAttribute("data-t")===t?"on":""});if(t==="n")$("#p_sac").focus();if(t==="b")$("#np").focus()}
+function tab(t){
+ ["n","p","b","c"].forEach(function(k){$("#t-"+k).className="pn"+(k===t?" on":"")});
+ [].forEach.call(document.querySelectorAll(".tabs button"),function(b){
+  var selected=b.getAttribute("data-t")===t;
+  b.className=selected?"on":"";
+  b.setAttribute("aria-pressed",String(selected));
+ });
+ if(t==="n")$("#p_sac").focus();
+ if(t==="b")$("#np").focus();
+ if(t==="c")($("#popup-receipts input[name=cedente]")||$("#t-c")).focus();
+}
 [].forEach.call(document.querySelectorAll(".tabs button"),function(b){b.onclick=function(){tab(b.getAttribute("data-t"))}});
 var last="";
 function render(){
@@ -871,7 +1227,11 @@ CV.Bus={h:{},on:function(e,f){(this.h[e]=this.h[e]||[]).push(f)},emit:function(e
 /* Roteador por hash (#/slug): funciona em file://, mantém o botão Voltar e permite favoritar telas. */
 CV.Router={routes:[],
  init:function(routes){var s=this;s.routes=routes;window.addEventListener("hashchange",function(){s.resolve()});s.resolve()},
- resolve:function(){var slug=location.hash.replace(/^#\/?/,"");var r=this.routes.find(function(x){return x.slug===slug})||this.routes[0];CV.Bus.emit("route",r)},
+ resolve:function(){
+  var [slug,query]=location.hash.replace(/^#\/?/,"").split("?",2);
+  var r=this.routes.find(function(x){return x.slug===slug})||this.routes[0];
+  CV.Bus.emit("route",{...r,params:new URLSearchParams(query)});
+ },
  go:function(key){var r=this.routes.find(function(x){return x.key===key});if(!r)return;if(location.hash==="#/"+r.slug)this.resolve();else location.hash="#/"+r.slug}
 };})(window.CV);
 
@@ -1966,6 +2326,87 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 </script>
 <script>
+(function (CV) {
+  "use strict";
+
+  const api = CV.TeamApi;
+  const issues = [
+    { key: "missing_signature", title: "Sem assinatura", label: "Canhoto sem assinatura identificado" },
+    { key: "missing_delivery_date", title: "Sem data de entrega", label: "Canhoto sem data de entrega identificado" },
+    { key: "travel_time_mismatch", title: "Prazo incompatível", label: "Tempo de entrega não condiz com o tempo de trajeto" }
+  ];
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
+  });
+
+  function profile() {
+    const person = api.session?.profile;
+    return person?.active && !api.recoveryPending && !api.invitationPending ? person : null;
+  }
+
+  function canManage(person = profile()) {
+    return ["admin", "manager"].includes(person?.role);
+  }
+
+  function canWrite(person = profile()) {
+    return ["admin", "manager", "member"].includes(person?.role);
+  }
+
+  function amountInCents(raw) {
+    const value = raw.trim().replace(/^R\$\s*/i, "");
+    const brazilian = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/;
+    const plain = /^\d+(?:[,.]\d{1,2})?$/;
+    if (!brazilian.test(value) && !plain.test(value)) throw new Error("Informe o valor em reais, como 1.250,50.");
+    const decimal = brazilian.test(value) ? value.replace(/\./g, "").replace(",", ".") : value.replace(",", ".");
+    const [reais, centavos = ""] = decimal.split(".");
+    const cents = BigInt(reais + centavos.padEnd(2, "0"));
+    if (cents > 99999999999999n) throw new Error("Informe um valor de até R$ 999.999.999.999,99.");
+    return Number(cents);
+  }
+
+  function entry(fields) {
+    const cedente = fields.cedente.value.trim();
+    const invoiceRefs = fields.invoice_refs.value.trim();
+    if (!cedente || cedente.length > 160) throw new Error("Informe o nome do cedente.");
+    if (invoiceRefs.length > 2000) throw new Error("Use até 2.000 caracteres para listar as NF-es.");
+
+    const problems = Object.fromEntries(issues.map(({ key }) => [key, fields[key].checked]));
+    const rawDays = fields.delivery_days.value;
+    const days = problems.travel_time_mismatch ? Number(rawDays) : null;
+    if (problems.travel_time_mismatch && (!rawDays || !Number.isInteger(days) || days < 0 || days > 2147483647)) {
+      throw new Error("Informe a quantidade de dias da entrega.");
+    }
+    return {
+      cedente,
+      invoice_refs: invoiceRefs || null,
+      settled_cents: amountInCents(fields.amount.value),
+      ...problems,
+      delivery_days: days
+    };
+  }
+
+  function search(params, term, columns) {
+    if (!term) return;
+    const pattern = JSON.stringify(term.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"));
+    params.set("or", "(" + columns.map(column => column + ".imatch." + pattern).join(",") + ")");
+  }
+
+  function period(preset) {
+    const end = today.format(new Date());
+    if (preset === "day") return { start: end, end };
+    if (preset === "week") {
+      const monday = new Date(end + "T00:00:00Z");
+      monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+      return { start: monday.toISOString().slice(0, 10), end };
+    }
+    return { start: end.slice(0, 7) + "-01", end };
+  }
+
+  CV.ReceiptEntries = { issues, profile, canManage, canWrite, entry, search, period };
+})(window.CV);
+
+</script>
+<script>
 (function(CV){"use strict";var U=CV.U;
 /* View: peças visuais compartilhadas. */
 var NV={normal:["ok","Normal"],baixo:["ok","Baixo"],atencao:["wn","Atenção"],suspeito:["rd","Suspeito"],ok:["ok","Sem indícios"]};
@@ -1999,6 +2440,9 @@ CV.ShellView={
  },
  setAdministrationVisible:function(visible){$('#nav [data-k="administration"]').hidden=!visible},
  show:function(r){
+  var app=$("#app"),title=$("#ttl");
+  var moveFocus=app.classList.contains("open")||(app.dataset.view&&app.dataset.view!==r.key);
+  app.dataset.view=r.key;
   $$(".view").forEach(function(v){v.hidden=v.id!=="v-"+r.key});
   $$(".nv").forEach(function(a){
    var on=a.dataset.k===r.key;
@@ -2009,15 +2453,45 @@ CV.ShellView={
     if(group)group.open=true;
    }else a.removeAttribute("aria-current");
   });
-  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;$("#ttl").textContent=t;document.title=t+" · ConValor";
-  $("#app").classList.remove("open");window.scrollTo(0,0)},
+  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;
+  title.textContent=t;
+  document.title=t+" · ConValor";
+  $("#team-data-scope").hidden=!r.shared;
+  this.closeMenu();
+  if(moveFocus)title.focus({preventScroll:true});
+  window.scrollTo(0,0);
+ },
  badge:function(n){var b=$("#nb");if(!b)return;b.textContent=n;b.classList.toggle("on",n>0)},
  theme:function(t){document.documentElement.dataset.theme=t},
  isDark:function(){return document.documentElement.dataset.theme==="dark"},
  isMobile:function(){return!!(window.matchMedia&&window.matchMedia("(max-width:860px)").matches)},
- toggleMenu:function(){var a=$("#app");if(this.isMobile()){a.classList.toggle("open");return null}a.classList.toggle("col");return a.classList.contains("col")},
- setCollapsed:function(c){$("#app").classList.toggle("col",c)},
- closeMenu:function(){$("#app").classList.remove("open")},
+ syncMenu:function(){
+  var app=$("#app");
+  var expanded=this.isMobile()?app.classList.contains("open"):!app.classList.contains("col");
+  $("#mn").setAttribute("aria-expanded",String(expanded));
+ },
+ toggleMenu:function(){
+  var app=$("#app");
+  if(this.isMobile()){
+   if(app.classList.contains("open"))this.closeMenu(true);
+   else{
+    app.classList.add("open");
+    this.syncMenu();
+    ($('.nv[aria-current="page"]:not([hidden])')||$(".brand")).focus();
+   }
+   return null;
+  }
+  var collapsed=app.classList.toggle("col");
+  this.syncMenu();
+  return collapsed;
+ },
+ setCollapsed:function(c){$("#app").classList.toggle("col",c);this.syncMenu()},
+ closeMenu:function(restoreFocus){
+  var app=$("#app"),wasOpen=app.classList.contains("open");
+  app.classList.remove("open");
+  this.syncMenu();
+  if(wasOpen&&restoreFocus)$("#mn").focus();
+ },
  toast:function(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(this._t);this._t=setTimeout(function(){t.classList.remove("on")},2400)}
 };})(window.CV);
 
@@ -2142,25 +2616,31 @@ CV.TitlesView={
 (function (CV) {
   "use strict";
 
-  const {esc} = CV.U;
+  const { esc, fd, parseDate } = CV.U;
+  const { issues } = CV.ReceiptEntries;
   const statuses = {
-    solicitado: {label: "Aguardando canhoto", action: "Solicitação ao cedente", style: "in"},
-    recebido: {label: "Em conferência", action: "Recebimento do canhoto", style: "wn"},
-    valido: {label: "Apto para baixa", action: "Conferência aprovada", style: "ok"},
-    invalido: {label: "Com pendência", action: "Pendência na conferência", style: "rd"},
-    baixado: {label: "Baixado", action: "Baixa registrada", style: "ok"}
+    solicitado: { label: "Aguardando canhoto", action: "Solicitação ao cedente", style: "in" },
+    recebido: { label: "Em conferência", action: "Recebimento do canhoto", style: "wn" },
+    valido: { label: "Apto para baixa", action: "Conferência aprovada", style: "ok" },
+    invalido: { label: "Com pendência", action: "Pendência na conferência", style: "rd" },
+    baixado: { label: "Baixado", action: "Baixa registrada", style: "ok" }
   };
-  const steps = {
-    solicitado: [["recebido", "Registrar recebimento"]],
-    recebido: [["valido", "Validar canhoto"], ["invalido", "Registrar pendência"]],
-    invalido: [["recebido", "Registrar novo recebimento"], ["solicitado", "Registrar nova solicitação"]],
-    valido: [["baixado", "Registrar baixa"]],
-    baixado: []
-  };
-  const formatter = new Intl.DateTimeFormat("pt-BR", {
+  const dates = new Intl.DateTimeFormat("pt-BR", {
     timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short"
   });
-  const dateTime = value => formatter.format(new Date(value));
+  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+  const number = new Intl.NumberFormat("pt-BR");
+
+  function money(cents) {
+    const value = BigInt(cents);
+    const fraction = String(value % 100n).padStart(2, "0");
+    return currency.formatToParts(value / 100n).map(part => part.type === "fraction" ? fraction : part.value).join("");
+  }
+
+  function dateTime(value) {
+    return `<time datetime="${esc(value)}">${dates.format(new Date(value))}</time>`;
+  }
 
   function badge(status) {
     const item = statuses[status];
@@ -2176,116 +2656,148 @@ CV.TitlesView={
     </div>`;
   }
 
-  function shell(canWrite, firstDay, today) {
-    return `<div class="card">
-      <h2>Relatório de baixas</h2>
+  function form(prefix) {
+    return `<form class="receipt-entry-form">
+      <div class="receipt-entry-fields">
+        <div class="fld"><label for="${prefix}-cedente">Cedente</label>
+          <input id="${prefix}-cedente" name="cedente" maxlength="160" required></div>
+        <div class="fld"><label for="${prefix}-amount">Valor total baixado (R$)</label>
+          <input id="${prefix}-amount" name="amount" inputmode="decimal" placeholder="0,00" maxlength="24" required></div>
+      </div>
+      <div class="fld"><label for="${prefix}-invoices">NF-es baixadas (opcional)</label>
+        <textarea id="${prefix}-invoices" name="invoice_refs" rows="2" maxlength="2000" placeholder="Ex.: 12345, 12346"></textarea></div>
+      <fieldset class="receipt-issues">
+        <legend>Problemas encontrados</legend>
+        ${issues.map(({ key, label }) => `<label class="receipt-check">
+          <input name="${key}" type="checkbox"> <span>${label}</span>
+        </label>`).join("")}
+        <div class="fld receipt-days" data-receipt-days hidden>
+          <label for="${prefix}-days">Quantos dias levou a entrega?</label>
+          <input id="${prefix}-days" name="delivery_days" type="number" inputmode="numeric" min="0" max="2147483647" step="1" disabled>
+        </div>
+      </fieldset>
+      <button class="btn" type="submit">Salvar registro</button>
+      <p class="receipt-entry-status" role="status" data-receipt-entry-status></p>
+    </form>`;
+  }
+
+  function shell(canWrite, canManage, firstDay, today) {
+    return `${canManage ? `<nav class="receipt-tabs" aria-label="Canhotos de entrega">
+      <a class="chip" href="#/canhotos" data-receipt-tab="records">Registros</a>
+      <a class="chip" href="#/canhotos?aba=gestor" data-receipt-tab="manager">Gestor</a>
+    </nav>` : ""}
+    <div id="receipt-records">
+      ${canWrite ? `<div class="card">
+        <h2>Registrar baixa de canhotos</h2>
+        ${form("receipt-entry")}
+      </div>` : ""}
+      <section class="card" aria-labelledby="receipt-entries-title">
+        <h2 id="receipt-entries-title">Meus registros</h2>
+        <form id="receipt-entry-filter" class="receipt-filter">
+          <div class="fld"><label for="receipt-entry-search">Buscar registros</label>
+            <input id="receipt-entry-search" name="search" type="search" placeholder="NF-e ou cedente" maxlength="160"></div>
+          <button class="ib" type="submit">Buscar</button>
+        </form>
+        <p id="receipt-entries-status" class="mu receipt-result" role="status"></p>
+        <div id="receipt-entries-result"></div>
+      </section>
+      <details class="card receipt-legacy" id="receipt-legacy">
+        <summary>Histórico anterior de canhotos</summary>
+        <form id="receipt-legacy-filter" class="receipt-filter">
+          <div class="fld"><label for="receipt-legacy-search">Buscar canhotos anteriores</label>
+            <input id="receipt-legacy-search" name="search" type="search" placeholder="NF-e ou cedente" maxlength="160"></div>
+          <div class="fld"><label for="receipt-legacy-status">Situação</label>
+            <select id="receipt-legacy-status" name="status">
+              <option value="all">Todas</option>
+              ${Object.entries(statuses).map(([status, item]) => `<option value="${status}">${item.label}</option>`).join("")}
+            </select></div>
+          <button class="ib" type="submit">Buscar</button>
+        </form>
+        <div class="receipt-result" id="receipt-legacy-result"></div>
+        <section class="receipt-legacy-detail" id="receipt-detail" hidden></section>
+      </details>
+    </div>
+    ${canManage ? `<section class="card" id="receipt-manager" aria-labelledby="receipt-manager-title" hidden>
+      <h2 id="receipt-manager-title">Relatório de canhotos</h2>
       <form id="receipt-period">
         <div class="fg">
-          <div class="fld"><label for="receipt-start">Início do período</label>
-            <input id="receipt-start" name="start" type="date" required value="${firstDay}"></div>
-          <div class="fld"><label for="receipt-end">Fim do período</label>
-            <input id="receipt-end" name="end" type="date" required value="${today}"></div>
+          <div class="fld"><label for="receipt-preset">Período</label>
+            <select id="receipt-preset" name="preset">
+              <option value="month">Este mês</option>
+              <option value="week">Esta semana</option>
+              <option value="day">Hoje</option>
+              <option value="custom">Personalizado</option>
+            </select></div>
+          <div class="fld"><label for="receipt-start">Início</label>
+            <input id="receipt-start" name="start" type="date" required value="${firstDay}" readonly></div>
+          <div class="fld"><label for="receipt-end">Fim</label>
+            <input id="receipt-end" name="end" type="date" required value="${today}" readonly></div>
         </div>
-        <button type="submit" class="btn sc">Consultar período</button>
+        <button class="btn" type="submit">Consultar período</button>
       </form>
       <div class="receipt-result" id="receipt-report-result" aria-live="polite"></div>
-    </div>
-    ${canWrite ? `<div class="card">
-      <h2>Registrar solicitação ao cedente</h2>
-      <form id="receipt-create">
-        <div class="fg">
-          <div class="fld"><label for="receipt-cedente">Cedente</label>
-            <input id="receipt-cedente" name="cedente" maxlength="160" required></div>
-          <div class="fld"><label for="receipt-reference">Referência do título ou NF-e</label>
-            <input id="receipt-reference" name="reference" maxlength="120" required></div>
-        </div>
-        <div class="fld"><label for="receipt-initial-note">Observação (opcional)</label>
-          <textarea id="receipt-initial-note" name="note" rows="2" maxlength="1000"></textarea></div>
-        <div class="receipt-actions"><button class="btn" type="submit">Registrar solicitação</button></div>
-        <div class="receipt-result" id="receipt-create-result" role="status"></div>
-      </form>
-    </div>` : ""}
-    <div class="card">
-      <h2>Acompanhamento de canhotos</h2>
-      <div id="receipt-status-counts" class="chips"></div>
-      <form id="receipt-filter" class="receipt-filter">
-        <div class="fld"><label for="receipt-status">Situação</label>
-          <select id="receipt-status" name="status">
-            <option value="open">Em andamento</option>
-            <option value="all">Todos</option>
-            ${Object.entries(statuses).map(([status, item]) => `<option value="${status}">${item.label}</option>`).join("")}
-          </select>
-        </div>
-        <button type="submit" class="btn sc">Atualizar lista</button>
-      </form>
-      <div class="receipt-result" id="receipt-queue-result"></div>
-    </div>
-    <div class="card" id="receipt-detail" hidden></div>`;
+    </section>` : ""}`;
   }
 
-  function queue(rows, page, hasNext) {
-    const list = rows.length ? `<div class="tw">
-      <table aria-label="Canhotos por situação">
-        <thead><tr><th scope="col">Referência</th><th scope="col">Cedente</th><th scope="col">Situação</th><th scope="col">Atualização</th><th scope="col">Detalhes</th></tr></thead>
-        <tbody>${rows.map(row => `<tr>
-          <th scope="row" class="receipt-reference">${esc(row.reference)}</th>
-          <td>${esc(row.cedente)}</td>
-          <td>${badge(row.status)}</td>
-          <td><time datetime="${esc(row.updated_at)}">${dateTime(row.updated_at)}</time></td>
-          <td><button class="ib" type="button" data-receipt-id="${esc(row.id)}" aria-label="Abrir canhoto ${esc(row.reference)}">Abrir</button></td>
-        </tr>`).join("")}</tbody>
-      </table>
-    </div>` : '<p class="em">Nenhum canhoto nesta página.</p>';
-    return list + pager("queue", page, hasNext);
+  function entries(rows, page, hasNext) {
+    const list = rows.length ? `<ul class="receipt-list">
+      ${rows.map(row => {
+        const tags = issues.filter(({ key }) => row[key]).map(({ key, title }) =>
+          `<li class="bd wn">${title}${key === "travel_time_mismatch" ? " · " + number.format(row.delivery_days) + " dia(s)" : ""}</li>`
+        ).join("");
+        return `<li class="receipt-item">
+          <div class="receipt-heading"><strong>${esc(row.cedente)}</strong><b>${money(row.settled_cents)}</b></div>
+          <div class="mu">${dateTime(row.created_at)}</div>
+          ${row.invoice_refs ? `<p class="receipt-invoices"><strong>NF-es</strong> ${esc(row.invoice_refs)}</p>` : ""}
+          ${tags ? `<ul class="receipt-tags" aria-label="Problemas encontrados">${tags}</ul>` : ""}
+        </li>`;
+      }).join("")}
+    </ul>` : "";
+    return list + pager("entries", page, hasNext);
   }
 
-  function detail(row, events, page, hasNext, canWrite, note) {
-    const options = steps[row.status];
+  function legacyRows(rows, page, hasNext) {
+    const list = rows.length ? `<ul class="receipt-list">
+      ${rows.map(row => `<li class="receipt-item receipt-heading">
+        <div><strong>${esc(row.reference)}</strong><p>${esc(row.cedente)}</p>
+          ${badge(row.status)} <span class="mu">${dateTime(row.updated_at)}</span></div>
+        <button class="ib" type="button" data-receipt-id="${esc(row.id)}" aria-label="Abrir canhoto ${esc(row.reference)}">Abrir</button>
+      </li>`).join("")}
+    </ul>` : '<p class="em">Nenhum canhoto anterior encontrado.</p>';
+    return list + pager("legacy", page, hasNext);
+  }
+
+  function detail(row, events, page, hasNext) {
     const history = events.length ? `<ol class="receipt-history">${events.map(event => `<li>
       <strong>${statuses[event.status].action}</strong>
-      <div class="mu">${esc(event.actor_name)} · <time datetime="${esc(event.created_at)}">${dateTime(event.created_at)}</time></div>
+      <div class="mu">${esc(event.actor_name)} · ${dateTime(event.created_at)}</div>
       ${event.notes ? `<p>${esc(event.notes)}</p>` : ""}
     </li>`).join("")}</ol>` : '<p class="mu">Sem movimentações nesta página.</p>';
     return `<div class="receipt-heading">
-      <div><h2 id="receipt-detail-title" tabindex="-1">${esc(row.reference)}</h2><p class="mu">${esc(row.cedente)}</p></div>
-      <div class="receipt-actions">${badge(row.status)} <button class="ib" type="button" data-receipt-close>Fechar</button></div>
+      <div><h3 id="receipt-detail-title" tabindex="-1">${esc(row.reference)}</h3><p class="mu">${esc(row.cedente)}</p></div>
+      <div class="receipt-heading">${badge(row.status)} <button class="ib" type="button" data-receipt-close>Fechar</button></div>
     </div>
-    ${canWrite && options.length ? `<form id="receipt-advance" data-id="${esc(row.id)}" data-revision="${Number(row.revision)}">
-      <div class="fg"><div class="fld"><label for="receipt-action">Próxima ação</label>
-        <select id="receipt-action" name="action" required>
-          <option value="">Selecione</option>
-          ${options.map(([next, label]) => `<option value="${next}">${label}</option>`).join("")}
-        </select>
-      </div></div>
-      <div class="fld"><label for="receipt-note">Observação (opcional)</label>
-        <textarea id="receipt-note" name="note" rows="2" maxlength="1000">${esc(note)}</textarea></div>
-      <div class="receipt-actions"><button type="submit" class="btn">Salvar movimentação</button></div>
-      <div id="receipt-advance-result" class="receipt-result" role="status"></div>
-    </form>` : ""}
     <h3>Movimentações</h3>
     ${history}${pager("detail", page, hasNext)}`;
   }
 
   function report(data, start, end) {
-    const period = start.split("-").reverse().join("/") + " a " + end.split("-").reverse().join("/");
-    const total = Number(data.total_settled);
-    const totals = `<p><strong>${total} ${total === 1 ? "baixa" : "baixas"}</strong> de ${esc(period)}</p>`;
-    const byActor = data.by_actor.length ? `<div class="tw">
-      <table aria-label="Baixas por responsável">
-        <thead><tr><th scope="col">Responsável pela baixa</th><th scope="col">Baixas</th></tr></thead>
-        <tbody>${data.by_actor.map(actor => `<tr><td>${esc(actor.actor_name)}</td><td>${Number(actor.count)}</td></tr>`).join("")}</tbody>
-      </table>
-    </div>` : "";
-    return totals + byActor;
+    const total = Number(data.record_count);
+    const range = start === end ? fd(parseDate(start)) : fd(parseDate(start)) + " a " + fd(parseDate(end));
+    return `<div class="receipt-report-head">
+      <p class="mu">${esc(range)}</p>
+      <p>Total baixado <strong>${money(data.total_cents)}</strong></p>
+      <p>${number.format(total)} ${total === 1 ? "registro" : "registros"}</p>
+    </div>
+    ${total ? '<p class="mu">Percentuais sobre os registros do período. Um registro pode conter mais de um problema.</p>'
+      : '<p class="mu">Nenhum registro neste período.</p>'}
+    <ul class="receipt-report-issues" aria-label="Ocorrências no período">${issues.map(({ key, title }) => {
+      const count = Number(data[key]);
+      return `<li><strong>${title}</strong><span>${number.format(count)} · ${total ? percentage.format(count / total) : "—"}</span></li>`;
+    }).join("")}</ul>`;
   }
 
-  function counts(data) {
-    return Object.entries(statuses).map(([status, item]) =>
-      `<span class="bd ${item.style}">${item.label} <strong>${Number(data[status] || 0)}</strong></span>`
-    ).join("");
-  }
-
-  CV.ReceiptsView = {shell, queue, detail, report, counts};
+  CV.ReceiptsView = { form, shell, entries, legacyRows, detail, report };
 })(window.CV);
 
 </script>
@@ -2303,7 +2815,25 @@ function render(){
  var dist=[["normal","Normal","var(--ok)"],["atencao","Atenção","var(--wn)"],["suspeito","Suspeito","var(--rd)"]].map(function(d){var c=n(d[0]);return{label:d[1],color:d[2],count:c,pct:T.length?Math.round(c/T.length*100):0}});
  var dret=R.sorted(R.items.filter(function(r){var s=R.status(r);return s==="late"||s==="today"})).slice(0,6).map(function(r){return Object.assign({},r,{st:R.status(r)})});
  V.render({kpis:kpis,dist:dist,total:T.length,recent:H.items.slice(0,6),dret:dret,alerts:T.filter(function(h){return h.nivel==="suspeito"}).slice(0,5)})}
-CV.DashboardController={init:function(){["route:dash","history:changed","returns:changed"].forEach(function(e){Bus.on(e,render)})}};
+function renderAccess(){
+ var api=CV.TeamApi;
+ var pending=api.invitationPending||api.recoveryPending;
+ var connected=api.session?.profile.active&&!pending;
+ var $=CV.U.$;
+ $("#dashboard-welcome").hidden=Boolean(connected);
+ $("#dashboard-shortcuts").hidden=!connected;
+ if(connected)return;
+ var configured=api.configured();
+ $("#dashboard-login").textContent=pending?"Concluir acesso":configured?"Entrar":"Ver acesso da equipe";
+ $("#dashboard-access-hint").textContent=pending?"Conclua o acesso à sua conta para consultar os dados da equipe."
+  :configured?"Entre para consultar horários de almoço, férias e canhotos."
+  :"Peça ao administrador para configurar o acesso compartilhado.";
+}
+CV.DashboardController={init:function(){
+ ["route:dash","history:changed","returns:changed"].forEach(function(e){Bus.on(e,render)});
+ Bus.on("route:dash",renderAccess);
+ Bus.on("team:session",renderAccess);
+}};
 })(window.CV);
 
 </script>
@@ -2355,7 +2885,10 @@ function open(){
  try{pw=window.open("","convalor_bloco","popup=yes,width="+w+",height="+h+",left="+Math.max(0,(window.screenX||0)+innerWidth-w-30)+",top="+Math.max(0,(window.screenY||0)+60)+",resizable=yes,scrollbars=yes")}catch(e){pw=null}
  if(!pw){Bus.emit("toast","O navegador bloqueou a janela separada. Permita pop-ups para este arquivo; usando o post-it interno.");Bus.emit("postit:toggle",true);return}
  Bus.emit("postit:toggle",false);
- pw.document.open();pw.document.write('<!DOCTYPE html><html lang="pt-BR">'+U.$("#pop-tpl").innerHTML+"</html>");pw.document.close();pw.focus()}
+ pw.document.open();pw.document.write('<!DOCTYPE html><html lang="pt-BR">'+U.$("#pop-tpl").innerHTML+"</html>");pw.document.close();
+ CV.ReceiptsController.mountPopup(pw.document.getElementById("popup-receipts"));
+ pw.focus()
+}
 CV.PopupController={init:function(){
  window.convalorApi={
   list:function(){R.sync();return R.items.map(function(r){return Object.assign({},r)})},
@@ -2375,7 +2908,19 @@ function apply(){var W=innerWidth,Hh=innerHeight;st.w=Math.max(240,Math.min(st.w
  if(st.x===null||st.y===null){st.x=W-st.w-24;st.y=Hh-st.h-84}
  st.x=Math.max(8,Math.min(st.x,W-st.w-8));st.y=Math.max(8,Math.min(st.y,Hh-st.h-8));
  el.style.left=st.x+"px";el.style.top=st.y+"px";el.style.width=st.w+"px";el.style.height=st.h+"px"}
-function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();setTimeout(function(){$("#p_sac").focus()},60)}save()}
+function focusPane(){
+ var receipts=$("#postit-receipts");
+ var target=receipts.hidden?$("#p_sac"):($("input[name=cedente]",receipts)||$("#postit-receipts-tab"));
+ target.focus();
+}
+function choosePane(receipts){
+ $("#postit-return").hidden=receipts;
+ $("#postit-receipts").hidden=!receipts;
+ $("#postit-return-tab").setAttribute("aria-pressed",String(!receipts));
+ $("#postit-receipts-tab").setAttribute("aria-pressed",String(receipts));
+ focusPane();
+}
+function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();setTimeout(focusPane,60)}save()}
 function drag(h,fn){h.addEventListener("pointerdown",function(e){if(e.target.closest("button"))return;e.preventDefault();h.setPointerCapture(e.pointerId);var sx=e.clientX,sy=e.clientY,o=Object.assign({},st);
  var mv=function(ev){fn(o,ev.clientX-sx,ev.clientY-sy);apply()},up=function(){h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);save()};
  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)})}
@@ -2385,6 +2930,8 @@ CV.PostitController={init:function(){
  drag($("#ph"),function(o,dx,dy){st.x=o.x+dx;st.y=o.y+dy});
  drag($("#pz"),function(o,dx,dy){st.w=Math.min(o.w+dx,innerWidth-st.x-8);st.h=Math.min(o.h+dy,innerHeight-st.y-8)});
  $("#pmin").onclick=function(){toggle(false)};Bus.on("postit:toggle",toggle);
+ $("#postit-return-tab").onclick=function(){choosePane(false)};
+ $("#postit-receipts-tab").onclick=function(){choosePane(true)};
  window.addEventListener("resize",function(){if(st.on)apply()});
  var d=Store.json(Store.KEYS.draft,{});F.forEach(function(i){if(d[i])$("#"+i).value=d[i];$("#"+i).addEventListener("input",draft)});
  $("#p_1h").onclick=function(){$("#p_qd").value=U.lv(new Date(Date.now()+36e5));draft()};
@@ -2617,10 +3164,11 @@ CV.PrivacyController={build:build,init:function(){
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const pageSize = 200;
+  const compactVacations = window.matchMedia?.("(max-width:700px)");
   const sections = {};
   const lunch = { rows: new Map(), stop: null, timer: null, load: 0 };
   const birthdays = { people: [], photos: new Map(), load: 0, month: new Date().getMonth() };
-  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()) };
+  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()), view: "list" };
 
   let activeRoute;
   let sessionKey;
@@ -2686,22 +3234,29 @@ CV.PrivacyController={build:build,init:function(){
     section.innerHTML = '<div class="card"><div class="team-toolbar"><p class="sub">Horários compartilhados com a equipe.</p>' +
       '<button type="button" class="ib" data-lunch-refresh>Atualizar</button></div>' +
       '<p class="team-status" data-team-status role="status">Carregando horários…</p>' +
-      '<div class="tw" tabindex="0" role="region" aria-label="Grade de almoço"><table class="team-lunch">' +
-      '<thead><tr><th scope="col">Pessoa</th><th scope="col">Início</th><th scope="col">Fim</th>' +
-      '<th scope="col">Ações</th></tr></thead><tbody></tbody></table></div></div>';
+      '<div class="tw" role="region" aria-label="Grade de almoço"><table class="team-lunch" role="table">' +
+      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Pessoa</th>' +
+      '<th scope="col" role="columnheader">Início</th><th scope="col" role="columnheader">Fim</th>' +
+      '<th scope="col" role="columnheader">Ações</th></tr></thead><tbody role="rowgroup"></tbody></table></div></div>';
     $("[data-lunch-refresh]", section).onclick = refreshLunch;
+  }
+
+  function lunchCell(label, field) {
+    return '<td role="cell"><span class="team-lunch-label" aria-hidden="true">' + label + "</span>" + field + "</td>";
   }
 
   function lunchRow(person) {
     const element = document.createElement("tr");
+    element.setAttribute("role", "row");
     const name = esc(person.display_name);
+    const heading = '<th scope="row" role="rowheader">' + name + '</th>';
     const row = { element, stored: null, revision: null, pending: false };
     if (canEdit(person.id)) {
-      const formId = "lunch-" + person.id;
-      element.innerHTML = '<th scope="row">' + name + '</th><td><input type="time" form="' + esc(formId) +
-        '" name="starts_at" aria-label="Início do almoço de ' + name +
-        '"></td><td><input type="time" form="' + esc(formId) + '" name="ends_at" aria-label="Fim do almoço de ' +
-        name + '"></td><td><form id="' + esc(formId) + '"><button class="ib" type="submit" disabled>Salvar</button></form>' +
+      const formId = esc("lunch-" + person.id);
+      const start = '<input type="time" form="' + formId + '" name="starts_at" aria-label="Início do almoço de ' + name + '">';
+      const end = '<input type="time" form="' + formId + '" name="ends_at" aria-label="Fim do almoço de ' + name + '">';
+      element.innerHTML = heading + lunchCell("Início", start) + lunchCell("Fim", end) +
+        '<td role="cell"><form id="' + formId + '"><button class="ib" type="submit" disabled>Salvar</button></form>' +
         '<button class="ib team-reload-row" type="button" hidden>Usar horário atual</button>' +
         '<p class="mu team-row-status" role="status" hidden></p></td>';
       row.start = $("[name=starts_at]", element);
@@ -2719,7 +3274,8 @@ CV.PrivacyController={build:build,init:function(){
         saveLunch(person.id, row);
       };
     } else {
-      element.innerHTML = '<th scope="row">' + name + "</th><td></td><td></td><td></td>";
+      element.innerHTML = heading + lunchCell("Início", "<span>—</span>") +
+        lunchCell("Fim", "<span>—</span>") + '<td role="cell"></td>';
     }
     return row;
   }
@@ -2756,8 +3312,8 @@ CV.PrivacyController={build:build,init:function(){
       if (!row.pending && !isLunchDirty(row)) acceptLunch(row);
       else updateLunchControls(row);
     } else {
-      row.element.cells[1].textContent = time(stored?.starts_at) || "—";
-      row.element.cells[2].textContent = time(stored?.ends_at) || "—";
+      row.element.cells[1].lastElementChild.textContent = time(stored?.starts_at) || "—";
+      row.element.cells[2].lastElementChild.textContent = time(stored?.ends_at) || "—";
     }
   }
 
@@ -3012,12 +3568,15 @@ CV.PrivacyController={build:build,init:function(){
 
   function vacationsShell() {
     const section = sections.vacations;
-    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-vacation-month></h2>' +
+    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-vacation-month aria-live="polite"></h2>' +
       '<div class="team-actions"><button class="ib" type="button" data-month-step="-1" aria-label="Mês anterior">‹</button>' +
       '<button class="ib" type="button" data-month-step="0">Hoje</button>' +
       '<button class="ib" type="button" data-month-step="1" aria-label="Próximo mês">›</button>' +
       '<button class="ib" type="button" data-vacation-refresh>Atualizar</button></div></div>' +
-      '<div class="tw" tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
+      '<div class="team-vacation-modes" data-vacation-modes role="group" aria-label="Exibição das férias" hidden>' +
+      '<button class="chip" type="button" data-vacation-view="list">Lista por data</button>' +
+      '<button class="chip" type="button" data-vacation-view="calendar">Calendário</button></div>' +
+      '<div class="tw" data-vacation-calendar tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
       '<thead><tr>' + weekdays.map(day => '<th scope="col">' + day + "</th>").join("") +
       '</tr></thead><tbody></tbody></table></div>' +
       '<p class="team-status" data-team-status role="status">Carregando férias…</p></div>' +
@@ -3032,7 +3591,14 @@ CV.PrivacyController={build:build,init:function(){
       '<div class="team-actions"><button type="submit" class="btn">Salvar período</button>' +
       '<button type="button" class="ib" data-vacation-cancel hidden>Cancelar edição</button></div>' +
       '<p class="team-status" data-team-status role="status" hidden></p></form></div></div>' +
-      '<div class="card" data-vacation-periods hidden><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+      '<div class="card" data-vacation-periods><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+    for (const button of $$("[data-vacation-view]", section)) {
+      button.onclick = () => {
+        vacations.view = button.dataset.vacationView;
+        syncVacationView();
+      };
+    }
+    syncVacationView();
     $("[data-vacation-refresh]", section).onclick = refreshVacations;
     for (const button of $$("[data-month-step]", section)) {
       button.onclick = () => {
@@ -3062,6 +3628,27 @@ CV.PrivacyController={build:build,init:function(){
         form.elements.start_date.focus();
       }
     };
+  }
+
+  function syncVacationView() {
+    const section = sections.vacations;
+    const modes = $("[data-vacation-modes]", section);
+    if (!modes) return;
+
+    const compact = compactVacations?.matches;
+    const periods = $("[data-vacation-periods]", section);
+    const overview = $(".team-vacation-overview", section);
+    if (compact && periods.nextElementSibling !== overview) overview.before(periods);
+    if (!compact && periods !== section.lastElementChild) section.append(periods);
+
+    modes.hidden = !compact;
+    periods.hidden = Boolean(compact && vacations.view === "calendar");
+    $("[data-vacation-calendar]", section).hidden = Boolean(compact && vacations.view === "list");
+    for (const button of $$("[data-vacation-view]", modes)) {
+      const selected = button.dataset.vacationView === vacations.view;
+      button.setAttribute("aria-pressed", String(selected));
+      button.classList.toggle("on", selected);
+    }
   }
 
   function fillVacation(period) {
@@ -3157,11 +3744,10 @@ CV.PrivacyController={build:build,init:function(){
         '<option value="' + esc(person.id) + '">' + esc(person.display_name) + "</option>").join("");
       select.value = selected;
     }
-    $("[data-vacation-periods]", section).hidden = false;
     $("[data-vacation-list]", section).innerHTML = periods.length ? periods.map(period => {
       const name = esc(byUser.get(period.user_id));
-      return '<div class="pi"><div><strong>' + name + "</strong><p>" + fd(parseDate(period.start_date)) + " a " +
-        fd(parseDate(period.end_date)) + "</p></div>" +
+      return '<div class="pi"><div><strong>' + name + "</strong><p>" + calendarDate(period.start_date) + " a " +
+        calendarDate(period.end_date) + "</p></div>" +
         (canEdit(period.user_id) ? '<div class="team-actions"><button class="ib" type="button" data-action="edit" data-period="' +
           esc(period.id) + '">Editar</button><button class="ib" type="button" data-action="delete" data-period="' +
           esc(period.id) + '">Excluir</button></div>' : "") + "</div>";
@@ -3179,7 +3765,7 @@ CV.PrivacyController={build:build,init:function(){
     if (heading.textContent !== title) {
       heading.textContent = title;
       renderVacationCalendar([], new Map());
-      $("[data-vacation-periods]", section).hidden = true;
+      $("[data-vacation-list]", section).innerHTML = '<p class="team-status">Carregando períodos…</p>';
     }
     status(section, "Carregando férias…");
     const first = dateKey(year, month, 1);
@@ -3194,7 +3780,10 @@ CV.PrivacyController={build:build,init:function(){
       renderVacations();
       status(section, "");
     } catch (_) {
-      if (current === generation && load === vacations.load) loadFailed(section, "Falha ao carregar as férias.");
+      if (current === generation && load === vacations.load) {
+        $("[data-vacation-list]", section).innerHTML = '<p class="team-status team-error">Não foi possível carregar os períodos.</p>';
+        loadFailed(section, "Falha ao carregar as férias.");
+      }
     }
   }
 
@@ -3313,6 +3902,7 @@ CV.PrivacyController={build:build,init:function(){
     vacations.periods = [];
     vacations.editing = null;
     vacations.month = firstOfMonth(new Date());
+    vacations.view = "list";
     if (person) {
       lunchShell();
       birthdaysShell();
@@ -3327,6 +3917,7 @@ CV.PrivacyController={build:build,init:function(){
     init() {
       for (const route of routes) sections[route] = $("#v-" + route);
       sessionChanged();
+      compactVacations?.addEventListener?.("change", syncVacationView);
       Bus.on("team:session", sessionChanged);
       Bus.on("route", route => {
         if (activeRoute === "lunch" && route.key !== "lunch") stopLunch();
@@ -3345,292 +3936,352 @@ CV.PrivacyController={build:build,init:function(){
 (function (CV) {
   "use strict";
 
-  const {U, Bus, ReceiptsView: View} = CV;
+  const { U, Bus, ReceiptEntries: Entries, ReceiptsView: View } = CV;
+  const api = CV.TeamApi;
   const pageSize = 20;
-  const allowedRoles = ["admin", "manager", "member", "viewer"];
-  const statusFilters = ["open", "all", "solicitado", "recebido", "valido", "invalido", "baixado"];
-  const dateFormatter = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
-  });
+  let root;
+  let popupForm;
 
-  function pageQuery(page) {
-    return "&limit=" + (pageSize + 1) + "&offset=" + page * pageSize;
+  function accessMessage() {
+    if (!api.configured()) return "Configure o acesso compartilhado para registrar canhotos.";
+    if (api.recoveryPending || api.invitationPending) return "Conclua o acesso à sua conta para registrar canhotos.";
+    return "Entre com uma conta da equipe para acessar os canhotos.";
   }
 
-  function reportError(error, fallback) {
+  function readError(error, fallback) {
     if (error.status === 401 || error.status === 403 || error.code === "42501") {
-      return "A sessão venceu ou seu perfil perdeu acesso. Confira o acesso em Conta.";
-    }
-    if (error.code === "23505") {
-      return "Esta referência já está cadastrada para o cedente. Consulte o registro no acompanhamento.";
+      return "Confira sua sessão e seu perfil de acesso em Minha conta.";
     }
     return fallback;
   }
 
-  function init() {
-    const root = U.$("#v-receipts");
-    const api = CV.TeamApi;
-    const find = selector => U.$(selector, root);
-    let renderedSession;
-    let selectedReceipt = null;
-    let returnFocus = null;
-    let queuePage = 0;
-    let range = null;
-    let queueRequest = 0;
-    let reportRequest = 0;
-    let detailRequest = 0;
+  function bindEntry(form, owner) {
+    if (!form) return;
+    const fields = form.elements;
+    const status = U.$("[data-receipt-entry-status]", form);
+    const days = U.$("[data-receipt-days]", form);
+    let pending;
 
-    function profile() {
-      const account = api.session && api.session.profile;
-      return !api.recoveryPending && account && account.active && allowedRoles.includes(account.role) ? account : null;
+    function syncDays() {
+      const show = fields.travel_time_mismatch.checked;
+      days.hidden = !show;
+      fields.delivery_days.required = show;
+      fields.delivery_days.disabled = !show;
     }
 
-    function canWrite() {
-      const account = profile();
-      return account && account.role !== "viewer";
-    }
+    fields.travel_time_mismatch.addEventListener("change", syncDays);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (form.hasAttribute("aria-busy")) return;
+      const person = Entries.profile();
+      if (!Entries.canWrite(person) || person.id !== owner) {
+        status.textContent = "Confira seu acesso no painel do ConValor.";
+        return;
+      }
 
-    async function loadQueue(page) {
-      const output = find("#receipt-queue-result");
-      const status = find("#receipt-status").value;
-      if (!statusFilters.includes(status)) return;
-      const filter = status === "open" ? "&status=neq.baixado" : status === "all" ? "" : "&status=eq." + status;
-      const request = ++queueRequest;
-      output.textContent = "Carregando canhotos…";
+      let data;
       try {
-        const rows = await api.request("receipts?select=id,reference,cedente,status,updated_at&order=updated_at.desc,id.desc" +
-          filter + pageQuery(page));
-        if (request !== queueRequest || !output.isConnected) return;
-        if (!rows.length && page > 0) {
-          await loadQueue(page - 1);
+        data = Entries.entry(fields);
+      } catch (error) {
+        status.textContent = error.message;
+        return;
+      }
+
+      const signature = JSON.stringify(data);
+      if (pending?.signature !== signature) pending = { id: window.crypto.randomUUID(), signature };
+      const editable = Array.from(fields).filter(field => !field.disabled && field.matches("input, textarea, button"));
+      form.setAttribute("aria-busy", "true");
+      editable.forEach(field => { field.disabled = true; });
+      status.textContent = "Salvando registro…";
+      try {
+        await api.request("receipt_entries", {
+          method: "POST",
+          body: { id: pending.id, ...data },
+          headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }
+        });
+        if (!form.isConnected) return;
+        pending = null;
+        form.reset();
+        status.textContent = "Registro salvo em Canhotos.";
+        Bus.emit("receipts:recorded", owner);
+      } catch (error) {
+        if (form.isConnected) status.textContent = readError(error, "Não foi possível confirmar o registro. Tente salvar novamente.");
+      } finally {
+        editable.forEach(field => { field.disabled = false; });
+        form.removeAttribute("aria-busy");
+        syncDays();
+      }
+    });
+  }
+
+  function renderQuickForms() {
+    const popupWindow = popupForm?.ownerDocument.defaultView;
+    if (popupForm && (!popupWindow || popupWindow.closed || !popupForm.isConnected)) popupForm = null;
+    const person = Entries.profile();
+    const canWrite = Entries.canWrite(person);
+    const key = person ? person.id + ":" + person.role : accessMessage();
+    for (const panel of [U.$("#postit-receipts"), popupForm].filter(Boolean)) {
+      if (panel.dataset.receiptSession === key) continue;
+      panel.dataset.receiptSession = key;
+      if (canWrite) {
+        panel.innerHTML = View.form(panel.id + "-entry");
+        bindEntry(U.$("form", panel), person.id);
+      } else {
+        const hint = panel.ownerDocument.createElement("p");
+        hint.textContent = person ? "Seu perfil permite consultar os canhotos no ConValor." : accessMessage();
+        panel.replaceChildren(hint);
+      }
+    }
+  }
+
+  function mountPopup(panel) {
+    popupForm = panel;
+    renderQuickForms();
+  }
+
+  function pageParams(page, columns, order) {
+    return new URLSearchParams({ select: columns, order, limit: pageSize + 1, offset: pageSize * page });
+  }
+
+  function init() {
+    root = U.$("#v-receipts");
+    const find = selector => U.$(selector, root);
+    let requestedManager = false;
+    let sessionKey;
+    let entrySearch = "";
+    let legacySearch = "";
+    let entryRequest = 0;
+    let legacyRequest = 0;
+    let detailRequest = 0;
+    let reportRequest = 0;
+    let selectedId;
+    let detailOpener;
+    let reportRange;
+
+    async function loadEntries(page = 0) {
+      const person = Entries.profile();
+      const output = find("#receipt-entries-result");
+      const feedback = find("#receipt-entries-status");
+      if (!person || !output) return;
+
+      const ticket = ++entryRequest;
+      const params = pageParams(page, "id,cedente,invoice_refs,settled_cents,missing_signature,missing_delivery_date,travel_time_mismatch,delivery_days,created_at", "created_at.desc,id.desc");
+      params.set("created_by", "eq." + person.id);
+      Entries.search(params, entrySearch, ["cedente", "invoice_refs"]);
+      output.textContent = "";
+      feedback.textContent = "Carregando registros…";
+      try {
+        const rows = await api.request("receipt_entries?" + params);
+        if (ticket !== entryRequest || !output.isConnected) return;
+        if (!rows.length && page > 0) return loadEntries(page - 1);
+        feedback.textContent = rows.length
+          ? (entrySearch ? "Registros encontrados para a busca." : "")
+          : (entrySearch ? "Nenhum registro encontrado para a busca." : "Nenhum registro de baixa por aqui.");
+        output.innerHTML = View.entries(rows.slice(0, pageSize), page, rows.length > pageSize);
+      } catch (error) {
+        if (ticket === entryRequest && output.isConnected) feedback.textContent =
+          readError(error, "Não foi possível carregar os registros. Use Buscar para atualizar.");
+      }
+    }
+
+    async function loadLegacy(page = 0) {
+      if (!find("#receipt-legacy")?.open) return;
+      const output = find("#receipt-legacy-result");
+      const status = find("#receipt-legacy-status").value;
+      const ticket = ++legacyRequest;
+      const params = pageParams(page, "id,reference,cedente,status,updated_at", "updated_at.desc,id.desc");
+      if (status !== "all") params.set("status", "eq." + status);
+      Entries.search(params, legacySearch, ["reference", "cedente"]);
+      output.textContent = "Carregando histórico…";
+      try {
+        const rows = await api.request("receipts?" + params);
+        if (ticket !== legacyRequest || !output.isConnected) return;
+        if (!rows.length && page > 0) return loadLegacy(page - 1);
+        output.innerHTML = View.legacyRows(rows.slice(0, pageSize), page, rows.length > pageSize);
+      } catch (error) {
+        if (ticket === legacyRequest && output.isConnected) output.textContent =
+          readError(error, "Não foi possível carregar o histórico. Use Buscar para atualizar.");
+      }
+    }
+
+    async function loadDetail(id, page = 0) {
+      const output = find("#receipt-detail");
+      const ticket = ++detailRequest;
+      selectedId = id;
+      output.hidden = false;
+      output.innerHTML = '<p role="status">Carregando movimentações…</p><button class="ib" type="button" data-receipt-close>Fechar</button>';
+      const params = pageParams(page, "status,notes,actor_name,created_at", "created_at.desc,id.desc");
+      params.set("receipt_id", "eq." + id);
+      try {
+        const [rows, events] = await Promise.all([
+          api.request("receipts?select=id,reference,cedente,status&id=eq." + encodeURIComponent(id) + "&limit=1"),
+          api.request("receipt_events?" + params)
+        ]);
+        if (ticket !== detailRequest || !output.isConnected) return;
+        if (!rows.length) {
+          output.querySelector("p").textContent = "Canhoto indisponível.";
           return;
         }
-        queuePage = page;
-        output.innerHTML = View.queue(rows.slice(0, pageSize), page, rows.length > pageSize);
+        output.innerHTML = View.detail(rows[0], events.slice(0, pageSize), page, events.length > pageSize);
+        find("#receipt-detail-title").focus();
       } catch (error) {
-        if (request !== queueRequest || !output.isConnected) return;
-        output.textContent = reportError(error, "Não foi possível carregar os canhotos. Use Atualizar lista para tentar novamente.");
+        if (ticket === detailRequest && output.isConnected) output.querySelector("p").textContent =
+          readError(error, "Não foi possível carregar as movimentações. Abra o registro novamente.");
       }
     }
 
     async function loadReport() {
       const output = find("#receipt-report-result");
-      const counts = find("#receipt-status-counts");
-      const {start, end} = range;
-      const request = ++reportRequest;
-      output.textContent = "Calculando baixas…";
+      if (!output || !Entries.canManage() || !reportRange) return;
+      const { start, end } = reportRange;
+      const ticket = ++reportRequest;
+      output.textContent = "Calculando relatório…";
       try {
-        const data = await api.rpc("receipt_report", {p_start_date: start, p_end_date: end});
-        if (request !== reportRequest || !output.isConnected) return;
+        const data = await api.rpc("receipt_entries_report", { p_start_date: start, p_end_date: end });
+        if (ticket !== reportRequest || !output.isConnected) return;
         output.innerHTML = View.report(data, start, end);
-        counts.innerHTML = View.counts(data.status_counts);
       } catch (error) {
-        if (request !== reportRequest || !output.isConnected) return;
-        output.textContent = reportError(error, "Não foi possível calcular as baixas. Consulte o período novamente.");
-        counts.textContent = "";
+        if (ticket === reportRequest && output.isConnected) output.textContent =
+          readError(error, "Não foi possível carregar o relatório. Consulte o período novamente.");
       }
     }
 
-    async function loadDetail(receiptId, page, options = {}) {
-      const output = find("#receipt-detail");
-      const request = ++detailRequest;
-      selectedReceipt = receiptId;
-      output.hidden = false;
-      output.innerHTML = '<p role="status">Carregando movimentações…</p><button class="ib" type="button" data-receipt-close>Fechar</button>';
-      const id = encodeURIComponent(receiptId);
-      try {
-        const [rows, events] = await Promise.all([
-          api.request("receipts?select=id,reference,cedente,status,revision&id=eq." + id + "&limit=1"),
-          api.request("receipt_events?select=status,notes,actor_name,created_at&receipt_id=eq." + id +
-            "&order=created_at.desc,id.desc" + pageQuery(page))
-        ]);
-        if (request !== detailRequest || !output.isConnected) return;
-        if (!rows.length) {
-          output.querySelector("p").textContent = "Canhoto indisponível.";
-          return;
-        }
-        output.innerHTML = View.detail(rows[0], events.slice(0, pageSize), page, events.length > pageSize,
-          canWrite(), options.note || "");
-        const result = find("#receipt-advance-result");
-        if (result && options.message) result.textContent = options.message;
-        if (options.focus) find("#receipt-detail-title").focus();
-      } catch (error) {
-        if (request !== detailRequest || !output.isConnected) return;
-        output.querySelector("p").textContent = reportError(error, "Não foi possível carregar as movimentações. Abra o registro novamente.");
+    function consultPeriod(form) {
+      const { start, end } = form.elements;
+      if (!start.valueAsDate || !end.valueAsDate || end.valueAsNumber < start.valueAsNumber ||
+          start.value.length !== 10 || end.value.length !== 10) {
+        reportRequest++;
+        find("#receipt-report-result").textContent = "Escolha datas válidas, com o fim igual ou posterior ao início.";
+        return;
+      }
+      reportRange = { start: start.value, end: end.value };
+      loadReport();
+    }
+
+    function syncPreset(form) {
+      const { preset, start, end } = form.elements;
+      const custom = preset.value === "custom";
+      start.readOnly = end.readOnly = !custom;
+      if (!custom) {
+        const period = Entries.period(preset.value);
+        start.value = period.start;
+        end.value = period.end;
+        consultPeriod(form);
       }
     }
 
     function openRoute() {
-      const account = profile();
-      const key = account ? account.id + ":" + account.role :
-        api.recoveryPending ? "password-pending" : api.configured() ? "signed-out" : "unconfigured";
-      if (renderedSession === key && root.childElementCount) {
-        if (account) {
-          loadQueue(0);
-          loadReport();
-        }
-        return;
-      }
-      renderedSession = key;
-      selectedReceipt = null;
-      returnFocus = null;
-      queuePage = 0;
-      if (!account) {
-        const message = key === "password-pending" ? "Defina sua senha em Conta para continuar."
-          : key === "signed-out" ? "Entre com uma conta da equipe para acessar os canhotos."
-          : "Configure a conexão compartilhada para acessar os canhotos.";
-        root.innerHTML = '<div class="card"><h2>Canhotos de entrega</h2><p>' + message +
-          '</p><a class="btn sc" href="#/conta">Abrir Conta</a></div>';
-        return;
-      }
-      const today = dateFormatter.format(new Date());
-      range = {start: today.slice(0, 7) + "-01", end: today};
-      root.innerHTML = View.shell(canWrite(), range.start, range.end);
-      loadQueue(0);
-      loadReport();
-    }
-
-    async function registerRequest(form) {
-      if (!canWrite()) return;
-      const fields = form.elements;
-      const cedente = fields.namedItem("cedente").value.trim();
-      const reference = fields.namedItem("reference").value.trim();
-      const notes = fields.namedItem("note").value.trim();
-      const result = find("#receipt-create-result");
-      if (!cedente || !reference) {
-        result.textContent = "Informe o cedente e a referência do título ou NF-e.";
-        return;
-      }
-      const button = U.$("button[type=submit]", form);
-      if (button.disabled) return;
-      button.disabled = true;
-      result.textContent = "Salvando solicitação…";
-      try {
-        await api.rpc("create_receipt", {p_reference: reference, p_cedente: cedente, p_notes: notes});
-        if (!form.isConnected) return;
-        form.reset();
-        result.textContent = "Solicitação registrada.";
-        find("#receipt-status").value = "open";
-        loadQueue(0);
-        loadReport();
-      } catch (error) {
-        result.textContent = reportError(error, "Não foi possível confirmar o registro. Atualize a lista antes de tentar novamente.");
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    async function advance(form) {
-      if (!canWrite()) return;
-      const fields = form.elements;
-      const status = fields.namedItem("action").value;
-      const note = fields.namedItem("note").value.trim();
-      const result = find("#receipt-advance-result");
-      if (status === "invalido" && !note) {
-        result.textContent = "Descreva a pendência encontrada.";
-        fields.namedItem("note").focus();
-        return;
-      }
-      const id = form.dataset.id;
-      const button = U.$("button[type=submit]", form);
-      const session = renderedSession;
-      if (button.disabled) return;
-      button.disabled = true;
-      result.textContent = "Salvando movimentação…";
-      try {
-        await api.rpc("advance_receipt", {
-          p_receipt_id: id, p_expected_revision: Number(form.dataset.revision), p_status: status, p_notes: note
-        });
-        if (session !== renderedSession || !profile()) return;
-        if (selectedReceipt === id) loadDetail(id, 0, {focus: true});
-        loadQueue(queuePage);
-        loadReport();
-        Bus.emit("toast", "Movimentação registrada.");
-      } catch (error) {
-        if (!form.isConnected) return;
-        if (error.code === "40001") {
-          const message = "O canhoto foi atualizado. Revise a situação atual antes de salvar a movimentação.";
-          Bus.emit("toast", message);
-          loadDetail(id, 0, {focus: true, note, message});
-          loadQueue(queuePage);
-          loadReport();
-        } else {
-          result.textContent = reportError(error, "Não foi possível confirmar a movimentação. Abra o registro novamente antes de tentar.");
-        }
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    function onSubmit(event) {
-      const form = event.target;
-      event.preventDefault();
-      if (form.id === "receipt-period") {
-        const start = find("#receipt-start").value;
-        const end = find("#receipt-end").value;
-        const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
-        if (!Number.isFinite(days) || days < 1 || days > 366) {
-          find("#receipt-report-result").textContent = "Escolha um período válido de até 366 dias.";
+      const person = Entries.profile();
+      const key = person ? person.id + ":" + person.role : accessMessage();
+      if (key !== sessionKey) {
+        sessionKey = key;
+        entrySearch = "";
+        legacySearch = "";
+        selectedId = null;
+        detailOpener = null;
+        reportRange = Entries.period("month");
+        if (!person) {
+          root.innerHTML = '<div class="card"><h2>Canhotos de entrega</h2><p>' + key +
+            '</p><a class="btn sc" href="#/conta">Abrir conta</a></div>';
           return;
         }
-        range = {start, end};
-        loadReport();
+        root.innerHTML = View.shell(Entries.canWrite(person), Entries.canManage(person), reportRange.start, reportRange.end);
+        bindEntry(find(".receipt-entry-form"), person.id);
+        find("#receipt-legacy").addEventListener("toggle", event => {
+          if (event.target.open) loadLegacy();
+        });
       }
-      if (form.id === "receipt-filter") {
-        loadQueue(0);
-        loadReport();
+      if (!person) return;
+
+      const showReport = requestedManager && Entries.canManage(person);
+      find("#receipt-records").hidden = showReport;
+      const panel = find("#receipt-manager");
+      if (panel) {
+        panel.hidden = !showReport;
+        for (const link of U.$$("[data-receipt-tab]", root)) {
+          const selected = link.dataset.receiptTab === (showReport ? "manager" : "records");
+          link.classList.toggle("on", selected);
+          if (selected) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        }
       }
-      if (form.id === "receipt-create") registerRequest(form);
-      if (form.id === "receipt-advance") advance(form);
+      if (showReport) {
+        const form = find("#receipt-period");
+        if (form.elements.preset.value === "custom") loadReport();
+        else syncPreset(form);
+      } else {
+        loadEntries();
+        loadLegacy();
+      }
     }
 
-    function onClick(event) {
+    root.addEventListener("submit", event => {
+      const form = event.target;
+      if (form.classList.contains("receipt-entry-form")) return;
+      event.preventDefault();
+      if (form.id === "receipt-period") consultPeriod(form);
+      if (form.id === "receipt-entry-filter") {
+        entrySearch = form.elements.search.value.trim();
+        loadEntries();
+      }
+      if (form.id === "receipt-legacy-filter") {
+        legacySearch = form.elements.search.value.trim();
+        loadLegacy();
+      }
+    });
+
+    root.addEventListener("change", event => {
+      if (event.target.id === "receipt-preset") syncPreset(event.target.form);
+      if (event.target.id === "receipt-legacy-status") loadLegacy();
+    });
+
+    root.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button) return;
       if (button.hasAttribute("data-receipt-close")) {
         detailRequest++;
-        selectedReceipt = null;
+        selectedId = null;
         const output = find("#receipt-detail");
         output.hidden = true;
         output.textContent = "";
-        const target = returnFocus && returnFocus.isConnected ? returnFocus : find("#receipt-status");
-        if (target) target.focus();
+        (detailOpener?.isConnected ? detailOpener : find("#receipt-legacy-search")).focus();
         return;
       }
       if (button.dataset.receiptId) {
-        returnFocus = button;
-        loadDetail(button.dataset.receiptId, 0, {focus: true});
+        detailOpener = button;
+        loadDetail(button.dataset.receiptId);
         return;
       }
       const page = Number(button.dataset.page);
-      if (button.dataset.receiptPage === "queue") loadQueue(page);
-      if (button.dataset.receiptPage === "detail" && selectedReceipt) {
-        const note = find("#receipt-note");
-        loadDetail(selectedReceipt, page, {focus: true, note: note && note.value});
-      }
-    }
+      if (button.dataset.receiptPage === "entries") loadEntries(page);
+      if (button.dataset.receiptPage === "legacy") loadLegacy(page);
+      if (button.dataset.receiptPage === "detail" && selectedId) loadDetail(selectedId, page);
+    });
 
-    root.addEventListener("submit", onSubmit);
-    root.addEventListener("click", onClick);
-    root.addEventListener("change", event => {
-      if (event.target.id === "receipt-status") loadQueue(0);
-      if (event.target.id === "receipt-action") {
-        const pending = event.target.value === "invalido";
-        find("#receipt-note").required = pending;
-        find('label[for="receipt-note"]').textContent = pending ? "Motivo da pendência" : "Observação (opcional)";
-      }
+    Bus.on("route:receipts", route => {
+      requestedManager = route?.params?.get("aba") === "gestor";
+      openRoute();
     });
-    Bus.on("route:receipts", openRoute);
     Bus.on("team:session", () => {
+      renderQuickForms();
       if (!root.hidden) openRoute();
-      else {
-        renderedSession = null;
-        root.textContent = "";
+      else if (sessionKey) {
+        const person = Entries.profile();
+        if (!person || sessionKey !== person.id + ":" + person.role) {
+          sessionKey = null;
+          root.replaceChildren();
+        }
       }
     });
+    Bus.on("receipts:recorded", owner => {
+      if (root.hidden || Entries.profile()?.id !== owner) return;
+      if (requestedManager && Entries.canManage()) loadReport();
+      else loadEntries();
+    });
+    renderQuickForms();
   }
 
-  CV.ReceiptsController = {init};
+  CV.ReceiptsController = { init, mountPopup };
 })(window.CV);
 
 </script>
@@ -3822,7 +4473,11 @@ CV.PrivacyController={build:build,init:function(){
         await api.requestPasswordReset(email);
         return "Se houver uma conta para esse e-mail, você receberá um link para redefinir a senha.";
       }
+      const entry = window.location.hash;
       await api.signIn(email, data.get("password"));
+      if (window.location.hash === entry && new URLSearchParams(entry.split("?", 2)[1]).get("voltar") === "dashboard") {
+        CV.Router.go("dash");
+      }
     });
     setStatus(account, api.lastError || "", !!api.lastError);
   }
@@ -4113,11 +4768,11 @@ CV.PrivacyController={build:build,init:function(){
 /* Composição da aplicação: rotas, inicialização dos Models e Controllers. */
 var ROUTES=[
  {key:"dash",slug:"dashboard",title:"Dashboard",icon:"dash"},
- {key:"lunch",slug:"almoco",title:"Horário de almoço",icon:"clock",group:"team"},
- {key:"birthdays",slug:"aniversarios",title:"Aniversários",icon:"cal",group:"team"},
- {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team"},
+ {key:"lunch",slug:"almoco",title:"Horário de almoço",icon:"clock",group:"team",shared:true},
+ {key:"birthdays",slug:"aniversarios",title:"Aniversários",icon:"cal",group:"team",shared:true},
+ {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team",shared:true},
  {key:"ret",slug:"retornos",title:"Retornos de Ligações",icon:"phone",group:"ops"},
- {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops"},
+ {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops",shared:true},
  {key:"chk",slug:"checklist",title:"Checklist de Investigação",icon:"list",group:"ops"},
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
@@ -4128,7 +4783,7 @@ var ROUTES=[
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
  {key:"priv",slug:"privacidade",title:"Privacidade e Dados",icon:"shield",group:"data"},
  {key:"account",slug:"conta",title:"Minha conta",icon:"shield",group:"access"},
- {key:"administration",slug:"administracao",title:"Usuários e permissões",icon:"edit",group:"access"}];
+ {key:"administration",slug:"administracao",title:"Usuários e permissões",icon:"edit",group:"access",shared:true}];
 var GROUPS=[
  {key:"team",title:"Equipe",icon:"cal",open:true},
  {key:"ops",title:"Operação",icon:"list",open:true},
@@ -4143,14 +4798,25 @@ CV.App={start:function(){
  S.buildNav(ROUTES,GROUPS);
  var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
  S.theme(Store.get(Store.KEYS.theme,dark?"dark":"light"));S.setCollapsed(Store.get(Store.KEYS.col,"0")==="1");
- Bus.on("route",function(r){S.show(r);Bus.emit("route:"+r.key)});
+ Bus.on("route",function(r){S.show(r);Bus.emit("route:"+r.key,r)});
  Bus.on("team:session",function(){
   var session=CV.TeamApi.session;
   S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&["admin","manager"].includes(session.profile.role)));
  });
  Bus.on("returns:changed",function(){S.badge(CV.Returns.due())});
  $("#mn").onclick=function(){var c=S.toggleMenu();if(c!==null)Store.set(Store.KEYS.col,c?"1":"0")};
- $("#ov").onclick=S.closeMenu;
+ $("#ov").onclick=function(){S.closeMenu(true)};
+ $("#sidebar").onclick=function(event){
+  var link=event.target.closest("a[href]");
+  if($("#app").classList.contains("open")&&link&&link.hash===location.hash){
+   event.preventDefault();
+   CV.Router.resolve();
+  }
+ };
+ document.addEventListener("keydown",function(event){
+  if(event.key==="Escape"&&$("#app").classList.contains("open"))S.closeMenu(true);
+ });
+ if(window.matchMedia)window.matchMedia("(max-width:860px)").addEventListener?.("change",function(){S.closeMenu()});
  $("#th").onclick=function(){var t=S.isDark()?"light":"dark";S.theme(t);Store.set(Store.KEYS.theme,t)};
  CONTROLLERS.forEach(function(n){CV[n+"Controller"].init()});
  S.badge(CV.Returns.due());

@@ -185,7 +185,11 @@
         await api.requestPasswordReset(email);
         return "Se houver uma conta para esse e-mail, você receberá um link para redefinir a senha.";
       }
+      const entry = window.location.hash;
       await api.signIn(email, data.get("password"));
+      if (window.location.hash === entry && new URLSearchParams(entry.split("?", 2)[1]).get("voltar") === "dashboard") {
+        CV.Router.go("dash");
+      }
     });
     setStatus(account, api.lastError || "", !!api.lastError);
   }

@@ -6,7 +6,10 @@ function open(){
  try{pw=window.open("","convalor_bloco","popup=yes,width="+w+",height="+h+",left="+Math.max(0,(window.screenX||0)+innerWidth-w-30)+",top="+Math.max(0,(window.screenY||0)+60)+",resizable=yes,scrollbars=yes")}catch(e){pw=null}
  if(!pw){Bus.emit("toast","O navegador bloqueou a janela separada. Permita pop-ups para este arquivo; usando o post-it interno.");Bus.emit("postit:toggle",true);return}
  Bus.emit("postit:toggle",false);
- pw.document.open();pw.document.write('<!DOCTYPE html><html lang="pt-BR">'+U.$("#pop-tpl").innerHTML+"</html>");pw.document.close();pw.focus()}
+ pw.document.open();pw.document.write('<!DOCTYPE html><html lang="pt-BR">'+U.$("#pop-tpl").innerHTML+"</html>");pw.document.close();
+ CV.ReceiptsController.mountPopup(pw.document.getElementById("popup-receipts"));
+ pw.focus()
+}
 CV.PopupController={init:function(){
  window.convalorApi={
   list:function(){R.sync();return R.items.map(function(r){return Object.assign({},r)})},

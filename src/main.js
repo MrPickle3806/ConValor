@@ -2,11 +2,11 @@
 /* Composição da aplicação: rotas, inicialização dos Models e Controllers. */
 var ROUTES=[
  {key:"dash",slug:"dashboard",title:"Dashboard",icon:"dash"},
- {key:"lunch",slug:"almoco",title:"Horário de almoço",icon:"clock",group:"team"},
- {key:"birthdays",slug:"aniversarios",title:"Aniversários",icon:"cal",group:"team"},
- {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team"},
+ {key:"lunch",slug:"almoco",title:"Horário de almoço",icon:"clock",group:"team",shared:true},
+ {key:"birthdays",slug:"aniversarios",title:"Aniversários",icon:"cal",group:"team",shared:true},
+ {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team",shared:true},
  {key:"ret",slug:"retornos",title:"Retornos de Ligações",icon:"phone",group:"ops"},
- {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops"},
+ {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops",shared:true},
  {key:"chk",slug:"checklist",title:"Checklist de Investigação",icon:"list",group:"ops"},
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
@@ -17,7 +17,7 @@ var ROUTES=[
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
  {key:"priv",slug:"privacidade",title:"Privacidade e Dados",icon:"shield",group:"data"},
  {key:"account",slug:"conta",title:"Minha conta",icon:"shield",group:"access"},
- {key:"administration",slug:"administracao",title:"Usuários e permissões",icon:"edit",group:"access"}];
+ {key:"administration",slug:"administracao",title:"Usuários e permissões",icon:"edit",group:"access",shared:true}];
 var GROUPS=[
  {key:"team",title:"Equipe",icon:"cal",open:true},
  {key:"ops",title:"Operação",icon:"list",open:true},
@@ -32,14 +32,25 @@ CV.App={start:function(){
  S.buildNav(ROUTES,GROUPS);
  var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
  S.theme(Store.get(Store.KEYS.theme,dark?"dark":"light"));S.setCollapsed(Store.get(Store.KEYS.col,"0")==="1");
- Bus.on("route",function(r){S.show(r);Bus.emit("route:"+r.key)});
+ Bus.on("route",function(r){S.show(r);Bus.emit("route:"+r.key,r)});
  Bus.on("team:session",function(){
   var session=CV.TeamApi.session;
   S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&["admin","manager"].includes(session.profile.role)));
  });
  Bus.on("returns:changed",function(){S.badge(CV.Returns.due())});
  $("#mn").onclick=function(){var c=S.toggleMenu();if(c!==null)Store.set(Store.KEYS.col,c?"1":"0")};
- $("#ov").onclick=S.closeMenu;
+ $("#ov").onclick=function(){S.closeMenu(true)};
+ $("#sidebar").onclick=function(event){
+  var link=event.target.closest("a[href]");
+  if($("#app").classList.contains("open")&&link&&link.hash===location.hash){
+   event.preventDefault();
+   CV.Router.resolve();
+  }
+ };
+ document.addEventListener("keydown",function(event){
+  if(event.key==="Escape"&&$("#app").classList.contains("open"))S.closeMenu(true);
+ });
+ if(window.matchMedia)window.matchMedia("(max-width:860px)").addEventListener?.("change",function(){S.closeMenu()});
  $("#th").onclick=function(){var t=S.isDark()?"light":"dark";S.theme(t);Store.set(Store.KEYS.theme,t)};
  CONTROLLERS.forEach(function(n){CV[n+"Controller"].init()});
  S.badge(CV.Returns.due());
