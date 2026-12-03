@@ -34,7 +34,7 @@ CV.ShellView={
     if(group)group.open=true;
    }else a.removeAttribute("aria-current");
   });
-  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;
+  var t=r.title==="Dashboard"?"Dashboard Confirmação":r.title;
   title.textContent=t;
   document.title=t+" · ConValor";
   $("#team-data-scope").hidden=!r.shared;

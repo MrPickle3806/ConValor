@@ -4,7 +4,8 @@ const { test } = require("node:test"); const assert = require("node:assert/stric
 const J = (o, st = 200) => ({ ok: st < 400, status: st, json: async () => o });
 
 test("carrega sem erros, mostra o Dashboard e todas as rotas abrem exatamente uma tela", () => use({}, async (P) => {
-  assert.equal(P.$("#ttl").textContent, "Dashboard Executivo"); assert.equal(P.$$("h1").length, 1);
+  assert.equal(P.$("#ttl").textContent, "Dashboard Confirmação"); assert.equal(P.$$("h1").length, 1);
+  assert.equal(P.d.title, "Dashboard Confirmação · ConValor");
   const rotas = P.$$("#nav a").map((a) => a.getAttribute("href").slice(2));
   assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "titulos", "conhecimento", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
   const ferramentas = P.$('#nav a[href="#/conhecimento"]').closest("details");

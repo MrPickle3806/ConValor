@@ -1,5 +1,5 @@
 (function(CV){"use strict";var U=CV.U,$=U.$,esc=U.esc,C=CV.Common;
-/* View: Dashboard Executivo. */
+/* View: Dashboard Confirmação. */
 CV.DashboardView={render:function(d){
  $("#kpis").innerHTML=d.kpis.map(function(k){return'<div class="card kpi" style="--c:'+k.color+'"><div class="ic"><svg class="i" style="width:22px;height:22px" aria-hidden="true"><use href="#'+k.icon+'"/></svg></div><div><b>'+k.value+"</b><span>"+esc(k.label)+'</span><div class="mu">'+esc(k.sub)+"</div></div></div>"}).join("");
  $("#dist").innerHTML=d.total?d.dist.map(function(x){return'<div class="dr"><span>'+x.label+'</span><div class="bar" style="--c:'+x.color+'"><i data-w="'+x.pct+'"></i></div><b>'+x.count+"</b></div>"}).join(""):C.empty("Nenhuma NF-e analisada ainda.");
