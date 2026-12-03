@@ -1043,7 +1043,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <main id="main">
 <header class="top">
   <button class="ib" id="mn" aria-label="Menu" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#menu"/></svg></button>
-  <h1 id="ttl" tabindex="-1">Dashboard Executivo</h1>
+  <h1 id="ttl" tabindex="-1">Dashboard Confirmação</h1>
   <div class="top-export" role="group" aria-labelledby="top-export-source">
     <span id="top-export-source">Histórico local</span>
     <div class="top-export-formats">
@@ -2617,7 +2617,7 @@ CV.ShellView={
     if(group)group.open=true;
    }else a.removeAttribute("aria-current");
   });
-  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;
+  var t=r.title==="Dashboard"?"Dashboard Confirmação":r.title;
   title.textContent=t;
   document.title=t+" · ConValor";
   $("#team-data-scope").hidden=!r.shared;
@@ -2662,7 +2662,7 @@ CV.ShellView={
 </script>
 <script>
 (function(CV){"use strict";var U=CV.U,$=U.$,esc=U.esc,C=CV.Common;
-/* View: Dashboard Executivo. */
+/* View: Dashboard Confirmação. */
 CV.DashboardView={render:function(d){
  $("#kpis").innerHTML=d.kpis.map(function(k){return'<div class="card kpi" style="--c:'+k.color+'"><div class="ic"><svg class="i" style="width:22px;height:22px" aria-hidden="true"><use href="#'+k.icon+'"/></svg></div><div><b>'+k.value+"</b><span>"+esc(k.label)+'</span><div class="mu">'+esc(k.sub)+"</div></div></div>"}).join("");
  $("#dist").innerHTML=d.total?d.dist.map(function(x){return'<div class="dr"><span>'+x.label+'</span><div class="bar" style="--c:'+x.color+'"><i data-w="'+x.pct+'"></i></div><b>'+x.count+"</b></div>"}).join(""):C.empty("Nenhuma NF-e analisada ainda.");
