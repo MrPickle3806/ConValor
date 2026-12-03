@@ -9,10 +9,11 @@
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const pageSize = 200;
+  const compactVacations = window.matchMedia?.("(max-width:700px)");
   const sections = {};
   const lunch = { rows: new Map(), stop: null, timer: null, load: 0 };
   const birthdays = { people: [], photos: new Map(), load: 0, month: new Date().getMonth() };
-  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()) };
+  const vacations = { people: [], periods: [], editing: null, load: 0, month: firstOfMonth(new Date()), view: "list" };
 
   let activeRoute;
   let sessionKey;
@@ -78,22 +79,29 @@
     section.innerHTML = '<div class="card"><div class="team-toolbar"><p class="sub">Horários compartilhados com a equipe.</p>' +
       '<button type="button" class="ib" data-lunch-refresh>Atualizar</button></div>' +
       '<p class="team-status" data-team-status role="status">Carregando horários…</p>' +
-      '<div class="tw" tabindex="0" role="region" aria-label="Grade de almoço"><table class="team-lunch">' +
-      '<thead><tr><th scope="col">Pessoa</th><th scope="col">Início</th><th scope="col">Fim</th>' +
-      '<th scope="col">Ações</th></tr></thead><tbody></tbody></table></div></div>';
+      '<div class="tw" role="region" aria-label="Grade de almoço"><table class="team-lunch" role="table">' +
+      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Pessoa</th>' +
+      '<th scope="col" role="columnheader">Início</th><th scope="col" role="columnheader">Fim</th>' +
+      '<th scope="col" role="columnheader">Ações</th></tr></thead><tbody role="rowgroup"></tbody></table></div></div>';
     $("[data-lunch-refresh]", section).onclick = refreshLunch;
+  }
+
+  function lunchCell(label, field) {
+    return '<td role="cell"><span class="team-lunch-label" aria-hidden="true">' + label + "</span>" + field + "</td>";
   }
 
   function lunchRow(person) {
     const element = document.createElement("tr");
+    element.setAttribute("role", "row");
     const name = esc(person.display_name);
+    const heading = '<th scope="row" role="rowheader">' + name + '</th>';
     const row = { element, stored: null, revision: null, pending: false };
     if (canEdit(person.id)) {
-      const formId = "lunch-" + person.id;
-      element.innerHTML = '<th scope="row">' + name + '</th><td><input type="time" form="' + esc(formId) +
-        '" name="starts_at" aria-label="Início do almoço de ' + name +
-        '"></td><td><input type="time" form="' + esc(formId) + '" name="ends_at" aria-label="Fim do almoço de ' +
-        name + '"></td><td><form id="' + esc(formId) + '"><button class="ib" type="submit" disabled>Salvar</button></form>' +
+      const formId = esc("lunch-" + person.id);
+      const start = '<input type="time" form="' + formId + '" name="starts_at" aria-label="Início do almoço de ' + name + '">';
+      const end = '<input type="time" form="' + formId + '" name="ends_at" aria-label="Fim do almoço de ' + name + '">';
+      element.innerHTML = heading + lunchCell("Início", start) + lunchCell("Fim", end) +
+        '<td role="cell"><form id="' + formId + '"><button class="ib" type="submit" disabled>Salvar</button></form>' +
         '<button class="ib team-reload-row" type="button" hidden>Usar horário atual</button>' +
         '<p class="mu team-row-status" role="status" hidden></p></td>';
       row.start = $("[name=starts_at]", element);
@@ -111,7 +119,8 @@
         saveLunch(person.id, row);
       };
     } else {
-      element.innerHTML = '<th scope="row">' + name + "</th><td></td><td></td><td></td>";
+      element.innerHTML = heading + lunchCell("Início", "<span>—</span>") +
+        lunchCell("Fim", "<span>—</span>") + '<td role="cell"></td>';
     }
     return row;
   }
@@ -148,8 +157,8 @@
       if (!row.pending && !isLunchDirty(row)) acceptLunch(row);
       else updateLunchControls(row);
     } else {
-      row.element.cells[1].textContent = time(stored?.starts_at) || "—";
-      row.element.cells[2].textContent = time(stored?.ends_at) || "—";
+      row.element.cells[1].lastElementChild.textContent = time(stored?.starts_at) || "—";
+      row.element.cells[2].lastElementChild.textContent = time(stored?.ends_at) || "—";
     }
   }
 
@@ -404,12 +413,15 @@
 
   function vacationsShell() {
     const section = sections.vacations;
-    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-vacation-month></h2>' +
+    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-vacation-month aria-live="polite"></h2>' +
       '<div class="team-actions"><button class="ib" type="button" data-month-step="-1" aria-label="Mês anterior">‹</button>' +
       '<button class="ib" type="button" data-month-step="0">Hoje</button>' +
       '<button class="ib" type="button" data-month-step="1" aria-label="Próximo mês">›</button>' +
       '<button class="ib" type="button" data-vacation-refresh>Atualizar</button></div></div>' +
-      '<div class="tw" tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
+      '<div class="team-vacation-modes" data-vacation-modes role="group" aria-label="Exibição das férias" hidden>' +
+      '<button class="chip" type="button" data-vacation-view="list">Lista por data</button>' +
+      '<button class="chip" type="button" data-vacation-view="calendar">Calendário</button></div>' +
+      '<div class="tw" data-vacation-calendar tabindex="0" role="region" aria-label="Calendário de férias"><table class="team-calendar">' +
       '<thead><tr>' + weekdays.map(day => '<th scope="col">' + day + "</th>").join("") +
       '</tr></thead><tbody></tbody></table></div>' +
       '<p class="team-status" data-team-status role="status">Carregando férias…</p></div>' +
@@ -424,7 +436,14 @@
       '<div class="team-actions"><button type="submit" class="btn">Salvar período</button>' +
       '<button type="button" class="ib" data-vacation-cancel hidden>Cancelar edição</button></div>' +
       '<p class="team-status" data-team-status role="status" hidden></p></form></div></div>' +
-      '<div class="card" data-vacation-periods hidden><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+      '<div class="card" data-vacation-periods><h2>Períodos no mês</h2><div data-vacation-list></div></div>';
+    for (const button of $$("[data-vacation-view]", section)) {
+      button.onclick = () => {
+        vacations.view = button.dataset.vacationView;
+        syncVacationView();
+      };
+    }
+    syncVacationView();
     $("[data-vacation-refresh]", section).onclick = refreshVacations;
     for (const button of $$("[data-month-step]", section)) {
       button.onclick = () => {
@@ -454,6 +473,27 @@
         form.elements.start_date.focus();
       }
     };
+  }
+
+  function syncVacationView() {
+    const section = sections.vacations;
+    const modes = $("[data-vacation-modes]", section);
+    if (!modes) return;
+
+    const compact = compactVacations?.matches;
+    const periods = $("[data-vacation-periods]", section);
+    const overview = $(".team-vacation-overview", section);
+    if (compact && periods.nextElementSibling !== overview) overview.before(periods);
+    if (!compact && periods !== section.lastElementChild) section.append(periods);
+
+    modes.hidden = !compact;
+    periods.hidden = Boolean(compact && vacations.view === "calendar");
+    $("[data-vacation-calendar]", section).hidden = Boolean(compact && vacations.view === "list");
+    for (const button of $$("[data-vacation-view]", modes)) {
+      const selected = button.dataset.vacationView === vacations.view;
+      button.setAttribute("aria-pressed", String(selected));
+      button.classList.toggle("on", selected);
+    }
   }
 
   function fillVacation(period) {
@@ -549,11 +589,10 @@
         '<option value="' + esc(person.id) + '">' + esc(person.display_name) + "</option>").join("");
       select.value = selected;
     }
-    $("[data-vacation-periods]", section).hidden = false;
     $("[data-vacation-list]", section).innerHTML = periods.length ? periods.map(period => {
       const name = esc(byUser.get(period.user_id));
-      return '<div class="pi"><div><strong>' + name + "</strong><p>" + fd(parseDate(period.start_date)) + " a " +
-        fd(parseDate(period.end_date)) + "</p></div>" +
+      return '<div class="pi"><div><strong>' + name + "</strong><p>" + calendarDate(period.start_date) + " a " +
+        calendarDate(period.end_date) + "</p></div>" +
         (canEdit(period.user_id) ? '<div class="team-actions"><button class="ib" type="button" data-action="edit" data-period="' +
           esc(period.id) + '">Editar</button><button class="ib" type="button" data-action="delete" data-period="' +
           esc(period.id) + '">Excluir</button></div>' : "") + "</div>";
@@ -571,7 +610,7 @@
     if (heading.textContent !== title) {
       heading.textContent = title;
       renderVacationCalendar([], new Map());
-      $("[data-vacation-periods]", section).hidden = true;
+      $("[data-vacation-list]", section).innerHTML = '<p class="team-status">Carregando períodos…</p>';
     }
     status(section, "Carregando férias…");
     const first = dateKey(year, month, 1);
@@ -586,7 +625,10 @@
       renderVacations();
       status(section, "");
     } catch (_) {
-      if (current === generation && load === vacations.load) loadFailed(section, "Falha ao carregar as férias.");
+      if (current === generation && load === vacations.load) {
+        $("[data-vacation-list]", section).innerHTML = '<p class="team-status team-error">Não foi possível carregar os períodos.</p>';
+        loadFailed(section, "Falha ao carregar as férias.");
+      }
     }
   }
 
@@ -705,6 +747,7 @@
     vacations.periods = [];
     vacations.editing = null;
     vacations.month = firstOfMonth(new Date());
+    vacations.view = "list";
     if (person) {
       lunchShell();
       birthdaysShell();
@@ -719,6 +762,7 @@
     init() {
       for (const route of routes) sections[route] = $("#v-" + route);
       sessionChanged();
+      compactVacations?.addEventListener?.("change", syncVacationView);
       Bus.on("team:session", sessionChanged);
       Bus.on("route", route => {
         if (activeRoute === "lunch" && route.key !== "lunch") stopLunch();

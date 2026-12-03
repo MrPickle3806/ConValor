@@ -74,6 +74,18 @@
   align-items: start;
 }
 
+.team-vacation-modes:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+[data-vacation-list] .pi {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
 .team-vacation-current {
   margin-bottom: 16px;
   padding: 12px;
@@ -115,6 +127,10 @@
   min-width: 410px;
 }
 
+.team-lunch-label {
+  display: none;
+}
+
 .team-lunch td, .team-lunch th[scope=row] {
   vertical-align: middle;
 }
@@ -145,6 +161,70 @@
 .team-row-status {
   margin: 4px 0 0;
   min-width: 6rem;
+}
+
+@media (max-width: 660px) {
+  .team-lunch,
+  .team-lunch tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .team-lunch thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .team-lunch tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid var(--bo);
+    border-radius: 10px;
+  }
+
+  .team-lunch tbody tr + tr {
+    margin-top: 8px;
+  }
+
+  .team-lunch td,
+  .team-lunch th[scope=row] {
+    padding: 0;
+    border: 0;
+  }
+
+  .team-lunch th[scope=row],
+  .team-lunch td:last-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .team-lunch td:last-child:empty {
+    display: none;
+  }
+
+  .team-lunch-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--mu);
+    font-size: 12px;
+  }
+
+  .team-lunch input[type=time] {
+    min-width: 0;
+    max-width: none;
+    padding-inline: 6px;
+  }
+
+  .team-lunch button[type=submit] {
+    width: 100%;
+  }
 }
 
 .team-month-strip, .team-day-strip {

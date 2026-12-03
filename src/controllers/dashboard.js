@@ -11,5 +11,23 @@ function render(){
  var dist=[["normal","Normal","var(--ok)"],["atencao","Atenção","var(--wn)"],["suspeito","Suspeito","var(--rd)"]].map(function(d){var c=n(d[0]);return{label:d[1],color:d[2],count:c,pct:T.length?Math.round(c/T.length*100):0}});
  var dret=R.sorted(R.items.filter(function(r){var s=R.status(r);return s==="late"||s==="today"})).slice(0,6).map(function(r){return Object.assign({},r,{st:R.status(r)})});
  V.render({kpis:kpis,dist:dist,total:T.length,recent:H.items.slice(0,6),dret:dret,alerts:T.filter(function(h){return h.nivel==="suspeito"}).slice(0,5)})}
-CV.DashboardController={init:function(){["route:dash","history:changed","returns:changed"].forEach(function(e){Bus.on(e,render)})}};
+function renderAccess(){
+ var api=CV.TeamApi;
+ var pending=api.invitationPending||api.recoveryPending;
+ var connected=api.session?.profile.active&&!pending;
+ var $=CV.U.$;
+ $("#dashboard-welcome").hidden=Boolean(connected);
+ $("#dashboard-shortcuts").hidden=!connected;
+ if(connected)return;
+ var configured=api.configured();
+ $("#dashboard-login").textContent=pending?"Concluir acesso":configured?"Entrar":"Ver acesso da equipe";
+ $("#dashboard-access-hint").textContent=pending?"Conclua o acesso à sua conta para consultar os dados da equipe."
+  :configured?"Entre para consultar horários de almoço, férias e canhotos."
+  :"Peça ao administrador para configurar o acesso compartilhado.";
+}
+CV.DashboardController={init:function(){
+ ["route:dash","history:changed","returns:changed"].forEach(function(e){Bus.on(e,render)});
+ Bus.on("route:dash",renderAccess);
+ Bus.on("team:session",renderAccess);
+}};
 })(window.CV);

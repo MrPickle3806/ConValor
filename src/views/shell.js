@@ -20,6 +20,9 @@ CV.ShellView={
  },
  setAdministrationVisible:function(visible){$('#nav [data-k="administration"]').hidden=!visible},
  show:function(r){
+  var app=$("#app"),title=$("#ttl");
+  var moveFocus=app.classList.contains("open")||(app.dataset.view&&app.dataset.view!==r.key);
+  app.dataset.view=r.key;
   $$(".view").forEach(function(v){v.hidden=v.id!=="v-"+r.key});
   $$(".nv").forEach(function(a){
    var on=a.dataset.k===r.key;
@@ -30,14 +33,44 @@ CV.ShellView={
     if(group)group.open=true;
    }else a.removeAttribute("aria-current");
   });
-  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;$("#ttl").textContent=t;document.title=t+" · ConValor";
-  $("#app").classList.remove("open");window.scrollTo(0,0)},
+  var t=r.title==="Dashboard"?"Dashboard Executivo":r.title;
+  title.textContent=t;
+  document.title=t+" · ConValor";
+  $("#team-data-scope").hidden=!r.shared;
+  this.closeMenu();
+  if(moveFocus)title.focus({preventScroll:true});
+  window.scrollTo(0,0);
+ },
  badge:function(n){var b=$("#nb");if(!b)return;b.textContent=n;b.classList.toggle("on",n>0)},
  theme:function(t){document.documentElement.dataset.theme=t},
  isDark:function(){return document.documentElement.dataset.theme==="dark"},
  isMobile:function(){return!!(window.matchMedia&&window.matchMedia("(max-width:860px)").matches)},
- toggleMenu:function(){var a=$("#app");if(this.isMobile()){a.classList.toggle("open");return null}a.classList.toggle("col");return a.classList.contains("col")},
- setCollapsed:function(c){$("#app").classList.toggle("col",c)},
- closeMenu:function(){$("#app").classList.remove("open")},
+ syncMenu:function(){
+  var app=$("#app");
+  var expanded=this.isMobile()?app.classList.contains("open"):!app.classList.contains("col");
+  $("#mn").setAttribute("aria-expanded",String(expanded));
+ },
+ toggleMenu:function(){
+  var app=$("#app");
+  if(this.isMobile()){
+   if(app.classList.contains("open"))this.closeMenu(true);
+   else{
+    app.classList.add("open");
+    this.syncMenu();
+    ($('.nv[aria-current="page"]:not([hidden])')||$(".brand")).focus();
+   }
+   return null;
+  }
+  var collapsed=app.classList.toggle("col");
+  this.syncMenu();
+  return collapsed;
+ },
+ setCollapsed:function(c){$("#app").classList.toggle("col",c);this.syncMenu()},
+ closeMenu:function(restoreFocus){
+  var app=$("#app"),wasOpen=app.classList.contains("open");
+  app.classList.remove("open");
+  this.syncMenu();
+  if(wasOpen&&restoreFocus)$("#mn").focus();
+ },
  toast:function(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(this._t);this._t=setTimeout(function(){t.classList.remove("on")},2400)}
 };})(window.CV);

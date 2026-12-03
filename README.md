@@ -13,13 +13,15 @@ O servidor opcional de IA é iniciado com `npm run server` e usa `ANTHROPIC_API_
 
 ## Área compartilhada
 
-A grade de almoço recebe mudanças em tempo real. A equipe também consulta aniversários, registra férias e acompanha as etapas dos canhotos, com relatório de baixas por responsável. As contas são criadas por convite. A configuração do Supabase e do primeiro administrador está em [supabase/README.md](supabase/README.md).
+A grade de almoço recebe mudanças em tempo real. A equipe também consulta aniversários, registra férias e lança baixas e ocorrências de canhotos na guia Canhotos ou no bloco de notas. Gestores e administradores consultam os totais por período. As contas são criadas por convite. A configuração do Supabase e do primeiro administrador está em [supabase/README.md](supabase/README.md).
 
 Ao gerar o HTML para um projeto Supabase configurado, forneça `CONVALOR_SUPABASE_URL` e `CONVALOR_SUPABASE_PUBLISHABLE_KEY` ao build. Use a chave pública do projeto. O HTML gerado sem essa configuração exibe a instrução de ativação nas guias compartilhadas.
 
 O arquivo `app.html` define as telas. `assets/` contém o estilo e os recursos visuais. `src/` separa modelos, serviços, views e controllers. `supabase/` contém as migrações e a função de convite. `index.html` é o resultado do build para publicação.
 
 ## Voltar à versão anterior
+
+A branch [backup/antes-ajustes-usabilidade-2026-12-02](https://github.com/MrPickle3806/ConValor/tree/backup/antes-ajustes-usabilidade-2026-12-02) guarda a versão publicada antes dos ajustes de usabilidade e do novo formulário de canhotos.
 
 A branch [backup/antes-guias-2026-12-02](https://github.com/MrPickle3806/ConValor/tree/backup/antes-guias-2026-12-02) preserva a versão anterior no commit `1cbce822dd3594c0d841136d2f7f9aed30416cba`. Se a atualização já tiver sido integrada, reverta o pull request no GitHub ou restaure o `index.html` dessa branch em um novo commit para republicar a interface anterior.
 

@@ -1,9 +1,73 @@
-#v-receipts .receipt-actions,
-#v-receipts .receipt-heading,
-#v-receipts .receipt-filter {
+.receipt-entry-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.receipt-entry-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.receipt-entry-form textarea {
+  min-height: 4rem;
+}
+
+.receipt-entry-form .btn {
+  justify-self: start;
+}
+
+.receipt-issues {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 10px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+}
+
+.receipt-issues legend {
+  padding-inline: 5px;
+  font-weight: 600;
+}
+
+.receipt-entry-form .receipt-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.receipt-check input {
+  width: auto;
+  flex: none;
+  accent-color: var(--ac);
+}
+
+.receipt-days {
+  max-width: 17rem;
+  margin-top: 6px;
+}
+
+.receipt-entry-status,
+.receipt-heading p,
+.receipt-report-head p {
+  margin: 0;
+}
+
+.receipt-entry-status:empty,
+.receipt-result:empty {
+  position: absolute;
+}
+
+#v-receipts .receipt-actions,
+#v-receipts .receipt-heading,
+#v-receipts .receipt-filter,
+#v-receipts .receipt-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -13,6 +77,24 @@
 
 #v-receipts .receipt-filter {
   align-items: end;
+  margin: 12px 0;
+}
+
+.receipt-filter .fld {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+#v-receipts .receipt-tabs {
+  padding: 0;
+  margin-bottom: 14px;
+  overflow: visible;
+}
+
+.receipt-tabs a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 #v-receipts .receipt-actions,
@@ -20,45 +102,146 @@
   margin-top: 12px;
 }
 
-#v-receipts .receipt-result:empty {
-  margin-top: 0;
-}
-
-#v-receipts button:disabled {
+#v-receipts button:disabled,
+#pi .receipt-entry-form button:disabled {
   opacity: .55;
   cursor: default;
 }
 
-#v-receipts .receipt-reference {
-  color: var(--tx);
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: inherit;
+.receipt-list,
+.receipt-tags,
+.receipt-report-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-#v-receipts .receipt-history {
+.receipt-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--bo);
+  overflow-wrap: anywhere;
+}
+
+.receipt-invoices {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.receipt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.receipt-legacy summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--pr);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.receipt-legacy-detail {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-legacy-detail h3 {
+  margin: 0;
+}
+
+.receipt-legacy-detail .receipt-heading + h3 {
+  margin-top: 12px;
+}
+
+.receipt-history {
   margin: 0;
   padding-inline-start: 20px;
 }
 
-#v-receipts .receipt-history li {
+.receipt-history li {
   padding: 8px 0;
   border-bottom: 1px solid var(--bo);
 }
 
-#v-receipts h2,
-#v-receipts th,
-#v-receipts td,
-#v-receipts p,
-#v-receipts .mu {
-  overflow-wrap: anywhere;
-}
-
-#v-receipts .receipt-history p {
+.receipt-history p {
   margin: 6px 0 0;
   white-space: pre-wrap;
 }
 
-#v-receipts textarea {
-  min-height: 64px;
+.receipt-report-head {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 9px;
+  background: var(--s2);
+}
+
+.receipt-report-head strong {
+  display: block;
+  font-size: clamp(1.15rem, 4vw, 1.65rem);
+  color: var(--pr);
+  overflow-wrap: anywhere;
+}
+
+.receipt-report-issues li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bo);
+}
+
+#pi .postit-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+
+#pi .postit-tabs button {
+  flex: 1;
+}
+
+#pi .postit-tabs [aria-pressed=true] {
+  border-color: #75530b;
+  font-weight: 700;
+}
+
+#pi .pb {
+  overflow: auto;
+}
+
+#pi .pb[hidden] {
+  display: none;
+}
+
+#pi .receipt-entry-form {
+  margin-top: 0;
+}
+
+#pi .receipt-entry-fields {
+  grid-template-columns: 1fr;
+}
+
+#pi .receipt-entry-form textarea {
+  min-height: 3rem;
+}
+
+#pi .receipt-entry-form .receipt-issues {
+  border-color: rgba(0, 0, 0, .18);
+}
+
+#pi .receipt-entry-form label {
+  color: inherit;
+  text-transform: none;
+}
+
+#pi .receipt-entry-form .btn {
+  width: 100%;
 }
