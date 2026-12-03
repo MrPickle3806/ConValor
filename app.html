@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="assets/css/team.css">
 <link rel="stylesheet" href="assets/css/account.css">
 <link rel="stylesheet" href="assets/css/receipts.css">
+<link rel="stylesheet" href="assets/css/spreadsheets.css">
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -131,6 +132,36 @@
 <div class="fg"><div class="fld"><label for="d_ti">Título</label><input id="d_ti"></div><div class="fld"><label for="d_fl">Arquivo de texto</label><input type="file" id="d_fl" accept=".txt,.md,.csv,.json,text/plain"></div></div>
 <div class="fld"><label for="d_tx">Texto</label><textarea id="d_tx" style="min-height:120px"></textarea></div>
 <div style="margin:12px 0"><button class="btn" id="d_sv"><svg class="i" aria-hidden="true"><use href="#book"/></svg>Adicionar à base</button></div><div id="d_ls"></div></div></section>
+
+<section class="view" id="v-spreadsheets" hidden>
+  <div class="card">
+    <h2>Tranche tomada</h2>
+    <p class="sub">Converta o arquivo exportado do Metabase em um relatório com as tranches extrapoladas, em atenção e disponíveis.</p>
+    <form id="tranche-spreadsheet-form">
+      <div class="fg spreadsheet-fields">
+        <div class="fld">
+          <label for="tranche-spreadsheet-file">Arquivo do Metabase (.xlsx)</label>
+          <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" required>
+          <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">A planilha é processada neste navegador.</p>
+        </div>
+        <div class="fld">
+          <label for="tranche-spreadsheet-date">Data do relatório</label>
+          <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
+          <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
+        </div>
+      </div>
+      <button class="btn" type="submit">
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
+      </button>
+    </form>
+    <p class="spreadsheet-status" id="tranche-spreadsheet-status" role="status"></p>
+    <dl class="spreadsheet-counts" id="tranche-spreadsheet-counts" aria-label="Tranches por situação" hidden>
+      <div><dt>Extrapoladas</dt><dd data-count="extrapolated"></dd></div>
+      <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
+      <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
+    </dl>
+  </div>
+</section>
 
 <section class="view" id="v-tend" hidden><div class="card"><h2>Ocorrências por tema</h2><p class="sub">Contagem a partir dos registros do histórico.</p><div class="vc" id="tr_b"></div></div>
 <div class="grid g2"><div class="card"><h2>Participação por tema</h2><div id="tr_p"></div></div><div class="card"><h2>Atividade nos últimos 14 dias</h2><div class="vc sm" id="tr_d"></div></div></div></section>
@@ -289,8 +320,10 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/services/maps.js"></script>
 <script src="src/services/ai.js"></script>
 <script src="node_modules/@supabase/supabase-js/dist/umd/supabase.js"></script>
+<script src="node_modules/fflate/umd/index.js"></script>
 <script src="src/services/team-api.js"></script>
 <script src="src/models/receipt-entries.js"></script>
+<script src="src/models/tranche-spreadsheet.js"></script>
 <script src="src/views/common.js"></script>
 <script src="src/views/shell.js"></script>
 <script src="src/views/dashboard.js"></script>
@@ -310,6 +343,7 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/controllers/tranche.js"></script>
 <script src="src/controllers/titles.js"></script>
 <script src="src/controllers/knowledge.js"></script>
+<script src="src/controllers/spreadsheets.js"></script>
 <script src="src/controllers/trends.js"></script>
 <script src="src/controllers/history.js"></script>
 <script src="src/controllers/privacy.js"></script>
