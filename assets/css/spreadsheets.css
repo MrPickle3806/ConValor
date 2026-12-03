@@ -1,0 +1,71 @@
+.spreadsheet-fields {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+#tranche-spreadsheet-file {
+  padding: 4px;
+}
+
+#tranche-spreadsheet-file::file-selector-button {
+  border: 0;
+  color: var(--tx);
+  background: var(--sf);
+  border-radius: 5px;
+  padding: 6px 8px;
+  margin-inline-end: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.spreadsheet-hint {
+  margin: 5px 0 0;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.spreadsheet-status {
+  margin: 12px 0 0;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+
+.spreadsheet-status:empty {
+  margin: 0;
+}
+
+.spreadsheet-status.spreadsheet-error {
+  color: var(--rd);
+}
+
+.spreadsheet-counts:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.spreadsheet-counts > div {
+  padding: 9px 12px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+  background: var(--s2);
+}
+
+.spreadsheet-counts dt {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.spreadsheet-counts dd {
+  margin: 2px 0 0;
+  color: var(--pr);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+@media (max-width: 620px) {
+  .spreadsheet-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

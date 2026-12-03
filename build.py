@@ -9,6 +9,7 @@ import re
 
 ROOT = pathlib.Path(__file__).parent
 SUPABASE_BUNDLE = "node_modules/@supabase/supabase-js/dist/umd/supabase.js"
+FFLATE_BUNDLE = "node_modules/fflate/umd/index.js"
 
 
 def origin(value):
@@ -53,6 +54,9 @@ def inline_script(match):
         ]
         notices = "\n\n".join(dict.fromkeys(license_file.read_text(encoding="utf-8").strip() for license_file in licenses))
         script = "/* Licenças das bibliotecas do SDK Supabase\n" + notices + "\n*/\n" + script
+    if path == FFLATE_BUNDLE:
+        license_notice = (ROOT / "node_modules/fflate/LICENSE").read_text(encoding="utf-8").strip()
+        script = "/* Licença fflate\n" + license_notice + "\n*/\n" + script
     script = re.sub(r"(?m)^//# sourceMappingURL=.*$", "", script)
     script = script.replace("</script", r"<\/script")
     return "<script>\n" + script + "\n</script>"
