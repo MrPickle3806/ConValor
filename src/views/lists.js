@@ -1,8 +1,7 @@
 (function(CV){"use strict";var U=CV.U,$=U.$,$$=U.$$,esc=U.esc,C=CV.Common;
 /* Views menores: Cenários, Conhecimento, Tendências e Histórico. */
 CV.ScenariosView={
- fill:function(SC){var o=Object.keys(SC).map(function(k){return'<option value="'+k+'">'+esc(SC[k][0])+"</option>"}).join("");$("#q_sc").innerHTML=o;$("#c_sc").innerHTML=o},
- questions:function(q){$("#q_ls").innerHTML=q.map(function(x,i){return'<div class="pi"><p><b>'+(i+1)+".</b> "+esc(x)+"</p></div>"}).join("")},
+ fill:function(SC){$("#c_sc").innerHTML=Object.keys(SC).map(function(k){return'<option value="'+k+'">'+esc(SC[k][0])+"</option>"}).join("")},
  checklist:function(c){$("#c_ls").innerHTML=c.map(function(x,i){return'<label class="tc"><input type="checkbox" data-i="'+i+'"><span>'+esc(x)+"</span></label>"}).join("")},
  checks:function(){return $$("input",$("#c_ls")).map(function(x){return x.checked})},
  progress:function(d,t){$("#c_pb").style.width=Math.round(d/t*100)+"%";$("#c_pt").textContent=d+" de "+t+" etapas concluídas"}};

@@ -4,7 +4,11 @@ CV.Router={routes:[],
  init:function(routes){var s=this;s.routes=routes;window.addEventListener("hashchange",function(){s.resolve()});s.resolve()},
  resolve:function(){
   var [slug,query]=location.hash.replace(/^#\/?/,"").split("?",2);
-  var r=this.routes.find(function(x){return x.slug===slug})||this.routes[0];
+  var r=this.routes.find(function(x){return x.slug===slug||x.alias===slug})||this.routes[0];
+  if(r.alias===slug){
+   window.location.replace("#/"+r.slug+(query?"?"+query:""));
+   return;
+  }
   CV.Bus.emit("route",{...r,params:new URLSearchParams(query)});
  },
  go:function(key){var r=this.routes.find(function(x){return x.key===key});if(!r)return;if(location.hash==="#/"+r.slug)this.resolve();else location.hash="#/"+r.slug}
