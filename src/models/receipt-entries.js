@@ -25,12 +25,14 @@
       { code: "mdfe_authorized", label: "MDF-e autorizado" },
       { code: "mdfe_closed", label: "Encerramento do MDF-e" },
       { code: "passage_registered", label: "Registro de passagem" }
-    ] },
-    { title: "SUFRAMA", events: [
-      { code: "suframa_entry", label: "Entrada de mercadoria na SUFRAMA" }
     ] }
   ];
-  const sefazEvents = sefazGroups.flatMap(group => group.events);
+  const sefazOptions = sefazGroups.flatMap(group => group.events);
+  const sefazEvents = [
+    ...sefazOptions,
+    // Exibe os lançamentos anteriores da SUFRAMA no histórico e no relatório.
+    { code: "suframa_entry", label: "Entrada de mercadoria na SUFRAMA" }
+  ];
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
   });
@@ -78,7 +80,7 @@
       settled_cents: amountInCents(fields.amount.value),
       ...problems,
       delivery_days: days,
-      sefaz_events: sefazEvents.filter(({ code }) => fields.namedItem(code)?.checked).map(({ code }) => code)
+      sefaz_events: sefazOptions.filter(({ code }) => fields.namedItem(code)?.checked).map(({ code }) => code)
     };
   }
 
