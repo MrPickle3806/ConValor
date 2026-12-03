@@ -1097,8 +1097,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <textarea id="pi_tx" aria-label="Texto para importar" style="min-height:130px" placeholder="# Não entregue &gt; Sacado informa não recebimento&#10;Assunto: Confirmação NF {nf}&#10;Prezados, em contato com {sacado}...&#10;---&#10;# Prorrogação &gt; Pedido de novo vencimento&#10;..."></textarea>
 <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pi_go">Importar</button><button class="btn sc" id="pi_ex"><svg class="i" aria-hidden="true"><use href="#down"/></svg>Exportar JSON</button><button class="btn sc" id="pi_rs">Restaurar pareceres padrão</button></div></div></section>
 
-<section class="view" id="v-per" hidden><div class="card"><h2>Gerador de Perguntas Inteligentes</h2><p class="sub">Perguntas sugeridas conforme o cenário.</p><div class="fld" style="max-width:340px"><label for="q_sc">Cenário</label><select id="q_sc"></select></div><div id="q_ls" style="margin-top:12px"></div><button class="btn" id="q_cp"><svg class="i"><use href="#copy"/></svg>Copiar todas</button></div></section>
-
 <section class="view" id="v-chk" hidden><div class="card"><h2>Checklist de Investigação</h2><p class="sub">O checklist é gerado automaticamente ao escolher o cenário.</p><div class="fld" style="max-width:340px"><label for="c_sc">Cenário</label><select id="c_sc"></select></div><div class="bar" style="margin:16px 0 8px"><i id="c_pb"></i></div><div class="mu" id="c_pt"></div><div id="c_ls" style="margin:10px 0 16px"></div><button class="btn" id="c_sv"><svg class="i"><use href="#ok"/></svg>Registrar no histórico</button></div></section>
 
 <section class="view" id="v-prz" hidden><div class="card"><h2>Tempo na Tranche</h2><p class="sub">Conta os dias corridos desde a emissão da NF-e. Até o limite (padrão de 15 dias, conforme local do cedente e do sacado) é aceitável; acima disso, caracteriza suspeita. O valor de 15 dias é o padrão em uso e ainda está pendente de validação documental.</p>
@@ -1363,7 +1361,11 @@ CV.Router={routes:[],
  init:function(routes){var s=this;s.routes=routes;window.addEventListener("hashchange",function(){s.resolve()});s.resolve()},
  resolve:function(){
   var [slug,query]=location.hash.replace(/^#\/?/,"").split("?",2);
-  var r=this.routes.find(function(x){return x.slug===slug})||this.routes[0];
+  var r=this.routes.find(function(x){return x.slug===slug||x.alias===slug})||this.routes[0];
+  if(r.alias===slug){
+   window.location.replace("#/"+r.slug+(query?"?"+query:""));
+   return;
+  }
   CV.Bus.emit("route",{...r,params:new URLSearchParams(query)});
  },
  go:function(key){var r=this.routes.find(function(x){return x.key===key});if(!r)return;if(location.hash==="#/"+r.slug)this.resolve();else location.hash="#/"+r.slug}
@@ -1516,13 +1518,13 @@ CV.Data.PC={};
 <script>
 (function(CV){"use strict";
 const SC={
-ne:["Não entregue","Não entrega",["A mercadoria chegou ao endereço? Se não, há previsão de entrega?","Quem é o responsável pelo recebimento e qual o horário habitual?","O sacado possui a NF-e e o pedido de compra correspondentes?","Houve tentativa de entrega frustrada ou recusa no ato?"],["Validar a NF-e (chave de acesso) na SEFAZ","Conferir MDF-e e CT-e do transporte","Solicitar canhoto assinado ou comprovante digital","Confirmar rastreio com a transportadora","Contatar o sacado e registrar data, hora e interlocutor"]],
-du:["Duplicidade","Duplicidade",["O sacado recebeu mais de uma cobrança referente à mesma compra?","Qual o número da NF e do título que ele considera duplicado?","O pagamento anterior foi efetuado? Em que data e valor?","Há outro financiador ou cessionário envolvido?"],["Comparar chave de acesso, número e valor das notas","Consultar cessões anteriores do mesmo crédito","Verificar duplicatas com mesmo sacado e vencimento","Solicitar esclarecimento formal ao cedente","Registrar o resultado e bloquear o título duplicado"]],
-dv:["Divergência","Divergência",["Qual é exatamente a divergência: valor, quantidade, produto ou condição?","O pedido de compra confere com a NF-e emitida?","A mercadoria foi recebida? Há registro de ressalva?","O sacado aceita pagar parte do valor?"],["Comparar pedido de compra e NF-e","Levantar os itens e valores divergentes","Obter a posição formal do cedente","Verificar nota de crédito ou devolução","Definir o valor incontroverso"]],
-ct:["Contestação","Divergência",["O sacado contesta a origem do débito ou apenas o valor?","Há comunicação formal da contestação?","Desde quando o sacado tem conhecimento da cobrança?","Quais documentos sustentam a posição do sacado?"],["Obter a contestação por escrito","Reunir pedido, NF-e, MDF-e e comprovante","Obter a manifestação do cedente","Classificar a natureza (comercial ou financeira)","Registrar parecer e prazo de resposta"]],
-fr:["Fraude","",["O sacado confirma ter relacionamento com o cedente?","Os dados de contato conferem com o cadastro oficial?","O sacado reconhece o endereço de entrega da nota?","Alguém não autorizado pode ter usado o CNPJ do sacado?"],["Validar CNPJ, sócios e endereço do sacado","Contatar o sacado por canal independente do informado","Verificar autenticidade da NF-e e MDF-e na SEFAZ","Checar histórico do cedente e padrões repetidos","Escalar à gestão de risco e preservar evidências"]],
-pr:["Prorrogação","Prorrogação",["Qual o motivo da prorrogação?","Qual a nova data de pagamento proposta?","Já houve prorrogações anteriores neste título?","O sacado confirma a dívida e o valor integral?"],["Registrar a solicitação formal do sacado","Obter a anuência do cedente","Avaliar o custo e o risco do novo prazo","Formalizar o aditivo ou nova data","Atualizar o vencimento no controle"]],
-na:["Sacado não atende","Não atende",["Existem outros telefones ou e-mails do sacado?","Qual o melhor horário para contato?","O cedente conhece outro interlocutor no sacado?","Podemos validar por e-mail corporativo ou visita?"],["Registrar data e hora de cada tentativa","Tentar canais alternativos (e-mail, WhatsApp corporativo)","Solicitar contatos adicionais ao cedente","Consultar o cadastro oficial do sacado","Definir cronograma de novas tentativas"]]};
+ne:["Não entregue","Não entrega",["Validar a NF-e (chave de acesso) na SEFAZ","Conferir MDF-e e CT-e do transporte","Solicitar canhoto assinado ou comprovante digital","Confirmar rastreio com a transportadora","Contatar o sacado e registrar data, hora e interlocutor"]],
+du:["Duplicidade","Duplicidade",["Comparar chave de acesso, número e valor das notas","Consultar cessões anteriores do mesmo crédito","Verificar duplicatas com mesmo sacado e vencimento","Solicitar esclarecimento formal ao cedente","Registrar o resultado e bloquear o título duplicado"]],
+dv:["Divergência","Divergência",["Comparar pedido de compra e NF-e","Levantar os itens e valores divergentes","Obter a posição formal do cedente","Verificar nota de crédito ou devolução","Definir o valor incontroverso"]],
+ct:["Contestação","Divergência",["Obter a contestação por escrito","Reunir pedido, NF-e, MDF-e e comprovante","Obter a manifestação do cedente","Classificar a natureza (comercial ou financeira)","Registrar parecer e prazo de resposta"]],
+fr:["Fraude","",["Validar CNPJ, sócios e endereço do sacado","Contatar o sacado por canal independente do informado","Verificar autenticidade da NF-e e MDF-e na SEFAZ","Checar histórico do cedente e padrões repetidos","Escalar à gestão de risco e preservar evidências"]],
+pr:["Prorrogação","Prorrogação",["Registrar a solicitação formal do sacado","Obter a anuência do cedente","Avaliar o custo e o risco do novo prazo","Formalizar o aditivo ou nova data","Atualizar o vencimento no controle"]],
+na:["Sacado não atende","Não atende",["Registrar data e hora de cada tentativa","Tentar canais alternativos (e-mail, WhatsApp corporativo)","Solicitar contatos adicionais ao cedente","Consultar o cadastro oficial do sacado","Definir cronograma de novas tentativas"]]};
 
 CV.Data=CV.Data||{};CV.Data.SC=SC;
 })(window.CV=window.CV||{});
@@ -2707,8 +2709,7 @@ CV.TrancheView={LAB:LAB,
 (function(CV){"use strict";var U=CV.U,$=U.$,$$=U.$$,esc=U.esc,C=CV.Common;
 /* Views menores: Cenários, Conhecimento, Tendências e Histórico. */
 CV.ScenariosView={
- fill:function(SC){var o=Object.keys(SC).map(function(k){return'<option value="'+k+'">'+esc(SC[k][0])+"</option>"}).join("");$("#q_sc").innerHTML=o;$("#c_sc").innerHTML=o},
- questions:function(q){$("#q_ls").innerHTML=q.map(function(x,i){return'<div class="pi"><p><b>'+(i+1)+".</b> "+esc(x)+"</p></div>"}).join("")},
+ fill:function(SC){$("#c_sc").innerHTML=Object.keys(SC).map(function(k){return'<option value="'+k+'">'+esc(SC[k][0])+"</option>"}).join("")},
  checklist:function(c){$("#c_ls").innerHTML=c.map(function(x,i){return'<label class="tc"><input type="checkbox" data-i="'+i+'"><span>'+esc(x)+"</span></label>"}).join("")},
  checks:function(){return $$("input",$("#c_ls")).map(function(x){return x.checked})},
  progress:function(d,t){$("#c_pb").style.width=Math.round(d/t*100)+"%";$("#c_pt").textContent=d+" de "+t+" etapas concluídas"}};
@@ -3212,17 +3213,15 @@ CV.OpinionsController={init:function(){
 
 </script>
 <script>
-(function(CV){"use strict";var U=CV.U,$=U.$,V=CV.ScenariosView,SC=CV.Data.SC;
-/* Controller: Perguntas Inteligentes e Checklist de Investigação (mesmos cenários). */
-function renderQ(){V.questions(SC[$("#q_sc").value][2])}
-function renderC(){var s=SC[$("#c_sc").value];V.checklist(s[3]);progress()}
+(function(CV){"use strict";var $=CV.U.$,V=CV.ScenariosView,SC=CV.Data.SC;
+/* Controller: Checklist de Investigação. */
+function renderC(){var s=SC[$("#c_sc").value];V.checklist(s[2]);progress()}
 function progress(){var c=V.checks();V.progress(c.filter(Boolean).length,c.length)}
 CV.ScenariosController={init:function(){
- V.fill(SC);$("#q_sc").onchange=renderQ;$("#c_sc").onchange=renderC;
+ V.fill(SC);$("#c_sc").onchange=renderC;
  $("#c_ls").onchange=progress;
- $("#q_cp").onclick=function(){var s=SC[$("#q_sc").value],t=s[2].map(function(q,i){return(i+1)+". "+q}).join("\n");U.copy(t);CV.History.add("Perguntas","Perguntas para o cenário: "+s[0],{cats:s[1]?[s[1]]:[],detalhes:t})};
- $("#c_sv").onclick=function(){var s=SC[$("#c_sc").value],c=V.checks();CV.History.add("Checklist",s[0]+": "+c.filter(Boolean).length+"/"+c.length+" etapas concluídas",{cats:s[1]?[s[1]]:[],detalhes:s[3].map(function(x,i){return(c[i]?"[x] ":"[ ] ")+x}).join(" | ")});CV.Bus.emit("toast","Checklist registrado")};
- renderQ();renderC()}};
+ $("#c_sv").onclick=function(){var s=SC[$("#c_sc").value],c=V.checks();CV.History.add("Checklist",s[0]+": "+c.filter(Boolean).length+"/"+c.length+" etapas concluídas",{cats:s[1]?[s[1]]:[],detalhes:s[2].map(function(x,i){return(c[i]?"[x] ":"[ ] ")+x}).join(" | ")});CV.Bus.emit("toast","Checklist registrado")};
+ renderC()}};
 })(window.CV);
 
 </script>
@@ -5047,10 +5046,9 @@ var ROUTES=[
  {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team",shared:true},
  {key:"ret",slug:"retornos",title:"Retornos de Ligações",icon:"phone",group:"ops"},
  {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops",shared:true},
- {key:"chk",slug:"checklist",title:"Checklist de Investigação",icon:"list",group:"ops"},
+ {key:"chk",slug:"checklist",alias:"perguntas",title:"Checklist de Investigação",icon:"list",group:"ops"},
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
- {key:"per",slug:"perguntas",title:"Perguntas Inteligentes",icon:"help",group:"tools"},
  {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
  {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},

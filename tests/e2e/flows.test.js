@@ -6,7 +6,7 @@ const J = (o, st = 200) => ({ ok: st < 400, status: st, json: async () => o });
 test("carrega sem erros, mostra o Dashboard e todas as rotas abrem exatamente uma tela", () => use({}, async (P) => {
   assert.equal(P.$("#ttl").textContent, "Dashboard Executivo"); assert.equal(P.$$("h1").length, 1);
   const rotas = P.$$("#nav a").map((a) => a.getAttribute("href").slice(2));
-  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "perguntas", "titulos", "conhecimento", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
+  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "titulos", "conhecimento", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
   const ferramentas = P.$('#nav a[href="#/conhecimento"]').closest("details");
   assert.equal(ferramentas.open, false);
   await P.nav("conhecimento");
@@ -17,6 +17,28 @@ test("carrega sem erros, mostra o Dashboard e todas as rotas abrem exatamente um
   for (const r of rotas) { await P.nav(r); assert.equal(P.$$(".view").filter((v) => !v.hidden).length, 1, r); }
   assert.equal(P.errors.length, 0);
 }));
+
+test("link antigo de Perguntas abre o Checklist com cenários e registro no histórico", () => use({}, async (P) => {
+  await P.nav("perguntas");
+  assert.equal(P.w.location.hash, "#/checklist");
+  assert.equal(P.$("#v-chk").hidden, false);
+  assert.equal(P.$("#v-per"), null);
+  assert.equal(P.$$("#c_sc option").length, 7);
+
+  P.$("#c_sc").value = "du";
+  P.$("#c_sc").dispatchEvent(new P.w.Event("change", { bubbles: true }));
+  assert.equal(P.$$("#c_ls input").length, 5);
+  assert.match(P.$("#c_ls").textContent, /Consultar cessões anteriores/);
+  P.click("#c_ls input");
+  assert.equal(P.$("#c_pt").textContent, "1 de 5 etapas concluídas");
+  P.click("#c_sv");
+
+  const entry = P.w.CV.History.items[0];
+  assert.equal(entry.tipo, "Checklist");
+  assert.match(entry.resumo, /Duplicidade: 1\/5 etapas concluídas/);
+  assert.match(entry.detalhes, /\[x\] Comparar chave de acesso/);
+}));
+
 test("retornos: criar, validar, concluir, reabrir, excluir; contador no menu", () => use({}, async (P) => {
   await P.nav("retornos");
   P.set("#a_sac", "ACME"); P.click("#a_sv"); await P.sleep(20); assert.match(P.toasts(), /anotação/); assert.equal(P.w.CV.Returns.items.length, 0, "sem nota: recusado");
