@@ -2,7 +2,7 @@
 
 O Supabase armazena perfis, horários de almoço, férias, fotos e os registros de canhotos. O repositório GitHub contém o código e o build do painel. Os registros da equipe ficam no projeto Supabase.
 
-O projeto **ConValor**, na organização **Confirmação**, hospeda o banco compartilhado e a função de convite. Aplique a migração de registros de canhotos antes de publicar a interface com a guia Gestor. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
+O projeto **ConValor**, na organização **Confirmação**, hospeda o banco compartilhado e a função de convite. Aplique as migrações de canhotos e de eventos da Sefaz antes de publicar a interface com a seção Gestão. Para habilitar o primeiro acesso da equipe, configure o Auth e o administrador seguindo os passos 1, 2 e 4. [Projeto ConValor](https://supabase.com/dashboard/project/ovxyaofxnecadbmhnrmi)
 
 ## Configurar o projeto
 
@@ -47,7 +47,7 @@ O projeto **ConValor**, na organização **Confirmação**, hospeda o banco comp
 
 Use a desativação de perfil para remover o acesso de quem saiu da equipe e preservar o histórico dos canhotos. A regra do banco vale para acessos diretos à API e assinaturas da grade. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
 
-Cada registro de baixa guarda o cedente, o valor em centavos, as NF-es opcionais, as ocorrências, a pessoa que salvou e o horário do registro. Os percentuais do Gestor usam como base todos os registros do período, no horário de São Paulo. O histórico anterior conserva as movimentações por canhoto e fica disponível para consulta na própria guia.
+Cada registro de baixa guarda o cedente, o valor em centavos, as NF-es opcionais, os problemas encontrados, os retornos da Sefaz selecionados, a pessoa que salvou e o horário do registro. Em **Gestão → Relatório de canhotos**, a lista de problemas mostra a proporção dos registros com cada problema. O gráfico mostra a participação de cada tipo sobre o total de marcações escolhido. Os totais por cedente reúnem nomes que diferem em maiúsculas ou espaços. O período segue o horário de São Paulo. O histórico anterior conserva as movimentações por canhoto e fica disponível para consulta na própria guia.
 
 ## Verificar em ambiente local
 

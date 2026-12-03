@@ -13,6 +13,7 @@ var ROUTES=[
  {key:"per",slug:"perguntas",title:"Perguntas Inteligentes",icon:"help",group:"tools"},
  {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
  {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
+ {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
  {key:"priv",slug:"privacidade",title:"Privacidade e Dados",icon:"shield",group:"data"},
@@ -22,6 +23,7 @@ var GROUPS=[
  {key:"team",title:"Equipe",icon:"cal",open:true},
  {key:"ops",title:"Operação",icon:"list",open:true},
  {key:"tools",title:"Ferramentas",icon:"book"},
+ {key:"management",title:"Gestão",icon:"chart",restricted:true,open:true},
  {key:"data",title:"Acompanhamento",icon:"chart"},
  {key:"access",title:"Acesso",icon:"shield",open:true}];
 var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Trends","History","Privacy","Team","Receipts","Account"];
@@ -36,6 +38,7 @@ CV.App={start:function(){
  Bus.on("team:session",function(){
   var session=CV.TeamApi.session;
   S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&["admin","manager"].includes(session.profile.role)));
+  S.setGroupVisible("management",CV.ReceiptEntries.canManage());
  });
  Bus.on("returns:changed",function(){S.badge(CV.Returns.due())});
  $("#mn").onclick=function(){var c=S.toggleMenu();if(c!==null)Store.set(Store.KEYS.col,c?"1":"0")};

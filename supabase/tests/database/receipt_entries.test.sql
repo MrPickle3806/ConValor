@@ -84,7 +84,9 @@ select is((select count(*) from receipt_entries), 0::bigint, 'Conta inativa não
 
 set local request.jwt.claim.sub = 'd0000000-0000-0000-0000-000000000002';
 select is(receipt_entries_report('2026-12-01','2026-12-01'),
-  '{"total_cents":"123581","record_count":2,"missing_signature":2,"missing_delivery_date":1,"travel_time_mismatch":1}'::jsonb,
+  '{"total_cents":"123581","record_count":2,"missing_signature":2,"missing_delivery_date":1,"travel_time_mismatch":1,
+    "sefaz_counts":{},"by_cedente":[{"cedente":"Cedente do administrador","total_cents":"123456"},
+      {"cedente":"Cedente da equipe","total_cents":"125"}]}'::jsonb,
   'Gestor soma valores e ocorrências de toda a equipe dentro do dia em São Paulo');
 select throws_ok(
   $$select receipt_entries_report('2026-12-02','2026-12-01')$$,

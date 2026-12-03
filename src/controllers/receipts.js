@@ -25,6 +25,7 @@
     const fields = form.elements;
     const status = U.$("[data-receipt-entry-status]", form);
     const days = U.$("[data-receipt-days]", form);
+    const sefaz = U.$(".receipt-sefaz", form);
     let pending;
 
     function syncDays() {
@@ -67,6 +68,7 @@
         if (!form.isConnected) return;
         pending = null;
         form.reset();
+        sefaz.open = false;
         status.textContent = "Registro salvo em Canhotos.";
         Bus.emit("receipts:recorded", owner);
       } catch (error) {
@@ -108,20 +110,118 @@
     return new URLSearchParams({ select: columns, order, limit: pageSize + 1, offset: pageSize * page });
   }
 
+  function initManagement() {
+    const panel = U.$("#v-receipt-management");
+    const find = selector => U.$(selector, panel);
+    let sessionKey;
+    let request = 0;
+    let range;
+    let reportData;
+    let chartKind = "sefaz";
+
+    async function loadReport() {
+      const status = find("#receipt-report-status");
+      const output = find("#receipt-report-result");
+      if (!Entries.canManage() || !range || !output) return;
+      const { start, end } = range;
+      const ticket = ++request;
+      status.textContent = "Calculando relatório…";
+      output.replaceChildren();
+      try {
+        const data = await api.rpc("receipt_entries_report", { p_start_date: start, p_end_date: end });
+        if (ticket !== request || !output.isConnected || !Entries.canManage()) return;
+        reportData = data;
+        output.innerHTML = View.report(data, start, end, chartKind);
+        status.textContent = "";
+      } catch (error) {
+        if (ticket === request && output.isConnected) status.textContent =
+          readError(error, "Não foi possível carregar o relatório. Consulte o período novamente.");
+      }
+    }
+
+    function consultPeriod(form) {
+      const { start, end } = form.elements;
+      if (!start.valueAsDate || !end.valueAsDate || end.valueAsNumber < start.valueAsNumber ||
+          start.value.length !== 10 || end.value.length !== 10) {
+        request++;
+        range = null;
+        find("#receipt-report-result").replaceChildren();
+        find("#receipt-report-status").textContent = "Escolha datas válidas, com o fim igual ou posterior ao início.";
+        return;
+      }
+      range = { start: start.value, end: end.value };
+      loadReport();
+    }
+
+    function syncPreset(form) {
+      const { preset, start, end } = form.elements;
+      const custom = preset.value === "custom";
+      start.readOnly = end.readOnly = !custom;
+      find("#receipt-period-dates").hidden = !custom;
+      if (!custom) {
+        const period = Entries.period(preset.value);
+        start.value = period.start;
+        end.value = period.end;
+        consultPeriod(form);
+      }
+    }
+
+    function openManagement() {
+      if (!Entries.canManage()) {
+        panel.innerHTML = '<div class="card"><p>Relatório disponível para contas de gestor e administrador.</p>' +
+          (Entries.profile() ? "" : '<a class="btn sc" href="#/conta">Abrir conta</a>') + "</div>";
+        return;
+      }
+      if (!find("#receipt-period")) {
+        const { start, end } = Entries.period("month");
+        panel.innerHTML = View.management(start, end);
+      }
+      const form = find("#receipt-period");
+      if (form.elements.preset.value === "custom") consultPeriod(form);
+      else syncPreset(form);
+    }
+
+    panel.addEventListener("submit", event => {
+      if (event.target.id !== "receipt-period") return;
+      event.preventDefault();
+      consultPeriod(event.target);
+    });
+    panel.addEventListener("change", event => {
+      if (event.target.id === "receipt-preset") syncPreset(event.target.form);
+      if (event.target.id === "receipt-chart-kind" && reportData) {
+        chartKind = event.target.value;
+        find("#receipt-pie-output").innerHTML = View.pie(reportData, chartKind);
+      }
+    });
+
+    Bus.on("route:receipt-management", openManagement);
+    Bus.on("team:session", () => {
+      const person = Entries.profile();
+      const key = Entries.canManage(person) ? person.id + ":" + person.role : null;
+      if (key === sessionKey) return;
+      sessionKey = key;
+      request++;
+      range = reportData = null;
+      chartKind = "sefaz";
+      panel.replaceChildren();
+      if (!panel.hidden) openManagement();
+    });
+    Bus.on("receipts:recorded", owner => {
+      if (!panel.hidden && Entries.profile()?.id === owner) loadReport();
+    });
+  }
+
   function init() {
     root = U.$("#v-receipts");
     const find = selector => U.$(selector, root);
-    let requestedManager = false;
     let sessionKey;
     let entrySearch = "";
     let legacySearch = "";
     let entryRequest = 0;
     let legacyRequest = 0;
     let detailRequest = 0;
-    let reportRequest = 0;
     let selectedId;
     let detailOpener;
-    let reportRange;
 
     async function loadEntries(page = 0) {
       const person = Entries.profile();
@@ -130,7 +230,9 @@
       if (!person || !output) return;
 
       const ticket = ++entryRequest;
-      const params = pageParams(page, "id,cedente,invoice_refs,settled_cents,missing_signature,missing_delivery_date,travel_time_mismatch,delivery_days,created_at", "created_at.desc,id.desc");
+      const columns = ["id", "cedente", "invoice_refs", "settled_cents", "missing_signature",
+        "missing_delivery_date", "travel_time_mismatch", "delivery_days", "sefaz_events", "created_at"];
+      const params = pageParams(page, columns.join(","), "created_at.desc,id.desc");
       params.set("created_by", "eq." + person.id);
       Entries.search(params, entrySearch, ["cedente", "invoice_refs"]);
       output.textContent = "";
@@ -195,46 +297,6 @@
       }
     }
 
-    async function loadReport() {
-      const output = find("#receipt-report-result");
-      if (!output || !Entries.canManage() || !reportRange) return;
-      const { start, end } = reportRange;
-      const ticket = ++reportRequest;
-      output.textContent = "Calculando relatório…";
-      try {
-        const data = await api.rpc("receipt_entries_report", { p_start_date: start, p_end_date: end });
-        if (ticket !== reportRequest || !output.isConnected) return;
-        output.innerHTML = View.report(data, start, end);
-      } catch (error) {
-        if (ticket === reportRequest && output.isConnected) output.textContent =
-          readError(error, "Não foi possível carregar o relatório. Consulte o período novamente.");
-      }
-    }
-
-    function consultPeriod(form) {
-      const { start, end } = form.elements;
-      if (!start.valueAsDate || !end.valueAsDate || end.valueAsNumber < start.valueAsNumber ||
-          start.value.length !== 10 || end.value.length !== 10) {
-        reportRequest++;
-        find("#receipt-report-result").textContent = "Escolha datas válidas, com o fim igual ou posterior ao início.";
-        return;
-      }
-      reportRange = { start: start.value, end: end.value };
-      loadReport();
-    }
-
-    function syncPreset(form) {
-      const { preset, start, end } = form.elements;
-      const custom = preset.value === "custom";
-      start.readOnly = end.readOnly = !custom;
-      if (!custom) {
-        const period = Entries.period(preset.value);
-        start.value = period.start;
-        end.value = period.end;
-        consultPeriod(form);
-      }
-    }
-
     function openRoute() {
       const person = Entries.profile();
       const key = person ? person.id + ":" + person.role : accessMessage();
@@ -244,37 +306,18 @@
         legacySearch = "";
         selectedId = null;
         detailOpener = null;
-        reportRange = Entries.period("month");
         if (!person) {
           root.innerHTML = '<div class="card"><h2>Canhotos de entrega</h2><p>' + key +
             '</p><a class="btn sc" href="#/conta">Abrir conta</a></div>';
           return;
         }
-        root.innerHTML = View.shell(Entries.canWrite(person), Entries.canManage(person), reportRange.start, reportRange.end);
+        root.innerHTML = View.shell(Entries.canWrite(person));
         bindEntry(find(".receipt-entry-form"), person.id);
         find("#receipt-legacy").addEventListener("toggle", event => {
           if (event.target.open) loadLegacy();
         });
       }
-      if (!person) return;
-
-      const showReport = requestedManager && Entries.canManage(person);
-      find("#receipt-records").hidden = showReport;
-      const panel = find("#receipt-manager");
-      if (panel) {
-        panel.hidden = !showReport;
-        for (const link of U.$$("[data-receipt-tab]", root)) {
-          const selected = link.dataset.receiptTab === (showReport ? "manager" : "records");
-          link.classList.toggle("on", selected);
-          if (selected) link.setAttribute("aria-current", "page");
-          else link.removeAttribute("aria-current");
-        }
-      }
-      if (showReport) {
-        const form = find("#receipt-period");
-        if (form.elements.preset.value === "custom") loadReport();
-        else syncPreset(form);
-      } else {
+      if (person) {
         loadEntries();
         loadLegacy();
       }
@@ -284,7 +327,6 @@
       const form = event.target;
       if (form.classList.contains("receipt-entry-form")) return;
       event.preventDefault();
-      if (form.id === "receipt-period") consultPeriod(form);
       if (form.id === "receipt-entry-filter") {
         entrySearch = form.elements.search.value.trim();
         loadEntries();
@@ -296,7 +338,6 @@
     });
 
     root.addEventListener("change", event => {
-      if (event.target.id === "receipt-preset") syncPreset(event.target.form);
       if (event.target.id === "receipt-legacy-status") loadLegacy();
     });
 
@@ -324,7 +365,10 @@
     });
 
     Bus.on("route:receipts", route => {
-      requestedManager = route?.params?.get("aba") === "gestor";
+      if (route?.params?.get("aba") === "gestor" && Entries.canManage()) {
+        window.location.replace("#/gestao/canhotos");
+        return;
+      }
       openRoute();
     });
     Bus.on("team:session", () => {
@@ -339,10 +383,9 @@
       }
     });
     Bus.on("receipts:recorded", owner => {
-      if (root.hidden || Entries.profile()?.id !== owner) return;
-      if (requestedManager && Entries.canManage()) loadReport();
-      else loadEntries();
+      if (!root.hidden && Entries.profile()?.id === owner) loadEntries();
     });
+    initManagement();
     renderQuickForms();
   }
 

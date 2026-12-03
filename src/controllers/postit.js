@@ -18,7 +18,7 @@ function choosePane(receipts){
  $("#postit-receipts-tab").setAttribute("aria-pressed",String(receipts));
  focusPane();
 }
-function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();setTimeout(focusPane,60)}save()}
+function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();focusPane()}save()}
 function drag(h,fn){h.addEventListener("pointerdown",function(e){if(e.target.closest("button"))return;e.preventDefault();h.setPointerCapture(e.pointerId);var sx=e.clientX,sy=e.clientY,o=Object.assign({},st);
  var mv=function(ev){fn(o,ev.clientX-sx,ev.clientY-sy);apply()},up=function(){h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);save()};
  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)})}

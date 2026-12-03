@@ -7,6 +7,30 @@
     { key: "missing_delivery_date", title: "Sem data de entrega", label: "Canhoto sem data de entrega identificado" },
     { key: "travel_time_mismatch", title: "Prazo incompatível", label: "Tempo de entrega não condiz com o tempo de trajeto" }
   ];
+  // Terminologia do Manual Monitoramento das Notas Fiscais (Eventos no Sefaz).
+  const sefazGroups = [
+    { title: "NF-e", events: [
+      { code: "nfe_authorized", label: "Autorização da NF-e" },
+      { code: "nfe_cancelled", label: "Cancelamento da NF-e" }
+    ] },
+    { title: "Manifestação do destinatário", events: [
+      { code: "operation_confirmed", label: "Confirmação da operação" },
+      { code: "operation_unknown", label: "Desconhecimento da operação" },
+      { code: "operation_not_performed", label: "Operação não realizada" }
+    ] },
+    { title: "Transporte", events: [
+      { code: "cte_issued", label: "CT-e emitido" },
+      { code: "cte_authorized", label: "CT-e autorizado" },
+      { code: "cte_cancelled", label: "CT-e cancelado" },
+      { code: "mdfe_authorized", label: "MDF-e autorizado" },
+      { code: "mdfe_closed", label: "Encerramento do MDF-e" },
+      { code: "passage_registered", label: "Registro de passagem" }
+    ] },
+    { title: "SUFRAMA", events: [
+      { code: "suframa_entry", label: "Entrada de mercadoria na SUFRAMA" }
+    ] }
+  ];
+  const sefazEvents = sefazGroups.flatMap(group => group.events);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
   });
@@ -53,7 +77,8 @@
       invoice_refs: invoiceRefs || null,
       settled_cents: amountInCents(fields.amount.value),
       ...problems,
-      delivery_days: days
+      delivery_days: days,
+      sefaz_events: sefazEvents.filter(({ code }) => fields.namedItem(code)?.checked).map(({ code }) => code)
     };
   }
 
@@ -74,5 +99,5 @@
     return { start: end.slice(0, 7) + "-01", end };
   }
 
-  CV.ReceiptEntries = { issues, profile, canManage, canWrite, entry, search, period };
+  CV.ReceiptEntries = { issues, sefazGroups, sefazEvents, profile, canManage, canWrite, entry, search, period };
 })(window.CV);

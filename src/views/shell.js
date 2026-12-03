@@ -14,11 +14,12 @@ CV.ShellView={
   var sections=groups.map(function(group){
    var title=esc(group.title);
    var links=routes.filter(function(r){return r.group===group.key}).map(navLink).join("");
-   return '<details class="nav-group"'+(group.open?" open":"")+'><summary class="nav-group-label" title="'+title+'" aria-label="'+title+'">'+icon(group.icon)+'<span class="lb">'+title+'</span></summary><div class="nav-links">'+links+'</div></details>';
+   return '<details class="nav-group" data-nav-group="'+group.key+'"'+(group.restricted?" hidden":"")+(group.open?" open":"")+'><summary class="nav-group-label" title="'+title+'" aria-label="'+title+'">'+icon(group.icon)+'<span class="lb">'+title+'</span></summary><div class="nav-links">'+links+'</div></details>';
   }).join("");
   $("#nav").innerHTML=ungrouped+sections;
  },
  setAdministrationVisible:function(visible){$('#nav [data-k="administration"]').hidden=!visible},
+ setGroupVisible:function(key,visible){$('#nav [data-nav-group="'+key+'"]').hidden=!visible},
  show:function(r){
   var app=$("#app"),title=$("#ttl");
   var moveFocus=app.classList.contains("open")||(app.dataset.view&&app.dataset.view!==r.key);
@@ -57,7 +58,7 @@ CV.ShellView={
    else{
     app.classList.add("open");
     this.syncMenu();
-    ($('.nv[aria-current="page"]:not([hidden])')||$(".brand")).focus();
+    ($('.nv[aria-current="page"]:not([hidden], [hidden] *)')||$(".brand")).focus();
    }
    return null;
   }
