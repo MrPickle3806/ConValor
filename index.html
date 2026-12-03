@@ -665,6 +665,37 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   font-weight: 600;
 }
 
+.receipt-sefaz {
+  padding: 0 12px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+}
+
+.receipt-sefaz summary {
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--pr);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.receipt-sefaz summary small {
+  padding-inline-start: 6px;
+  font-weight: 400;
+}
+
+.receipt-sefaz fieldset {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0 8px;
+  border: 0;
+}
+
+.receipt-sefaz legend {
+  padding: 0;
+  font-weight: 600;
+}
+
 .receipt-entry-form .receipt-check {
   display: flex;
   align-items: center;
@@ -697,8 +728,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
 #v-receipts .receipt-actions,
 #v-receipts .receipt-heading,
-#v-receipts .receipt-filter,
-#v-receipts .receipt-tabs {
+#v-receipts .receipt-filter {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -717,18 +747,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 .receipt-filter .fld {
   flex: 1 1 180px;
   min-width: 0;
-}
-
-#v-receipts .receipt-tabs {
-  padding: 0;
-  margin-bottom: 14px;
-  overflow: visible;
-}
-
-.receipt-tabs a {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
 }
 
 #v-receipts .receipt-actions,
@@ -766,6 +784,14 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+.receipt-entry-events {
+  margin-top: 8px;
+}
+
+.receipt-entry-events .receipt-tags {
+  margin-top: 4px;
 }
 
 .receipt-legacy summary {
@@ -814,6 +840,27 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   padding: 14px;
   border-radius: 9px;
   background: var(--s2);
+  margin-bottom: 16px;
+}
+
+.receipt-period,
+#receipt-period-dates:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.receipt-period > .fld {
+  min-width: min(100%, 11rem);
+}
+
+#receipt-period-dates {
+  min-width: 0;
+}
+
+#receipt-period-dates .fld {
+  flex: 1 1 9rem;
 }
 
 .receipt-report-head strong {
@@ -830,6 +877,83 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   gap: 4px 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--bo);
+}
+
+.receipt-chart-filter {
+  max-width: 18rem;
+  margin: 12px 0;
+}
+
+.receipt-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.receipt-pie {
+  width: min(100%, 13rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.receipt-pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.receipt-pie-legend li,
+.receipt-pie-label {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.receipt-pie-legend li {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--bo);
+}
+
+.receipt-pie-label i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.receipt-cedentes {
+  margin-top: 8px;
+}
+
+.receipt-cedentes th[scope=row] {
+  color: var(--tx);
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.receipt-cedentes td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-cedentes :is(th, td):last-child {
+  width: 40%;
+  text-align: right;
+}
+
+@media (max-width: 620px) {
+  .receipt-pie-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .receipt-pie {
+    justify-self: center;
+  }
 }
 
 #pi .postit-tabs {
@@ -867,8 +991,14 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   min-height: 3rem;
 }
 
-#pi .receipt-entry-form .receipt-issues {
+#pi .receipt-issues,
+#pi .receipt-sefaz {
   border-color: rgba(0, 0, 0, .18);
+}
+
+#pi .receipt-sefaz summary,
+#pi .receipt-sefaz small {
+  color: inherit;
 }
 
 #pi .receipt-entry-form label {
@@ -1022,6 +1152,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <section class="view" id="v-birthdays" hidden></section>
 <section class="view" id="v-vacations" hidden></section>
 <section class="view" id="v-receipts" hidden></section>
+<section class="view" id="v-receipt-management" hidden></section>
 <section class="view" id="v-account" hidden></section>
 <section class="view" id="v-administration" hidden></section>
 <footer class="foot"><a href="#/privacidade">Privacidade e dados</a></footer></div></main></div>
@@ -1055,6 +1186,9 @@ input,textarea{width:100%;padding:7px 9px;border:1px solid var(--bo);border-radi
 .receipt-entry-form textarea{min-height:3rem;resize:vertical}
 .receipt-entry-form fieldset{min-width:0;margin:0;padding:6px 8px;border:1px solid var(--bo);border-radius:6px}
 .receipt-entry-form legend{padding:0 4px;font-weight:600}
+.receipt-sefaz{border:1px solid var(--bo);border-radius:6px;padding:0 8px}
+.receipt-sefaz summary{padding:10px 0;font-weight:700;cursor:pointer}
+.receipt-sefaz fieldset{margin-bottom:8px}
 .receipt-entry-form .receipt-check{display:flex;align-items:start;gap:6px;padding:4px 0;font-weight:400}
 .receipt-check input{width:auto;flex:none}
 .receipt-entry-form .btn{min-height:40px;padding:7px 12px;border:0;border-radius:6px;background:var(--ac);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
@@ -2335,6 +2469,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     { key: "missing_delivery_date", title: "Sem data de entrega", label: "Canhoto sem data de entrega identificado" },
     { key: "travel_time_mismatch", title: "Prazo incompatível", label: "Tempo de entrega não condiz com o tempo de trajeto" }
   ];
+  // Terminologia do Manual Monitoramento das Notas Fiscais (Eventos no Sefaz).
+  const sefazGroups = [
+    { title: "NF-e", events: [
+      { code: "nfe_authorized", label: "Autorização da NF-e" },
+      { code: "nfe_cancelled", label: "Cancelamento da NF-e" }
+    ] },
+    { title: "Manifestação do destinatário", events: [
+      { code: "operation_confirmed", label: "Confirmação da operação" },
+      { code: "operation_unknown", label: "Desconhecimento da operação" },
+      { code: "operation_not_performed", label: "Operação não realizada" }
+    ] },
+    { title: "Transporte", events: [
+      { code: "cte_issued", label: "CT-e emitido" },
+      { code: "cte_authorized", label: "CT-e autorizado" },
+      { code: "cte_cancelled", label: "CT-e cancelado" },
+      { code: "mdfe_authorized", label: "MDF-e autorizado" },
+      { code: "mdfe_closed", label: "Encerramento do MDF-e" },
+      { code: "passage_registered", label: "Registro de passagem" }
+    ] },
+    { title: "SUFRAMA", events: [
+      { code: "suframa_entry", label: "Entrada de mercadoria na SUFRAMA" }
+    ] }
+  ];
+  const sefazEvents = sefazGroups.flatMap(group => group.events);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
   });
@@ -2381,7 +2539,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       invoice_refs: invoiceRefs || null,
       settled_cents: amountInCents(fields.amount.value),
       ...problems,
-      delivery_days: days
+      delivery_days: days,
+      sefaz_events: sefazEvents.filter(({ code }) => fields.namedItem(code)?.checked).map(({ code }) => code)
     };
   }
 
@@ -2402,7 +2561,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return { start: end.slice(0, 7) + "-01", end };
   }
 
-  CV.ReceiptEntries = { issues, profile, canManage, canWrite, entry, search, period };
+  CV.ReceiptEntries = { issues, sefazGroups, sefazEvents, profile, canManage, canWrite, entry, search, period };
 })(window.CV);
 
 </script>
@@ -2434,11 +2593,12 @@ CV.ShellView={
   var sections=groups.map(function(group){
    var title=esc(group.title);
    var links=routes.filter(function(r){return r.group===group.key}).map(navLink).join("");
-   return '<details class="nav-group"'+(group.open?" open":"")+'><summary class="nav-group-label" title="'+title+'" aria-label="'+title+'">'+icon(group.icon)+'<span class="lb">'+title+'</span></summary><div class="nav-links">'+links+'</div></details>';
+   return '<details class="nav-group" data-nav-group="'+group.key+'"'+(group.restricted?" hidden":"")+(group.open?" open":"")+'><summary class="nav-group-label" title="'+title+'" aria-label="'+title+'">'+icon(group.icon)+'<span class="lb">'+title+'</span></summary><div class="nav-links">'+links+'</div></details>';
   }).join("");
   $("#nav").innerHTML=ungrouped+sections;
  },
  setAdministrationVisible:function(visible){$('#nav [data-k="administration"]').hidden=!visible},
+ setGroupVisible:function(key,visible){$('#nav [data-nav-group="'+key+'"]').hidden=!visible},
  show:function(r){
   var app=$("#app"),title=$("#ttl");
   var moveFocus=app.classList.contains("open")||(app.dataset.view&&app.dataset.view!==r.key);
@@ -2477,7 +2637,7 @@ CV.ShellView={
    else{
     app.classList.add("open");
     this.syncMenu();
-    ($('.nv[aria-current="page"]:not([hidden])')||$(".brand")).focus();
+    ($('.nv[aria-current="page"]:not([hidden], [hidden] *)')||$(".brand")).focus();
    }
    return null;
   }
@@ -2617,7 +2777,7 @@ CV.TitlesView={
   "use strict";
 
   const { esc, fd, parseDate } = CV.U;
-  const { issues } = CV.ReceiptEntries;
+  const { issues, sefazGroups, sefazEvents } = CV.ReceiptEntries;
   const statuses = {
     solicitado: { label: "Aguardando canhoto", action: "Solicitação ao cedente", style: "in" },
     recebido: { label: "Em conferência", action: "Recebimento do canhoto", style: "wn" },
@@ -2631,6 +2791,8 @@ CV.TitlesView={
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
   const number = new Intl.NumberFormat("pt-BR");
+  const pieColors = ["#2b6fe0", "#cb4e67", "#16815f", "#8058c7", "#c76c24", "#387a98",
+    "#ad8731", "#945473", "#477cbd", "#767f32", "#188a94", "#624ba8"];
 
   function money(cents) {
     const value = BigInt(cents);
@@ -2676,18 +2838,22 @@ CV.TitlesView={
           <input id="${prefix}-days" name="delivery_days" type="number" inputmode="numeric" min="0" max="2147483647" step="1" disabled>
         </div>
       </fieldset>
+      <details class="receipt-sefaz">
+        <summary>Retornos da Sefaz <small class="mu">Opcional</small></summary>
+        ${sefazGroups.map(({ title, events }) => `<fieldset>
+          <legend>${title}</legend>
+          ${events.map(({ code, label }) => `<label class="receipt-check">
+            <input name="${code}" type="checkbox"> <span>${label}</span>
+          </label>`).join("")}
+        </fieldset>`).join("")}
+      </details>
       <button class="btn" type="submit">Salvar registro</button>
       <p class="receipt-entry-status" role="status" data-receipt-entry-status></p>
     </form>`;
   }
 
-  function shell(canWrite, canManage, firstDay, today) {
-    return `${canManage ? `<nav class="receipt-tabs" aria-label="Canhotos de entrega">
-      <a class="chip" href="#/canhotos" data-receipt-tab="records">Registros</a>
-      <a class="chip" href="#/canhotos?aba=gestor" data-receipt-tab="manager">Gestor</a>
-    </nav>` : ""}
-    <div id="receipt-records">
-      ${canWrite ? `<div class="card">
+  function shell(canWrite) {
+    return `${canWrite ? `<div class="card">
         <h2>Registrar baixa de canhotos</h2>
         ${form("receipt-entry")}
       </div>` : ""}
@@ -2715,19 +2881,20 @@ CV.TitlesView={
         </form>
         <div class="receipt-result" id="receipt-legacy-result"></div>
         <section class="receipt-legacy-detail" id="receipt-detail" hidden></section>
-      </details>
-    </div>
-    ${canManage ? `<section class="card" id="receipt-manager" aria-labelledby="receipt-manager-title" hidden>
-      <h2 id="receipt-manager-title">Relatório de canhotos</h2>
-      <form id="receipt-period">
-        <div class="fg">
-          <div class="fld"><label for="receipt-preset">Período</label>
-            <select id="receipt-preset" name="preset">
-              <option value="month">Este mês</option>
-              <option value="week">Esta semana</option>
-              <option value="day">Hoje</option>
-              <option value="custom">Personalizado</option>
-            </select></div>
+      </details>`;
+  }
+
+  function management(firstDay, today) {
+    return `<div class="card">
+      <form id="receipt-period" class="receipt-period">
+        <div class="fld"><label for="receipt-preset">Período</label>
+          <select id="receipt-preset" name="preset">
+            <option value="month">Este mês</option>
+            <option value="week">Esta semana</option>
+            <option value="day">Hoje</option>
+            <option value="custom">Personalizado</option>
+          </select></div>
+        <div id="receipt-period-dates" hidden>
           <div class="fld"><label for="receipt-start">Início</label>
             <input id="receipt-start" name="start" type="date" required value="${firstDay}" readonly></div>
           <div class="fld"><label for="receipt-end">Fim</label>
@@ -2735,8 +2902,9 @@ CV.TitlesView={
         </div>
         <button class="btn" type="submit">Consultar período</button>
       </form>
-      <div class="receipt-result" id="receipt-report-result" aria-live="polite"></div>
-    </section>` : ""}`;
+    </div>
+    <p id="receipt-report-status" class="receipt-result mu" role="status"></p>
+    <div id="receipt-report-result"></div>`;
   }
 
   function entries(rows, page, hasNext) {
@@ -2745,11 +2913,15 @@ CV.TitlesView={
         const tags = issues.filter(({ key }) => row[key]).map(({ key, title }) =>
           `<li class="bd wn">${title}${key === "travel_time_mismatch" ? " · " + number.format(row.delivery_days) + " dia(s)" : ""}</li>`
         ).join("");
+        const events = sefazEvents.filter(({ code }) => row.sefaz_events?.includes(code))
+          .map(({ label }) => `<li class="bd in">${label}</li>`).join("");
         return `<li class="receipt-item">
           <div class="receipt-heading"><strong>${esc(row.cedente)}</strong><b>${money(row.settled_cents)}</b></div>
           <div class="mu">${dateTime(row.created_at)}</div>
           ${row.invoice_refs ? `<p class="receipt-invoices"><strong>NF-es</strong> ${esc(row.invoice_refs)}</p>` : ""}
           ${tags ? `<ul class="receipt-tags" aria-label="Problemas encontrados">${tags}</ul>` : ""}
+          ${events ? `<div class="receipt-entry-events"><strong>Sefaz</strong>
+            <ul class="receipt-tags" aria-label="Retornos da Sefaz">${events}</ul></div>` : ""}
         </li>`;
       }).join("")}
     </ul>` : "";
@@ -2781,23 +2953,80 @@ CV.TitlesView={
     ${history}${pager("detail", page, hasNext)}`;
   }
 
-  function report(data, start, end) {
+  function pie(data, kind) {
+    const isIssues = kind === "issues";
+    const options = isIssues ? issues : sefazEvents;
+    const counts = isIssues ? data : data.sefaz_counts || {};
+    const slices = options.map((option, index) => ({
+      label: isIssues ? option.title : option.label,
+      count: Number(counts[isIssues ? option.key : option.code] || 0),
+      color: pieColors[index]
+    })).filter(slice => slice.count > 0);
+    const total = slices.reduce((sum, slice) => sum + slice.count, 0);
+    if (!total) return `<p class="mu">${isIssues ? "Nenhum problema" : "Nenhum retorno da Sefaz"} registrado no período.</p>`;
+
+    let end = 0;
+    const stops = slices.map(({ color, count }, index) => {
+      const start = end;
+      end += count;
+      return color + " " + (start / total * 100) + "% " + (index === slices.length - 1 ? 100 : end / total * 100) + "%";
+    });
+    return `<p class="mu">${number.format(total)} ${isIssues
+      ? (total === 1 ? "problema marcado" : "problemas marcados")
+      : (total === 1 ? "retorno marcado" : "retornos marcados")} no período. Cada fatia mostra a participação no total.</p>
+    <div class="receipt-pie-layout">
+      <div class="receipt-pie" aria-hidden="true" style="background-image:conic-gradient(${stops.join(",")})"></div>
+      <ul class="receipt-pie-legend" aria-label="Distribuição por tipo">${slices.map(({ label, count, color }) => `<li>
+        <span class="receipt-pie-label"><i aria-hidden="true" style="background-color:${color}"></i>${label}</span>
+        <span>${number.format(count)} · ${percentage.format(count / total)}</span>
+      </li>`).join("")}</ul>
+    </div>`;
+  }
+
+  function byCedente(rows) {
+    if (!rows.length) return '<p class="mu">Nenhum registro de cedente no período.</p>';
+    return `<table class="receipt-cedentes" aria-label="Valor baixado por cedente">
+      <thead><tr><th scope="col">Cedente</th><th scope="col">Valor baixado</th></tr></thead>
+      <tbody>${rows.map(row => `<tr>
+        <th scope="row">${esc(row.cedente)}</th><td>${money(row.total_cents)}</td>
+      </tr>`).join("")}</tbody>
+    </table>`;
+  }
+
+  function report(data, start, end, chartKind) {
     const total = Number(data.record_count);
     const range = start === end ? fd(parseDate(start)) : fd(parseDate(start)) + " a " + fd(parseDate(end));
-    return `<div class="receipt-report-head">
+    return `<div class="card">
+    <div class="receipt-report-head">
       <p class="mu">${esc(range)}</p>
       <p>Total baixado <strong>${money(data.total_cents)}</strong></p>
       <p>${number.format(total)} ${total === 1 ? "registro" : "registros"}</p>
     </div>
+    <h2>Problemas encontrados</h2>
     ${total ? '<p class="mu">Percentuais sobre os registros do período. Um registro pode conter mais de um problema.</p>'
       : '<p class="mu">Nenhum registro neste período.</p>'}
     <ul class="receipt-report-issues" aria-label="Ocorrências no período">${issues.map(({ key, title }) => {
       const count = Number(data[key]);
       return `<li><strong>${title}</strong><span>${number.format(count)} · ${total ? percentage.format(count / total) : "—"}</span></li>`;
-    }).join("")}</ul>`;
+    }).join("")}</ul></div>
+    <section class="card" aria-labelledby="receipt-pie-title">
+      <h2 id="receipt-pie-title">Distribuição por tipo</h2>
+      <div class="fld receipt-chart-filter">
+        <label for="receipt-chart-kind">Mostrar no gráfico</label>
+        <select id="receipt-chart-kind">
+          <option value="sefaz" ${chartKind === "sefaz" ? "selected" : ""}>Retornos da Sefaz</option>
+          <option value="issues" ${chartKind === "issues" ? "selected" : ""}>Problemas encontrados</option>
+        </select>
+      </div>
+      <div id="receipt-pie-output" aria-live="polite">${pie(data, chartKind)}</div>
+    </section>
+    <section class="card" aria-labelledby="receipt-cedente-title">
+      <h2 id="receipt-cedente-title">Valor baixado por cedente</h2>
+      ${byCedente(data.by_cedente || [])}
+    </section>`;
   }
 
-  CV.ReceiptsView = { form, shell, entries, legacyRows, detail, report };
+  CV.ReceiptsView = { form, shell, management, entries, legacyRows, detail, report, pie };
 })(window.CV);
 
 </script>
@@ -2920,7 +3149,7 @@ function choosePane(receipts){
  $("#postit-receipts-tab").setAttribute("aria-pressed",String(receipts));
  focusPane();
 }
-function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();setTimeout(focusPane,60)}save()}
+function toggle(on){st.on=on===undefined?!st.on:on;el.classList.toggle("on",st.on);if(st.on){apply();focusPane()}save()}
 function drag(h,fn){h.addEventListener("pointerdown",function(e){if(e.target.closest("button"))return;e.preventDefault();h.setPointerCapture(e.pointerId);var sx=e.clientX,sy=e.clientY,o=Object.assign({},st);
  var mv=function(ev){fn(o,ev.clientX-sx,ev.clientY-sy);apply()},up=function(){h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);save()};
  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)})}
@@ -3960,6 +4189,7 @@ CV.PrivacyController={build:build,init:function(){
     const fields = form.elements;
     const status = U.$("[data-receipt-entry-status]", form);
     const days = U.$("[data-receipt-days]", form);
+    const sefaz = U.$(".receipt-sefaz", form);
     let pending;
 
     function syncDays() {
@@ -4002,6 +4232,7 @@ CV.PrivacyController={build:build,init:function(){
         if (!form.isConnected) return;
         pending = null;
         form.reset();
+        sefaz.open = false;
         status.textContent = "Registro salvo em Canhotos.";
         Bus.emit("receipts:recorded", owner);
       } catch (error) {
@@ -4043,20 +4274,118 @@ CV.PrivacyController={build:build,init:function(){
     return new URLSearchParams({ select: columns, order, limit: pageSize + 1, offset: pageSize * page });
   }
 
+  function initManagement() {
+    const panel = U.$("#v-receipt-management");
+    const find = selector => U.$(selector, panel);
+    let sessionKey;
+    let request = 0;
+    let range;
+    let reportData;
+    let chartKind = "sefaz";
+
+    async function loadReport() {
+      const status = find("#receipt-report-status");
+      const output = find("#receipt-report-result");
+      if (!Entries.canManage() || !range || !output) return;
+      const { start, end } = range;
+      const ticket = ++request;
+      status.textContent = "Calculando relatório…";
+      output.replaceChildren();
+      try {
+        const data = await api.rpc("receipt_entries_report", { p_start_date: start, p_end_date: end });
+        if (ticket !== request || !output.isConnected || !Entries.canManage()) return;
+        reportData = data;
+        output.innerHTML = View.report(data, start, end, chartKind);
+        status.textContent = "";
+      } catch (error) {
+        if (ticket === request && output.isConnected) status.textContent =
+          readError(error, "Não foi possível carregar o relatório. Consulte o período novamente.");
+      }
+    }
+
+    function consultPeriod(form) {
+      const { start, end } = form.elements;
+      if (!start.valueAsDate || !end.valueAsDate || end.valueAsNumber < start.valueAsNumber ||
+          start.value.length !== 10 || end.value.length !== 10) {
+        request++;
+        range = null;
+        find("#receipt-report-result").replaceChildren();
+        find("#receipt-report-status").textContent = "Escolha datas válidas, com o fim igual ou posterior ao início.";
+        return;
+      }
+      range = { start: start.value, end: end.value };
+      loadReport();
+    }
+
+    function syncPreset(form) {
+      const { preset, start, end } = form.elements;
+      const custom = preset.value === "custom";
+      start.readOnly = end.readOnly = !custom;
+      find("#receipt-period-dates").hidden = !custom;
+      if (!custom) {
+        const period = Entries.period(preset.value);
+        start.value = period.start;
+        end.value = period.end;
+        consultPeriod(form);
+      }
+    }
+
+    function openManagement() {
+      if (!Entries.canManage()) {
+        panel.innerHTML = '<div class="card"><p>Relatório disponível para contas de gestor e administrador.</p>' +
+          (Entries.profile() ? "" : '<a class="btn sc" href="#/conta">Abrir conta</a>') + "</div>";
+        return;
+      }
+      if (!find("#receipt-period")) {
+        const { start, end } = Entries.period("month");
+        panel.innerHTML = View.management(start, end);
+      }
+      const form = find("#receipt-period");
+      if (form.elements.preset.value === "custom") consultPeriod(form);
+      else syncPreset(form);
+    }
+
+    panel.addEventListener("submit", event => {
+      if (event.target.id !== "receipt-period") return;
+      event.preventDefault();
+      consultPeriod(event.target);
+    });
+    panel.addEventListener("change", event => {
+      if (event.target.id === "receipt-preset") syncPreset(event.target.form);
+      if (event.target.id === "receipt-chart-kind" && reportData) {
+        chartKind = event.target.value;
+        find("#receipt-pie-output").innerHTML = View.pie(reportData, chartKind);
+      }
+    });
+
+    Bus.on("route:receipt-management", openManagement);
+    Bus.on("team:session", () => {
+      const person = Entries.profile();
+      const key = Entries.canManage(person) ? person.id + ":" + person.role : null;
+      if (key === sessionKey) return;
+      sessionKey = key;
+      request++;
+      range = reportData = null;
+      chartKind = "sefaz";
+      panel.replaceChildren();
+      if (!panel.hidden) openManagement();
+    });
+    Bus.on("receipts:recorded", owner => {
+      if (!panel.hidden && Entries.profile()?.id === owner) loadReport();
+    });
+  }
+
   function init() {
     root = U.$("#v-receipts");
     const find = selector => U.$(selector, root);
-    let requestedManager = false;
     let sessionKey;
     let entrySearch = "";
     let legacySearch = "";
     let entryRequest = 0;
     let legacyRequest = 0;
     let detailRequest = 0;
-    let reportRequest = 0;
     let selectedId;
     let detailOpener;
-    let reportRange;
 
     async function loadEntries(page = 0) {
       const person = Entries.profile();
@@ -4065,7 +4394,9 @@ CV.PrivacyController={build:build,init:function(){
       if (!person || !output) return;
 
       const ticket = ++entryRequest;
-      const params = pageParams(page, "id,cedente,invoice_refs,settled_cents,missing_signature,missing_delivery_date,travel_time_mismatch,delivery_days,created_at", "created_at.desc,id.desc");
+      const columns = ["id", "cedente", "invoice_refs", "settled_cents", "missing_signature",
+        "missing_delivery_date", "travel_time_mismatch", "delivery_days", "sefaz_events", "created_at"];
+      const params = pageParams(page, columns.join(","), "created_at.desc,id.desc");
       params.set("created_by", "eq." + person.id);
       Entries.search(params, entrySearch, ["cedente", "invoice_refs"]);
       output.textContent = "";
@@ -4130,46 +4461,6 @@ CV.PrivacyController={build:build,init:function(){
       }
     }
 
-    async function loadReport() {
-      const output = find("#receipt-report-result");
-      if (!output || !Entries.canManage() || !reportRange) return;
-      const { start, end } = reportRange;
-      const ticket = ++reportRequest;
-      output.textContent = "Calculando relatório…";
-      try {
-        const data = await api.rpc("receipt_entries_report", { p_start_date: start, p_end_date: end });
-        if (ticket !== reportRequest || !output.isConnected) return;
-        output.innerHTML = View.report(data, start, end);
-      } catch (error) {
-        if (ticket === reportRequest && output.isConnected) output.textContent =
-          readError(error, "Não foi possível carregar o relatório. Consulte o período novamente.");
-      }
-    }
-
-    function consultPeriod(form) {
-      const { start, end } = form.elements;
-      if (!start.valueAsDate || !end.valueAsDate || end.valueAsNumber < start.valueAsNumber ||
-          start.value.length !== 10 || end.value.length !== 10) {
-        reportRequest++;
-        find("#receipt-report-result").textContent = "Escolha datas válidas, com o fim igual ou posterior ao início.";
-        return;
-      }
-      reportRange = { start: start.value, end: end.value };
-      loadReport();
-    }
-
-    function syncPreset(form) {
-      const { preset, start, end } = form.elements;
-      const custom = preset.value === "custom";
-      start.readOnly = end.readOnly = !custom;
-      if (!custom) {
-        const period = Entries.period(preset.value);
-        start.value = period.start;
-        end.value = period.end;
-        consultPeriod(form);
-      }
-    }
-
     function openRoute() {
       const person = Entries.profile();
       const key = person ? person.id + ":" + person.role : accessMessage();
@@ -4179,37 +4470,18 @@ CV.PrivacyController={build:build,init:function(){
         legacySearch = "";
         selectedId = null;
         detailOpener = null;
-        reportRange = Entries.period("month");
         if (!person) {
           root.innerHTML = '<div class="card"><h2>Canhotos de entrega</h2><p>' + key +
             '</p><a class="btn sc" href="#/conta">Abrir conta</a></div>';
           return;
         }
-        root.innerHTML = View.shell(Entries.canWrite(person), Entries.canManage(person), reportRange.start, reportRange.end);
+        root.innerHTML = View.shell(Entries.canWrite(person));
         bindEntry(find(".receipt-entry-form"), person.id);
         find("#receipt-legacy").addEventListener("toggle", event => {
           if (event.target.open) loadLegacy();
         });
       }
-      if (!person) return;
-
-      const showReport = requestedManager && Entries.canManage(person);
-      find("#receipt-records").hidden = showReport;
-      const panel = find("#receipt-manager");
-      if (panel) {
-        panel.hidden = !showReport;
-        for (const link of U.$$("[data-receipt-tab]", root)) {
-          const selected = link.dataset.receiptTab === (showReport ? "manager" : "records");
-          link.classList.toggle("on", selected);
-          if (selected) link.setAttribute("aria-current", "page");
-          else link.removeAttribute("aria-current");
-        }
-      }
-      if (showReport) {
-        const form = find("#receipt-period");
-        if (form.elements.preset.value === "custom") loadReport();
-        else syncPreset(form);
-      } else {
+      if (person) {
         loadEntries();
         loadLegacy();
       }
@@ -4219,7 +4491,6 @@ CV.PrivacyController={build:build,init:function(){
       const form = event.target;
       if (form.classList.contains("receipt-entry-form")) return;
       event.preventDefault();
-      if (form.id === "receipt-period") consultPeriod(form);
       if (form.id === "receipt-entry-filter") {
         entrySearch = form.elements.search.value.trim();
         loadEntries();
@@ -4231,7 +4502,6 @@ CV.PrivacyController={build:build,init:function(){
     });
 
     root.addEventListener("change", event => {
-      if (event.target.id === "receipt-preset") syncPreset(event.target.form);
       if (event.target.id === "receipt-legacy-status") loadLegacy();
     });
 
@@ -4259,7 +4529,10 @@ CV.PrivacyController={build:build,init:function(){
     });
 
     Bus.on("route:receipts", route => {
-      requestedManager = route?.params?.get("aba") === "gestor";
+      if (route?.params?.get("aba") === "gestor" && Entries.canManage()) {
+        window.location.replace("#/gestao/canhotos");
+        return;
+      }
       openRoute();
     });
     Bus.on("team:session", () => {
@@ -4274,10 +4547,9 @@ CV.PrivacyController={build:build,init:function(){
       }
     });
     Bus.on("receipts:recorded", owner => {
-      if (root.hidden || Entries.profile()?.id !== owner) return;
-      if (requestedManager && Entries.canManage()) loadReport();
-      else loadEntries();
+      if (!root.hidden && Entries.profile()?.id === owner) loadEntries();
     });
+    initManagement();
     renderQuickForms();
   }
 
@@ -4779,6 +5051,7 @@ var ROUTES=[
  {key:"per",slug:"perguntas",title:"Perguntas Inteligentes",icon:"help",group:"tools"},
  {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
  {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
+ {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
  {key:"priv",slug:"privacidade",title:"Privacidade e Dados",icon:"shield",group:"data"},
@@ -4788,6 +5061,7 @@ var GROUPS=[
  {key:"team",title:"Equipe",icon:"cal",open:true},
  {key:"ops",title:"Operação",icon:"list",open:true},
  {key:"tools",title:"Ferramentas",icon:"book"},
+ {key:"management",title:"Gestão",icon:"chart",restricted:true,open:true},
  {key:"data",title:"Acompanhamento",icon:"chart"},
  {key:"access",title:"Acesso",icon:"shield",open:true}];
 var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Trends","History","Privacy","Team","Receipts","Account"];
@@ -4802,6 +5076,7 @@ CV.App={start:function(){
  Bus.on("team:session",function(){
   var session=CV.TeamApi.session;
   S.setAdministrationVisible(Boolean(!CV.TeamApi.recoveryPending&&session&&session.profile&&session.profile.active&&["admin","manager"].includes(session.profile.role)));
+  S.setGroupVisible("management",CV.ReceiptEntries.canManage());
  });
  Bus.on("returns:changed",function(){S.badge(CV.Returns.due())});
  $("#mn").onclick=function(){var c=S.toggleMenu();if(c!==null)Store.set(Store.KEYS.col,c?"1":"0")};

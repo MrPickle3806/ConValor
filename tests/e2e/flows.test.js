@@ -6,13 +6,14 @@ const J = (o, st = 200) => ({ ok: st < 400, status: st, json: async () => o });
 test("carrega sem erros, mostra o Dashboard e todas as rotas abrem exatamente uma tela", () => use({}, async (P) => {
   assert.equal(P.$("#ttl").textContent, "Dashboard Executivo"); assert.equal(P.$$("h1").length, 1);
   const rotas = P.$$("#nav a").map((a) => a.getAttribute("href").slice(2));
-  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "perguntas", "titulos", "conhecimento", "tendencias", "historico", "privacidade", "conta", "administracao"]);
+  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "perguntas", "titulos", "conhecimento", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
   const ferramentas = P.$('#nav a[href="#/conhecimento"]').closest("details");
   assert.equal(ferramentas.open, false);
   await P.nav("conhecimento");
   assert.equal(ferramentas.open, true);
   assert.equal(P.$('#nav a[href="#/conhecimento"]').getAttribute("aria-current"), "page");
   assert.equal(P.$('#nav a[href="#/administracao"]').hidden, true);
+  assert.equal(P.$('#nav [data-nav-group="management"]').hidden, true);
   for (const r of rotas) { await P.nav(r); assert.equal(P.$$(".view").filter((v) => !v.hidden).length, 1, r); }
   assert.equal(P.errors.length, 0);
 }));

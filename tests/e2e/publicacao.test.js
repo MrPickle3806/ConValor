@@ -23,7 +23,7 @@ test("dist/index.html é autossuficiente: sem referências a outros arquivos", {
 test("publicando SÓ o dist/index.html (como no GitHub Pages) a aplicação carrega com menu, estilo e logo", { skip: !pronto }, async () => {
   const P = await abrir(path.join(ROOT, "dist/index.html"));
   try {
-    assert.ok(P.w.CV && P.w.CV.App); assert.equal(P.d.querySelectorAll("#nav details").length, 5); assert.ok(P.d.querySelector("style")); assert.match(P.d.querySelector(".logo").src, /^data:image\/webp;base64,/);
+    assert.ok(P.w.CV && P.w.CV.App); assert.equal(P.d.querySelectorAll("#nav details").length, 6); assert.ok(P.d.querySelector("style")); assert.match(P.d.querySelector(".logo").src, /^data:image\/webp;base64,/);
     assert.equal(P.d.querySelector("#aviso-arquivos"), null);
   } finally { P.fechar(); }
 });

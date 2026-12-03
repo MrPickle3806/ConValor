@@ -2,7 +2,7 @@
   "use strict";
 
   const { esc, fd, parseDate } = CV.U;
-  const { issues } = CV.ReceiptEntries;
+  const { issues, sefazGroups, sefazEvents } = CV.ReceiptEntries;
   const statuses = {
     solicitado: { label: "Aguardando canhoto", action: "Solicitação ao cedente", style: "in" },
     recebido: { label: "Em conferência", action: "Recebimento do canhoto", style: "wn" },
@@ -16,6 +16,8 @@
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
   const number = new Intl.NumberFormat("pt-BR");
+  const pieColors = ["#2b6fe0", "#cb4e67", "#16815f", "#8058c7", "#c76c24", "#387a98",
+    "#ad8731", "#945473", "#477cbd", "#767f32", "#188a94", "#624ba8"];
 
   function money(cents) {
     const value = BigInt(cents);
@@ -61,18 +63,22 @@
           <input id="${prefix}-days" name="delivery_days" type="number" inputmode="numeric" min="0" max="2147483647" step="1" disabled>
         </div>
       </fieldset>
+      <details class="receipt-sefaz">
+        <summary>Retornos da Sefaz <small class="mu">Opcional</small></summary>
+        ${sefazGroups.map(({ title, events }) => `<fieldset>
+          <legend>${title}</legend>
+          ${events.map(({ code, label }) => `<label class="receipt-check">
+            <input name="${code}" type="checkbox"> <span>${label}</span>
+          </label>`).join("")}
+        </fieldset>`).join("")}
+      </details>
       <button class="btn" type="submit">Salvar registro</button>
       <p class="receipt-entry-status" role="status" data-receipt-entry-status></p>
     </form>`;
   }
 
-  function shell(canWrite, canManage, firstDay, today) {
-    return `${canManage ? `<nav class="receipt-tabs" aria-label="Canhotos de entrega">
-      <a class="chip" href="#/canhotos" data-receipt-tab="records">Registros</a>
-      <a class="chip" href="#/canhotos?aba=gestor" data-receipt-tab="manager">Gestor</a>
-    </nav>` : ""}
-    <div id="receipt-records">
-      ${canWrite ? `<div class="card">
+  function shell(canWrite) {
+    return `${canWrite ? `<div class="card">
         <h2>Registrar baixa de canhotos</h2>
         ${form("receipt-entry")}
       </div>` : ""}
@@ -100,19 +106,20 @@
         </form>
         <div class="receipt-result" id="receipt-legacy-result"></div>
         <section class="receipt-legacy-detail" id="receipt-detail" hidden></section>
-      </details>
-    </div>
-    ${canManage ? `<section class="card" id="receipt-manager" aria-labelledby="receipt-manager-title" hidden>
-      <h2 id="receipt-manager-title">Relatório de canhotos</h2>
-      <form id="receipt-period">
-        <div class="fg">
-          <div class="fld"><label for="receipt-preset">Período</label>
-            <select id="receipt-preset" name="preset">
-              <option value="month">Este mês</option>
-              <option value="week">Esta semana</option>
-              <option value="day">Hoje</option>
-              <option value="custom">Personalizado</option>
-            </select></div>
+      </details>`;
+  }
+
+  function management(firstDay, today) {
+    return `<div class="card">
+      <form id="receipt-period" class="receipt-period">
+        <div class="fld"><label for="receipt-preset">Período</label>
+          <select id="receipt-preset" name="preset">
+            <option value="month">Este mês</option>
+            <option value="week">Esta semana</option>
+            <option value="day">Hoje</option>
+            <option value="custom">Personalizado</option>
+          </select></div>
+        <div id="receipt-period-dates" hidden>
           <div class="fld"><label for="receipt-start">Início</label>
             <input id="receipt-start" name="start" type="date" required value="${firstDay}" readonly></div>
           <div class="fld"><label for="receipt-end">Fim</label>
@@ -120,8 +127,9 @@
         </div>
         <button class="btn" type="submit">Consultar período</button>
       </form>
-      <div class="receipt-result" id="receipt-report-result" aria-live="polite"></div>
-    </section>` : ""}`;
+    </div>
+    <p id="receipt-report-status" class="receipt-result mu" role="status"></p>
+    <div id="receipt-report-result"></div>`;
   }
 
   function entries(rows, page, hasNext) {
@@ -130,11 +138,15 @@
         const tags = issues.filter(({ key }) => row[key]).map(({ key, title }) =>
           `<li class="bd wn">${title}${key === "travel_time_mismatch" ? " · " + number.format(row.delivery_days) + " dia(s)" : ""}</li>`
         ).join("");
+        const events = sefazEvents.filter(({ code }) => row.sefaz_events?.includes(code))
+          .map(({ label }) => `<li class="bd in">${label}</li>`).join("");
         return `<li class="receipt-item">
           <div class="receipt-heading"><strong>${esc(row.cedente)}</strong><b>${money(row.settled_cents)}</b></div>
           <div class="mu">${dateTime(row.created_at)}</div>
           ${row.invoice_refs ? `<p class="receipt-invoices"><strong>NF-es</strong> ${esc(row.invoice_refs)}</p>` : ""}
           ${tags ? `<ul class="receipt-tags" aria-label="Problemas encontrados">${tags}</ul>` : ""}
+          ${events ? `<div class="receipt-entry-events"><strong>Sefaz</strong>
+            <ul class="receipt-tags" aria-label="Retornos da Sefaz">${events}</ul></div>` : ""}
         </li>`;
       }).join("")}
     </ul>` : "";
@@ -166,21 +178,78 @@
     ${history}${pager("detail", page, hasNext)}`;
   }
 
-  function report(data, start, end) {
+  function pie(data, kind) {
+    const isIssues = kind === "issues";
+    const options = isIssues ? issues : sefazEvents;
+    const counts = isIssues ? data : data.sefaz_counts || {};
+    const slices = options.map((option, index) => ({
+      label: isIssues ? option.title : option.label,
+      count: Number(counts[isIssues ? option.key : option.code] || 0),
+      color: pieColors[index]
+    })).filter(slice => slice.count > 0);
+    const total = slices.reduce((sum, slice) => sum + slice.count, 0);
+    if (!total) return `<p class="mu">${isIssues ? "Nenhum problema" : "Nenhum retorno da Sefaz"} registrado no período.</p>`;
+
+    let end = 0;
+    const stops = slices.map(({ color, count }, index) => {
+      const start = end;
+      end += count;
+      return color + " " + (start / total * 100) + "% " + (index === slices.length - 1 ? 100 : end / total * 100) + "%";
+    });
+    return `<p class="mu">${number.format(total)} ${isIssues
+      ? (total === 1 ? "problema marcado" : "problemas marcados")
+      : (total === 1 ? "retorno marcado" : "retornos marcados")} no período. Cada fatia mostra a participação no total.</p>
+    <div class="receipt-pie-layout">
+      <div class="receipt-pie" aria-hidden="true" style="background-image:conic-gradient(${stops.join(",")})"></div>
+      <ul class="receipt-pie-legend" aria-label="Distribuição por tipo">${slices.map(({ label, count, color }) => `<li>
+        <span class="receipt-pie-label"><i aria-hidden="true" style="background-color:${color}"></i>${label}</span>
+        <span>${number.format(count)} · ${percentage.format(count / total)}</span>
+      </li>`).join("")}</ul>
+    </div>`;
+  }
+
+  function byCedente(rows) {
+    if (!rows.length) return '<p class="mu">Nenhum registro de cedente no período.</p>';
+    return `<table class="receipt-cedentes" aria-label="Valor baixado por cedente">
+      <thead><tr><th scope="col">Cedente</th><th scope="col">Valor baixado</th></tr></thead>
+      <tbody>${rows.map(row => `<tr>
+        <th scope="row">${esc(row.cedente)}</th><td>${money(row.total_cents)}</td>
+      </tr>`).join("")}</tbody>
+    </table>`;
+  }
+
+  function report(data, start, end, chartKind) {
     const total = Number(data.record_count);
     const range = start === end ? fd(parseDate(start)) : fd(parseDate(start)) + " a " + fd(parseDate(end));
-    return `<div class="receipt-report-head">
+    return `<div class="card">
+    <div class="receipt-report-head">
       <p class="mu">${esc(range)}</p>
       <p>Total baixado <strong>${money(data.total_cents)}</strong></p>
       <p>${number.format(total)} ${total === 1 ? "registro" : "registros"}</p>
     </div>
+    <h2>Problemas encontrados</h2>
     ${total ? '<p class="mu">Percentuais sobre os registros do período. Um registro pode conter mais de um problema.</p>'
       : '<p class="mu">Nenhum registro neste período.</p>'}
     <ul class="receipt-report-issues" aria-label="Ocorrências no período">${issues.map(({ key, title }) => {
       const count = Number(data[key]);
       return `<li><strong>${title}</strong><span>${number.format(count)} · ${total ? percentage.format(count / total) : "—"}</span></li>`;
-    }).join("")}</ul>`;
+    }).join("")}</ul></div>
+    <section class="card" aria-labelledby="receipt-pie-title">
+      <h2 id="receipt-pie-title">Distribuição por tipo</h2>
+      <div class="fld receipt-chart-filter">
+        <label for="receipt-chart-kind">Mostrar no gráfico</label>
+        <select id="receipt-chart-kind">
+          <option value="sefaz" ${chartKind === "sefaz" ? "selected" : ""}>Retornos da Sefaz</option>
+          <option value="issues" ${chartKind === "issues" ? "selected" : ""}>Problemas encontrados</option>
+        </select>
+      </div>
+      <div id="receipt-pie-output" aria-live="polite">${pie(data, chartKind)}</div>
+    </section>
+    <section class="card" aria-labelledby="receipt-cedente-title">
+      <h2 id="receipt-cedente-title">Valor baixado por cedente</h2>
+      ${byCedente(data.by_cedente || [])}
+    </section>`;
   }
 
-  CV.ReceiptsView = { form, shell, entries, legacyRows, detail, report };
+  CV.ReceiptsView = { form, shell, management, entries, legacyRows, detail, report, pie };
 })(window.CV);
