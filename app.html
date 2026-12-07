@@ -206,9 +206,17 @@
 
   <div class="card">
     <h2>Pendências na tranche</h2>
-    <div class="fld position-file" id="pos-choose" hidden>
-      <label for="pos-cedente-select">Cedente da imagem</label>
-      <select id="pos-cedente-select"></select>
+    <div class="position-cedente-fields" id="pos-choose" hidden>
+      <div class="fld">
+        <label for="pos-cedente-select">Cedente da imagem</label>
+        <select id="pos-cedente-select"></select>
+      </div>
+      <div class="fld">
+        <label for="pos-copy-code">COD.CEDENTE</label>
+        <button class="btn sc position-code" id="pos-copy-code" type="button" title="Copiar código do cedente" aria-label="Copiar código do cedente" aria-describedby="pos-cedente-code" disabled>
+          <span id="pos-cedente-code"></span><svg class="i" aria-hidden="true"><use href="#copy"/></svg>
+        </button>
+      </div>
     </div>
     <div class="position-attachment">
       <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
