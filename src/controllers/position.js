@@ -81,8 +81,8 @@
     return url;
   }
 
-  function makeDraft(values = [], label = "") {
-    return { values, label, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+  function makeDraft(values = []) {
+    return { values, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
   }
 
   function importedDrafts(positions) {
@@ -90,8 +90,11 @@
     positions.forEach(({ name }) => names.set(name, (names.get(name) || 0) + 1));
     return positions.map(position => {
       const { name, code, tab, line, initial, final, limit } = position;
-      const label = names.get(name) === 1 ? name : name + " · " + code + " (" + tab + ", linha " + line + ")";
-      return makeDraft([name, ...[initial, final, limit].map(value => value === null ? "" : inputValue.format(value))], label);
+      const location = names.get(name) > 1 ? " (" + tab + ", linha " + line + ")" : "";
+      const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
+      const imageLabel = code + (name === code ? "" : " — " + name) + location;
+      const draft = makeDraft([name, ...[initial, final, limit].map(value => inputValue.format(value))]);
+      return { ...draft, tabLabel, imageLabel };
     });
   }
 
@@ -254,12 +257,12 @@
     }
 
     function setImported(positions) {
-      drafts = importedDrafts(positions);
-      const ready = positions.findIndex(position => position.final !== null);
-      active = Math.max(0, ready);
+      const imported = importedDrafts(positions);
+      drafts = imported.length ? imported : [makeDraft()];
+      active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      drafts.forEach(({ label }, index) => {
+      imported.forEach(({ tabLabel, imageLabel }, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -269,13 +272,13 @@
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = label;
+        button.textContent = tabLabel;
         buttons.append(button);
-        options.append(new Option(label, index));
+        options.append(new Option(imageLabel, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
-      tabs.hidden = chooser.hidden = false;
+      tabs.hidden = chooser.hidden = !imported.length;
       showDraft();
     }
 
@@ -314,13 +317,13 @@
 
       status("Lendo os cedentes da planilha…");
       try {
-        const records = await CV.TrancheSpreadsheet.readPositions(source, { includeAll: true });
+        const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
+        setImported(records);
         if (!records.length) {
-          status("Nenhum cedente encontrado nesta planilha.");
+          status("Nenhum cedente com diferença positiva na planilha.");
           return;
         }
-        setImported(records);
         status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
         if (request === upload) status(error.message, true);

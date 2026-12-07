@@ -169,9 +169,6 @@ test("gera a lista de cedentes e importa somente baixas a partir dos saldos edit
     const imported = await model.readPositions(edited);
     assert.deepEqual(Array.from(imported, ({ code, initial, final, limit, difference }) => [code, initial, final, limit, difference]),
       [["1", 200, 135, 100, 65], ["4", 50, 0, 100, 50]]);
-    const previews = await model.readPositions(edited, { includeAll: true });
-    assert.deepEqual(Array.from(previews, ({ code, final, difference }) => [code, final, difference]),
-      [["1", 135, 65], ["2", 150, 0], ["3", 85, -5], ["4", 0, 50], ["5", null, null]]);
     await assert.rejects(model.readPositions(fixture([])), /Tranche Tomada/);
   } finally {
     window.close();

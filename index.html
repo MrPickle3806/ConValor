@@ -1462,7 +1462,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <section class="view" id="v-position" hidden>
   <div class="card">
     <h2>Importar Tranche Tomada</h2>
-    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe o relatório salvo para abrir uma prévia por cedente. A planilha e as imagens são processadas neste navegador.</p>
+    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe a planilha salva. A prévia inclui os cedentes com diferença positiva, listados na aba <strong>Cedentes para posição</strong>. A planilha e as imagens são processadas neste navegador.</p>
     <div class="fld position-file">
       <label for="pos-file">Planilha preenchida (.xlsx)</label>
       <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
@@ -3163,7 +3163,7 @@ SOFTWARE.
     };
   }
 
-  async function readPositions(file, { includeAll = false } = {}) {
+  async function readPositions(file) {
     const bytes = await fileBytes(file);
     const workbook = unpack(bytes, new Set());
     const sheets = worksheets(workbook);
@@ -3191,19 +3191,18 @@ SOFTWARE.
         const values = rowValues(row, shared);
         const code = String(values.get(codeCol) ?? "").trim();
         if (!code) continue;
-        const final = values.get(finalCol) ?? null;
-        const hasFinal = final !== null && final !== "";
-        if (!includeAll && !hasFinal) continue;
+        const final = values.get(finalCol);
+        if (final == null || final === "") continue;
         const initial = numeric(values.get(initialCol));
         const limit = numeric(values.get(limitCol));
         const line = Number(row.getAttribute("r")) || offset + 2;
-        if (![initial, limit].every(Number.isFinite) || (hasFinal && !Number.isFinite(final))) {
+        if (![initial, final, limit].every(Number.isFinite)) {
           throw new Error("Confira os valores numéricos da aba " + tab + ", linha " + line + ".");
         }
-        const difference = hasFinal ? positionBalance(initial, final, limit).difference : null;
-        if (includeAll || difference > 0) {
+        const { difference } = positionBalance(initial, final, limit);
+        if (difference > 0) {
           const name = String(values.get(nameCol) ?? "").trim() || code;
-          positions.push({ name, code, initial, final: hasFinal ? final : null, limit, difference, tab, line });
+          positions.push({ name, code, initial, final, limit, difference, tab, line });
         }
       }
     }
@@ -4452,8 +4451,8 @@ CV.KnowledgeController={init:function(){
     return url;
   }
 
-  function makeDraft(values = [], label = "") {
-    return { values, label, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+  function makeDraft(values = []) {
+    return { values, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
   }
 
   function importedDrafts(positions) {
@@ -4461,8 +4460,11 @@ CV.KnowledgeController={init:function(){
     positions.forEach(({ name }) => names.set(name, (names.get(name) || 0) + 1));
     return positions.map(position => {
       const { name, code, tab, line, initial, final, limit } = position;
-      const label = names.get(name) === 1 ? name : name + " · " + code + " (" + tab + ", linha " + line + ")";
-      return makeDraft([name, ...[initial, final, limit].map(value => value === null ? "" : inputValue.format(value))], label);
+      const location = names.get(name) > 1 ? " (" + tab + ", linha " + line + ")" : "";
+      const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
+      const imageLabel = code + (name === code ? "" : " — " + name) + location;
+      const draft = makeDraft([name, ...[initial, final, limit].map(value => inputValue.format(value))]);
+      return { ...draft, tabLabel, imageLabel };
     });
   }
 
@@ -4625,12 +4627,12 @@ CV.KnowledgeController={init:function(){
     }
 
     function setImported(positions) {
-      drafts = importedDrafts(positions);
-      const ready = positions.findIndex(position => position.final !== null);
-      active = Math.max(0, ready);
+      const imported = importedDrafts(positions);
+      drafts = imported.length ? imported : [makeDraft()];
+      active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      drafts.forEach(({ label }, index) => {
+      imported.forEach(({ tabLabel, imageLabel }, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -4640,13 +4642,13 @@ CV.KnowledgeController={init:function(){
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = label;
+        button.textContent = tabLabel;
         buttons.append(button);
-        options.append(new Option(label, index));
+        options.append(new Option(imageLabel, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
-      tabs.hidden = chooser.hidden = false;
+      tabs.hidden = chooser.hidden = !imported.length;
       showDraft();
     }
 
@@ -4685,13 +4687,13 @@ CV.KnowledgeController={init:function(){
 
       status("Lendo os cedentes da planilha…");
       try {
-        const records = await CV.TrancheSpreadsheet.readPositions(source, { includeAll: true });
+        const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
+        setImported(records);
         if (!records.length) {
-          status("Nenhum cedente encontrado nesta planilha.");
+          status("Nenhum cedente com diferença positiva na planilha.");
           return;
         }
-        setImported(records);
         status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
         if (request === upload) status(error.message, true);
