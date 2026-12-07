@@ -14,10 +14,12 @@
   const packageNS = "http://schemas.openxmlformats.org/package/2006/relationships";
   const documentHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const fileLimit = 16 * 1024 * 1024;
+  const batchLimit = 48 * 1024 * 1024;
   const extractedLimit = 32 * 1024 * 1024;
   const rowLimit = 30000;
   const numericColumns = [5, 6, 7, 8, 9, 11];
   const detailStyles = [3, 2, 2, 2, 2, 4, 4, 3, 5, 5, 2, 4];
+  const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
   function readXml(data) {
     if (!data) throw new Error("Não foi possível ler a estrutura da planilha.");
@@ -146,7 +148,7 @@
   }
 
   function columnName(index) {
-    return "ABCDEFGHIJKLMNO"[index];
+    return "ABCDEFGHIJKLMNOP"[index];
   }
 
   function sheetXml(rows, widths, { filter = "", merge = "", conditional = "" } = {}) {
@@ -162,25 +164,28 @@
     return '<row r="' + line + '"' + size + ">" + cells.join("") + "</row>";
   }
 
-  function detailSheet(data, category) {
+  function detailSheet(data, category, consolidated) {
     const hasFinalStatus = category.key !== "available";
     const labels = [...headers, "Vlr.Final", "Diferença"];
     if (hasFinalStatus) labels.push("Classificação.Fin");
+    if (consolidated) labels.push("Origem");
     const lastColumn = columnName(labels.length - 1);
     const rows = [rowXml(1, labels.map((label, i) => cell(columnName(i) + "1", label, 1)))];
     let openTotal = 0;
-    data.forEach(({ values }, i) => {
+    data.forEach(({ values, source }, i) => {
       const line = i + 2;
       openTotal += values[11];
       const cells = values.map((value, column) => cell(columnName(column) + line, value, detailStyles[column]));
       cells.push(cell("M" + line, null, 4));
       cells.push(cell("N" + line, "", 4, 'IF(ISNUMBER(M' + line + '),ROUND(L' + line + '-M' + line + ',2),"")'));
       if (hasFinalStatus) {
+        const final = "IF(ISNUMBER(M" + line + "),M" + line + ",L" + line + ")";
         const next = category.key === "extrapolated" ? '"Desextrapolado"'
-          : 'IF(M' + line + '>F' + line + '/2,"Atenção","Disponível")';
-        const formula = 'IF(ISNUMBER(M' + line + '),IF(M' + line + '>F' + line + ',"Extrapolado",' + next + '),"")';
-        cells.push(cell("O" + line, "", 6, formula));
+          : 'IF(' + final + '>F' + line + '/2,"Atenção","Disponível")';
+        const formula = 'IF(' + final + '>F' + line + ',"Extrapolado",' + next + ')';
+        cells.push(cell("O" + line, category.label, 6, formula));
       }
+      if (consolidated) cells.push(cell(lastColumn + line, source, 16));
       rows.push(rowXml(line, cells));
     });
     const last = data.length + 1;
@@ -192,37 +197,64 @@
       ? '<conditionalFormatting sqref="O2:O' + last + '"><cfRule type="cellIs" dxfId="0" priority="1" operator="equal"><formula>"Extrapolado"</formula></cfRule>' +
         '<cfRule type="cellIs" dxfId="1" priority="2" operator="equal"><formula>"Desextrapolado"</formula></cfRule></conditionalFormatting>'
       : "";
-    return sheetXml(rows, [17, 50, 18, 17, 19, 18, 19, 15, 16, 22, 19, 23, 19, 19, 19].slice(0, labels.length),
+    const widths = [17, 50, 18, 17, 19, 18, 19, 15, 16, 22, 19, 23, 19, 19, 19].slice(0, labels.length);
+    if (consolidated) widths[widths.length - 1] = 14;
+    return sheetXml(rows, widths,
       { filter: "A1:" + lastColumn + last, conditional });
   }
 
-  function detailSummary(date, groups) {
-    const ranges = (column, expression) => categories.flatMap(category => {
-      const last = groups[category.key].length + 1;
-      return last > 1 ? [expression("'" + category.tab + "'!" + column + "2:" + column + last)] : [];
-    }).join("+") || "0";
-    const extrapolated = groups.extrapolated.length;
-    const outOfLimit = extrapolated ? "COUNTIF('Extrapolado'!O2:O" + (extrapolated + 1) + ',"Desextrapolado")' : "0";
-    const zeroed = ranges("M", range => 'COUNTIFS(' + range + ',0,' + range + ',"<>")');
-    const settled = ranges("N", range => 'SUMIF(' + range + ',">0")');
-    const headers = ["Data", "Cedentes retirados do extrapolado", "Cedentes com tranche zerada", "Qntidade sacados", "Total baixado (R$)"];
-    return sheetXml([
-      rowXml(1, [cell("A1", "Detalhamento diário", 9)], 26),
-      rowXml(2, headers.map((value, i) => cell(columnName(i) + "2", value, 10)), 25),
-      rowXml(3, [cell("A3", date, 11), cell("B3", 0, 6, outOfLimit), cell("C3", 0, 6, zeroed),
-        cell("D3", null, 3), cell("E3", 0, 4, settled)], 19),
-      rowXml(4, [cell("A4", "TOTAL", 10), cell("B4", 0, 10, "SUM(B3:B3)"), cell("C4", 0, 10, "SUM(C3:C3)"),
-        cell("D4", "", 10, 'IF(COUNT(D3:D3),SUM(D3:D3),"")'), cell("E4", 0, 12, "SUM(E3:E3)")], 23)
-    ], [14, 46, 40, 22, 24], { merge: "A1:E1" });
+  function detailSummary(sources, groups) {
+    const consolidated = sources.length > 1;
+    const labels = ["Data", "Cedentes retirados do extrapolado", "Cedentes com tranche zerada", "Qntidade sacados", "Total baixado (R$)"];
+    if (consolidated) labels.push("Arquivo de origem");
+    const rows = [
+      rowXml(3, [cell("C3", "Detalhamento diário", 9)], 26),
+      rowXml(4, labels.map((label, i) => cell(columnName(i + 2) + "4", label, 10)), 36)
+    ];
+    const sumAcross = expression => categories.map(category => expression(category, groups[category.key].length + 1)).join("+");
+    sources.forEach(({ date, name }, index) => {
+      const line = index + 5;
+      const sourceId = index + 1;
+      const range = (category, column, last) => "'" + category.tab + "'!" + column + "2:" + column + last;
+      const matchSource = (category, last) => consolidated
+        ? "," + range(category, category.key === "available" ? "O" : "P", last) + "," + sourceId : "";
+      const extrapolated = categories[0];
+      const last = groups.extrapolated.length + 1;
+      const outOfLimit = last > 1 ? "COUNTIFS(" + range(extrapolated, "O", last) + ',"Desextrapolado"' +
+        matchSource(extrapolated, last) + ")" : "0";
+      const zeroed = sumAcross((category, lastRow) => {
+        if (lastRow < 2) return "0";
+        const final = range(category, "M", lastRow);
+        return 'COUNTIFS(' + final + ',0,' + final + ',"<>"' + matchSource(category, lastRow) + ')';
+      });
+      const settled = sumAcross((category, lastRow) => {
+        if (!consolidated) return "'" + category.tab + "'!N" + (lastRow + 1);
+        return lastRow > 1 ? "SUMIFS(" + range(category, "N", lastRow) + matchSource(category, lastRow) + ")" : "0";
+      });
+      const cells = [cell("C" + line, date, 11), cell("D" + line, 0, 13, outOfLimit), cell("E" + line, 0, 13, zeroed),
+        cell("F" + line, null, 13), cell("G" + line, 0, 14, settled)];
+      if (consolidated) cells.push(cell("H" + line, "Arquivo " + sourceId + " · " + name, 15));
+      rows.push(rowXml(line, cells, 18));
+    });
+    const total = Math.max(sources.length, 3) + 5;
+    for (let line = sources.length + 5; line < total; line++) {
+      rows.push(rowXml(line, [cell("C" + line, null, 11)], 18));
+    }
+    const end = total - 1;
+    rows.push(rowXml(total, [cell("C" + total, "TOTAL", 10), cell("D" + total, 0, 10, "SUM(D5:D" + end + ")"),
+      cell("E" + total, 0, 10, "SUM(E5:E" + end + ")"), cell("F" + total, "", 10,
+        'IF(COUNT(F5:F' + end + '),SUM(F5:F' + end + '),"")'), cell("G" + total, 0, 12, "SUM(G5:G" + end + ")")], 18));
+    return sheetXml(rows, [9, 9, 15, 29, 31, 22, 25, ...(consolidated ? [53] : [])], { merge: "C3:G3" });
   }
 
   function stylesXml() {
     const formats = [
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
-      [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1]
+      [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
+      [0,0,0,1], [0,0,164,1], [0,0,0,0], [0,0,166,1]
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
-      '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + (i ? 1 : 0) +
+      '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + (i && (i < 13 || i === 16) ? 1 : 0) +
       '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"' +
       (center ? ' applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' : "/>")).join("");
     const font = (size, bold, white) => '<font><sz val="' + size + '"/><name val="Aptos Display"/>' +
@@ -230,9 +262,9 @@
     const fill = color => '<fill><patternFill patternType="solid"><fgColor rgb="' + color + '"/><bgColor indexed="64"/></patternFill></fill>';
     const border = ["left", "right", "top", "bottom"].map(side => "<" + side + ' style="thin"><color auto="1"/></' + side + ">").join("");
     const dx = (background, text) => '<dxf><font><color rgb="' + text + '"/></font>' + fill(background) + "</dxf>";
-    return '<styleSheet xmlns="' + ns + '"><numFmts count="2">' +
+    return '<styleSheet xmlns="' + ns + '"><numFmts count="3">' +
       '<numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/>' +
-      '<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="4">' +
+      '<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="&quot;Arquivo &quot;0"/></numFmts><fonts count="4">' +
       font(11, false, false) + font(11, true, false) + font(20, true, true) + font(14, true, true) +
       '</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
       fill("FF17365D") + fill("FF1F4E78") + '</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
@@ -241,9 +273,12 @@
       '<dxfs count="2">' + dx("FFFFC7CE", "FF9C0006") + dx("FFC6EFCE", "FF006100") + "</dxfs></styleSheet>";
   }
 
-  function downloadBytes(rows, date) {
-    const names = [...categories.map(category => category.tab), "Planilha2"];
-    const groups = Object.fromEntries(categories.map(({ key }) => [key, rows.filter(row => row.category === key)]));
+  function downloadBytes(sources) {
+    const names = [...categories.map(category => category.tab), "Detalhamento diário"];
+    const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
+    sources.forEach(({ rows }, index) => {
+      for (const row of rows) groups[row.category].push({ values: row.values, source: index + 1 });
+    });
     const files = {};
     const write = (name, xml) => { files[name] = window.fflate.strToU8(documentHeader + xml); };
     const part = type => "application/vnd.openxmlformats-officedocument.spreadsheetml." + type + "+xml";
@@ -262,15 +297,16 @@
       names.map((name, i) => '<sheet name="' + escapeXml(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") +
       '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>');
     write("xl/styles.xml", stylesXml());
-    categories.forEach((category, index) => write("xl/" + sheetParts[index], detailSheet(groups[category.key], category)));
-    write("xl/" + sheetParts[3], detailSummary(date, groups));
+    categories.forEach((category, index) => write("xl/" + sheetParts[index],
+      detailSheet(groups[category.key], category, sources.length > 1)));
+    write("xl/" + sheetParts[3], detailSummary(sources, groups));
     return {
       bytes: window.fflate.zipSync(files, { level: 4 }),
       counts: Object.fromEntries(categories.map(({ key }) => [key, groups[key].length]))
     };
   }
 
-  async function generate(file, isoDate) {
+  async function loadSource(file, isoDate) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || isoDate < "1900-01-01") throw new Error("Informe uma data de relatório válida.");
     const date = new Date(isoDate + "T00:00:00Z");
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) throw new Error("Informe uma data de relatório válida.");
@@ -286,8 +322,52 @@
     }
     const epoch = Date.UTC(1899, 11, 31);
     const serial = (date - epoch) / 86400000 + (isoDate >= "1900-03-01" ? 1 : 0);
-    return downloadBytes(rows, serial);
+    return { rows, date: serial, name: file.name || "", basename: "Tranche_Tomada_" + isoDate.slice(8) + "_" + isoDate.slice(5, 7) };
   }
 
-  CV.TrancheSpreadsheet = { generate };
+  async function generate(file, isoDate) {
+    return downloadBytes([await loadSource(file, isoDate)]);
+  }
+
+  async function generateBatch(items, mode) {
+    if (!items.length || items.length > 12) throw new Error("Selecione de 1 a 12 planilhas.");
+    if (items.reduce((size, { file }) => size + file.size, 0) > batchLimit) {
+      throw new Error("Selecione arquivos que somem até 48 MB.");
+    }
+    const consolidated = items.length === 1 || mode === "consolidated";
+    const sources = [];
+    const files = {};
+    const counts = Object.fromEntries(categories.map(({ key }) => [key, 0]));
+    let first;
+    let lines = 0;
+    for (const [index, { file, date }] of items.entries()) {
+      let source;
+      try {
+        source = await loadSource(file, date);
+      } catch (error) {
+        throw new Error("Arquivo " + (index + 1) + ": " + error.message);
+      }
+      first ??= source.basename;
+      if (consolidated) {
+        lines += source.rows.length;
+        if (lines > rowLimit) {
+          throw new Error("O relatório consolidado aceita até 30.000 linhas. Escolha gerar planilhas separadas.");
+        }
+        sources.push(source);
+        continue;
+      }
+      const report = downloadBytes([source]);
+      let name = source.basename + ".xlsx";
+      for (let suffix = 2; Object.hasOwn(files, name); suffix++) name = source.basename + "_" + suffix + ".xlsx";
+      files[name] = report.bytes;
+      for (const { key } of categories) counts[key] += report.counts[key];
+    }
+    if (consolidated) {
+      const suffix = sources.length > 1 ? "_Consolidado.xlsx" : ".xlsx";
+      return { ...downloadBytes(sources), filename: first + suffix, mime: xlsxType };
+    }
+    return { bytes: window.fflate.zipSync(files, { level: 0 }), counts, filename: first + "_Separadas.zip", mime: "application/zip" };
+  }
+
+  CV.TrancheSpreadsheet = { generate, generateBatch };
 })(window.CV);
