@@ -24,6 +24,39 @@
   font-size: 12px;
 }
 
+.spreadsheet-calculation {
+  margin: 16px 0 12px;
+}
+
+.spreadsheet-batch {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+}
+
+.spreadsheet-batch legend {
+  color: var(--pr);
+  font-size: 13px;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+
+.spreadsheet-batch-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.spreadsheet-batch-file {
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+
 .spreadsheet-status {
   margin: 12px 0 0;
   color: var(--tx);

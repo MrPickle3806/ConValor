@@ -53,12 +53,52 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
     assert.match(sheet1, /r="M2" s="4"\/>/);
     assert.match(sheet1, /<f>IF\(ISNUMBER\(M2\)/);
     assert.match(sheet1, /<f>SUM\(L2:L3\)<\/f><v>100.02/);
-    assert.match(sheet4, /COUNTIF\(&apos;Extrapolado&apos;!O2:O3/);
-    assert.doesNotMatch(sheet4, /Planilha2.*O2:O/);
+    assert.match(sheet1, /r="O2"[^>]*t="str"><f>IF\(IF\(ISNUMBER\(M2\),M2,L2\).*?<\/f><v>Extrapolado<\/v>/);
+    assert.match(sheet4, /COUNTIFS\(&apos;Extrapolado&apos;!O2:O3/);
+    assert.match(sheet4, /<f>&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N4\+&apos;Disponivel&apos;!N4<\/f>/);
+    assert.match(sheet4, /mergeCell ref="C3:G3"/);
     const empty = await window.CV.TrancheSpreadsheet.generate(fixture([]), "2026-12-03");
     assert.deepEqual({ ...empty.counts }, { extrapolated: 0, attention: 0, available: 0 });
     await assert.rejects(window.CV.TrancheSpreadsheet.generate(fixture([], headings.slice(0, -1)), "2026-12-03"), /vl_aberto_tranche/);
     await assert.rejects(window.CV.TrancheSpreadsheet.generate(fixture([example(1, "", 10)]), "2026-12-03"), /vl_limite na linha 2/);
+  } finally {
+    window.close();
+  }
+});
+
+test("combina arquivos com origem e diferenças por arquivo ou gera um ZIP sem colisões de nome", async () => {
+  const { window } = new JSDOM();
+  const attach = (records, name) => Object.assign(fixture(records), { name });
+  try {
+    window.CV = {};
+    window.fflate = fflate;
+    runInNewContext(source, { window, TextDecoder, DOMParser: window.DOMParser });
+    const items = [
+      { file: attach([example(10, 100, 200), example(11, 100, 20)], "exportação & 1.xlsx"), date: "2026-12-07" },
+      { file: attach([example(12, 100, 300), example(13, 100, 70)], "exportação 2.xlsx"), date: "2026-12-07" }
+    ];
+    const model = window.CV.TrancheSpreadsheet;
+    const combined = await model.generateBatch(items, "consolidated");
+    assert.equal(combined.filename, "Tranche_Tomada_07_12_Consolidado.xlsx");
+    assert.deepEqual({ ...combined.counts }, { extrapolated: 2, attention: 1, available: 1 });
+    const book = fflate.unzipSync(combined.bytes);
+    const styles = fflate.strFromU8(book["xl/styles.xml"]);
+    const detail = fflate.strFromU8(book["xl/worksheets/sheet1.xml"]);
+    const daily = fflate.strFromU8(book["xl/worksheets/sheet4.xml"]);
+    assert.match(styles, /&quot;Arquivo &quot;0/);
+    assert.match(detail, /r="P3" s="16"><v>2<\/v>/);
+    assert.match(daily, /Arquivo 1 · exportação &amp; 1.xlsx/);
+    assert.match(daily, /G6.*SUMIFS\(&apos;Extrapolado&apos;!N2:N3,&apos;Extrapolado&apos;!P2:P3,2\)/);
+    assert.match(daily, /G8.*SUM\(G5:G7\)/);
+
+    const separate = await model.generateBatch(items, "separate");
+    assert.equal(separate.filename, "Tranche_Tomada_07_12_Separadas.zip");
+    assert.equal(separate.mime, "application/zip");
+    const workbooks = fflate.unzipSync(separate.bytes);
+    assert.deepEqual(Object.keys(workbooks), ["Tranche_Tomada_07_12.xlsx", "Tranche_Tomada_07_12_2.xlsx"]);
+    const second = fflate.strFromU8(fflate.unzipSync(workbooks["Tranche_Tomada_07_12_2.xlsx"])["xl/worksheets/sheet1.xml"]);
+    assert.match(second, /r="A2" s="3"><v>12<\/v>/);
+    assert.doesNotMatch(second, /Origem|r="A3" s="3"/);
   } finally {
     window.close();
   }

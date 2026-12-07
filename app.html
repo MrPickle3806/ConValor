@@ -136,20 +136,33 @@
 <section class="view" id="v-spreadsheets" hidden>
   <div class="card">
     <h2>Tranche tomada</h2>
-    <p class="sub">Converta o arquivo exportado do Metabase em um relatório com as tranches extrapoladas, em atenção e disponíveis.</p>
+    <p class="sub">Converta as exportações do Metabase em relatórios com as tranches extrapoladas, em atenção e disponíveis.</p>
     <form id="tranche-spreadsheet-form">
       <div class="fg spreadsheet-fields">
         <div class="fld">
-          <label for="tranche-spreadsheet-file">Arquivo do Metabase (.xlsx)</label>
-          <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" required>
-          <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">A planilha é processada neste navegador.</p>
+          <label for="tranche-spreadsheet-file">Arquivos do Metabase (.xlsx)</label>
+          <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" multiple required>
+          <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">Selecione até 12 arquivos. O processamento é feito neste navegador.</p>
         </div>
-        <div class="fld">
+        <div class="fld" id="tranche-spreadsheet-single">
           <label for="tranche-spreadsheet-date">Data do relatório</label>
           <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
           <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
         </div>
       </div>
+      <fieldset class="spreadsheet-batch" id="tranche-spreadsheet-batch" hidden>
+        <legend>Relatório de vários arquivos</legend>
+        <div class="fld">
+          <label for="tranche-spreadsheet-mode">Formato de saída</label>
+          <select id="tranche-spreadsheet-mode" disabled>
+            <option value="consolidated">Consolidar em uma planilha (.xlsx)</option>
+            <option value="separate">Baixar planilhas separadas em um .zip</option>
+          </select>
+        </div>
+        <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
+        <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
+      </fieldset>
+      <p class="spreadsheet-hint spreadsheet-calculation">A classificação começa pelo saldo em aberto. Preencha <strong>Vlr. Final</strong> nas abas de tranches para atualizar a classificação e o total baixado no <strong>Detalhamento diário</strong>.</p>
       <button class="btn" type="submit">
         <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
       </button>
