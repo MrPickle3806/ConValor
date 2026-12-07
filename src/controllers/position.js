@@ -6,6 +6,7 @@
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 12 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
+  const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
 
   function parseMoney(raw) {
     let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
@@ -30,7 +31,7 @@
     return currentHour < 18 ? "boa tarde" : "boa noite";
   }
 
-  function addPending(container, id) {
+  function addPending(container, id, values = []) {
     const row = document.createElement("div");
     row.className = "position-pending";
     row.innerHTML = rowFields.map(([label, key]) => {
@@ -40,12 +41,17 @@
     }).join("") + '<button class="ib" type="button" data-pos-remove aria-label="Remover pendência">' +
       '<svg class="i" aria-hidden="true"><use href="#trash"/></svg></button>';
     container.append(row);
-    $("input", row).focus();
+    $$("input", row).forEach((input, index) => { input.value = values[index] || ""; });
+    return row;
   }
 
-  function readPending(container) {
-    return $$(".position-pending", container).flatMap(row => {
-      const [label, situation, amount] = $$("input", row).map(input => input.value.trim());
+  function pendingRows(container) {
+    return $$(".position-pending", container).map(row => $$("input", row).map(input => input.value));
+  }
+
+  function formatPending(rows) {
+    return rows.flatMap(values => {
+      const [label, situation, amount] = values.map(value => value.trim());
       if (!label && !situation && !amount) return [];
       const open = parseMoney(amount);
       if (!label || !Number.isFinite(open)) {
@@ -53,6 +59,78 @@
       }
       return [label + " | " + (situation || "—") + " | " + formatMoney(open)];
     });
+  }
+
+  async function readImage(file) {
+    if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
+      throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
+    }
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+    } catch {
+      throw new Error("Não foi possível abrir a imagem. Confira o arquivo e tente novamente.");
+    }
+    return url;
+  }
+
+  function makeDraft(values = [], label = "") {
+    return { values, label, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+  }
+
+  function importedDrafts(positions) {
+    const names = new Map();
+    positions.forEach(({ name }) => names.set(name, (names.get(name) || 0) + 1));
+    return positions.map(position => {
+      const { name, code, tab, line, initial, final, limit } = position;
+      const label = names.get(name) === 1 ? name : name + " · " + code + " (" + tab + ", linha " + line + ")";
+      return makeDraft([name, ...[initial, final, limit].map(value => value === null ? "" : inputValue.format(value))], label);
+    });
+  }
+
+  function displayMoney(amount) {
+    return Number.isFinite(amount) ? formatMoney(amount) : "—";
+  }
+
+  function renderEmail(body, { cedente, starting, settled, taken, available, records, image, observation }) {
+    body.replaceChildren();
+    function paragraph(lines, bold = false) {
+      const p = document.createElement("p");
+      const text = bold ? document.createElement("strong") : p;
+      lines.forEach((line, index) => {
+        if (index) text.append(document.createElement("br"));
+        text.append(line);
+      });
+      if (bold) p.append(text);
+      body.append(p);
+    }
+    paragraph(["Olá, " + greeting() + "!"]);
+    paragraph(["Segue posição da tranche:"], true);
+    paragraph(["Cedente: " + cedente]);
+    paragraph([
+      "Valor inicial: " + displayMoney(starting),
+      "Valor baixado: " + displayMoney(settled),
+      "Valor tomado: " + displayMoney(taken),
+      "Valor disponível: " + displayMoney(available)
+    ]);
+    paragraph(["Pendências na Tranche:"], true);
+    if (image) {
+      const img = document.createElement("img");
+      img.alt = "Tabela dinâmica das pendências de " + cedente;
+      img.style.cssText = "display:block;max-width:100%;height:auto";
+      img.src = image;
+      body.append(img);
+    }
+    if (records.length) paragraph(["Rótulo | Sit.Adicional | Vlr.Aberto", ...records]);
+    paragraph(["Observação:"], true);
+    if (observation) paragraph(observation.split(/\r?\n/));
   }
 
   function init() {
@@ -65,15 +143,26 @@
     const initial = $("#pos-initial");
     const final = $("#pos-final");
     const limit = $("#pos-limit");
-    const values = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
+    const fields = [name, initial, final, limit];
+    const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
+    const manualPending = $("#pos-manual-pending");
     const add = $("#pos-add-pending");
     const note = $("#pos-note");
+    const imageFile = $("#pos-image-file");
+    const pasteArea = $("#pos-paste-image");
+    const imageFeedback = $("#pos-image-status");
+    const imageActions = $("#pos-image-actions");
+    const tabs = $("#pos-tabs");
+    const panel = $("#pos-preview-panel");
     const preview = $("#pos-preview");
     const previewStatus = $("#pos-preview-status");
     const subject = $("#pos-subject");
     const body = $("#pos-email");
-    let positions = [];
+    const copyEmail = $("#pos-copy-email");
+    const copyStatus = $("#pos-copy-status");
+    let drafts = [makeDraft()];
+    let active = 0;
     let upload = 0;
     let nextPending = 0;
 
@@ -83,6 +172,7 @@
     }
 
     function render() {
+      const draft = drafts[active];
       const cedente = name.value.trim();
       const starting = parseMoney(initial.value);
       const taken = parseMoney(final.value);
@@ -91,59 +181,127 @@
       const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
       const settled = Math.max(0, difference);
       [settled, taken, available].forEach((value, index) => {
-        values[index].textContent = Number.isFinite(value) ? formatMoney(value) : "—";
+        metrics[index].textContent = displayMoney(value);
       });
 
-      preview.hidden = true;
-      previewStatus.hidden = false;
-      subject.value = body.value = "";
-      if (!cedente || !validNumbers) {
-        previewStatus.textContent = "Preencha o cedente e informe valores válidos para montar o e-mail.";
-        return;
-      }
-      let records;
+      copyStatus.textContent = "";
+      preview.hidden = !cedente;
+      subject.value = cedente ? "Posição de tranche - " + cedente : "";
+      let message = "";
+      let records = [];
       try {
-        records = readPending(pending);
+        records = formatPending(pendingRows(pending));
       } catch (error) {
-        previewStatus.textContent = error.message;
-        return;
+        message = error.message;
       }
-
-      subject.value = "Posição de tranche - " + cedente;
-      const lines = [
-        "Olá, " + greeting() + "!", "", "Segue posição da tranche:", "", "Cedente: " + cedente, "",
-        "Valor inicial: " + formatMoney(starting),
-        "Valor baixado: " + formatMoney(settled),
-        "Valor tomado: " + formatMoney(taken),
-        "Valor disponível: " + formatMoney(available)
-      ];
-      const observation = note.value.trim();
-      if (records.length || observation) {
-        lines.push("", "Pendências na tranche:");
-        if (records.length) lines.push("", "Rótulo | Sit.Adicional | Vlr.Aberto", ...records);
-        if (observation) lines.push("", observation);
-      }
-      body.value = lines.join("\n");
-      preview.hidden = false;
-      previewStatus.hidden = true;
+      if (!cedente || !validNumbers) message = "Preencha o cedente e os valores para copiar o e-mail.";
+      previewStatus.textContent = message;
+      previewStatus.hidden = !message;
+      copyEmail.disabled = Boolean(message);
+      if (cedente) renderEmail(body, {
+        cedente, starting, settled, taken, available, records, image: draft.image, observation: note.value.trim()
+      });
+      else body.replaceChildren();
     }
 
-    function usePosition(position) {
-      if (!position) return;
-      name.value = position.name;
-      initial.value = inputValue.format(position.initial);
-      final.value = inputValue.format(position.final);
-      limit.value = inputValue.format(position.limit);
+    function renderImageFeedback() {
+      const draft = drafts[active];
+      imageFeedback.textContent = draft.imageStatus;
+      imageFeedback.classList.toggle("position-error", draft.imageError);
+      imageActions.hidden = !draft.image;
+    }
+
+    function showDraft() {
+      const draft = drafts[active];
+      fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
+      note.value = draft.note;
       pending.replaceChildren();
-      note.value = "";
+      draft.pending.forEach(row => addPending(pending, ++nextPending, row));
+      manualPending.open = draft.pending.length > 0;
+      imageFile.value = "";
+      select.value = String(active);
+      const previous = tabs.querySelector('[aria-selected="true"]');
+      if (previous) {
+        previous.setAttribute("aria-selected", "false");
+        previous.tabIndex = -1;
+      }
+      const tab = tabs.children[active];
+      if (tab) {
+        tab.setAttribute("aria-selected", "true");
+        tab.tabIndex = 0;
+        panel.setAttribute("aria-labelledby", tab.id);
+        panel.setAttribute("role", "tabpanel");
+        const rect = tab.getBoundingClientRect();
+        const bounds = tabs.getBoundingClientRect();
+        if (rect.left < bounds.left) tabs.scrollLeft += rect.left - bounds.left - 2;
+        else if (rect.right > bounds.right) tabs.scrollLeft += rect.right - bounds.right + 2;
+      } else {
+        panel.removeAttribute("aria-labelledby");
+        panel.removeAttribute("role");
+      }
+      renderImageFeedback();
+      render();
+    }
+
+    function activate(index) {
+      if (index === active || !drafts[index]) return;
+      const previous = drafts[active];
+      previous.values = fields.map(input => input.value);
+      previous.note = note.value;
+      previous.pending = pendingRows(pending);
+      active = index;
+      showDraft();
+    }
+
+    function setImported(positions) {
+      drafts = importedDrafts(positions);
+      const ready = positions.findIndex(position => position.final !== null);
+      active = Math.max(0, ready);
+      const buttons = document.createDocumentFragment();
+      const options = document.createDocumentFragment();
+      drafts.forEach(({ label }, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "pos-tab-" + index;
+        button.className = "chip";
+        button.dataset.position = String(index);
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", panel.id);
+        button.setAttribute("aria-selected", "false");
+        button.tabIndex = -1;
+        button.textContent = label;
+        buttons.append(button);
+        options.append(new Option(label, index));
+      });
+      tabs.replaceChildren(buttons);
+      select.replaceChildren(options);
+      tabs.hidden = chooser.hidden = false;
+      showDraft();
+    }
+
+    async function attachImage(file) {
+      const draft = drafts[active];
+      const job = ++draft.imageJob;
+      draft.imageStatus = "Lendo a imagem…";
+      draft.imageError = false;
+      renderImageFeedback();
+      try {
+        const url = await readImage(file);
+        if (job !== draft.imageJob) return;
+        draft.image = url;
+        draft.imageStatus = "Imagem adicionada à prévia do cedente.";
+      } catch (error) {
+        if (job !== draft.imageJob) return;
+        draft.imageStatus = error.message;
+        draft.imageError = true;
+      }
+      if (draft !== drafts[active]) return;
+      renderImageFeedback();
       render();
     }
 
     file.addEventListener("change", async () => {
       const request = ++upload;
-      positions = [];
-      chooser.hidden = true;
-      select.replaceChildren();
       const source = file.files[0];
       if (!source) {
         status("");
@@ -154,37 +312,59 @@
         return;
       }
 
-      status("Lendo os cedentes com baixa…");
+      status("Lendo os cedentes da planilha…");
       try {
-        const records = await CV.TrancheSpreadsheet.readPositions(source);
+        const records = await CV.TrancheSpreadsheet.readPositions(source, { includeAll: true });
         if (request !== upload) return;
-        positions = records;
         if (!records.length) {
-          status("Nenhuma diferença positiva encontrada. Confira se a coluna Vlr.Final está preenchida no arquivo salvo.");
+          status("Nenhum cedente encontrado nesta planilha.");
           return;
         }
-
-        const options = document.createDocumentFragment();
-        options.append(new Option("Selecione um cedente", ""));
-        records.forEach((position, index) => {
-          const label = position.name + " · " + position.code + " · " + formatMoney(position.difference) +
-            " baixados (" + position.tab + ", linha " + position.line + ")";
-          options.append(new Option(label, index));
-        });
-        select.replaceChildren(options);
-        chooser.hidden = false;
-        if (records.length === 1) {
-          select.value = "0";
-          usePosition(records[0]);
-        }
-        status(records.length === 1 ? "1 posição com baixa encontrada." : records.length + " posições com baixa encontradas.");
+        setImported(records);
+        status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
         if (request === upload) status(error.message, true);
       }
     });
 
-    select.addEventListener("change", () => usePosition(positions[select.value]));
-    add.addEventListener("click", () => addPending(pending, ++nextPending));
+    select.addEventListener("change", () => activate(Number(select.value)));
+    tabs.addEventListener("click", event => {
+      const tab = event.target.closest("[data-position]");
+      if (tab) activate(Number(tab.dataset.position));
+    });
+    tabs.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const last = drafts.length - 1;
+      let index = event.key === "Home" ? 0 : last;
+      if (event.key === "ArrowLeft") index = active ? active - 1 : last;
+      if (event.key === "ArrowRight") index = active === last ? 0 : active + 1;
+      activate(index);
+      tabs.children[index].focus();
+    });
+    imageFile.addEventListener("change", () => {
+      const selected = imageFile.files[0];
+      imageFile.value = "";
+      if (selected) attachImage(selected);
+    });
+    pasteArea.addEventListener("paste", event => {
+      event.preventDefault();
+      const clipboard = event.clipboardData;
+      const image = Array.from(clipboard?.files || []).find(file => file.type.startsWith("image/")) ||
+        Array.from(clipboard?.items || []).find(item => item.kind === "file" && item.type.startsWith("image/"))?.getAsFile();
+      attachImage(image);
+    });
+    $("#pos-remove-image").addEventListener("click", () => {
+      const draft = drafts[active];
+      draft.imageJob++;
+      draft.image = "";
+      draft.imageStatus = "Imagem removida.";
+      draft.imageError = false;
+      renderImageFeedback();
+      render();
+      pasteArea.focus();
+    });
+    add.addEventListener("click", () => $("input", addPending(pending, ++nextPending)).focus());
     pending.addEventListener("click", event => {
       const remove = event.target.closest("[data-pos-remove]");
       if (!remove) return;
@@ -193,10 +373,31 @@
       render();
     });
     view.addEventListener("input", event => {
-      if ([name, initial, final, limit, note].includes(event.target) || pending.contains(event.target)) render();
+      if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
     });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
-    $("#pos-copy-email").addEventListener("click", () => { if (body.value) copy(body.value); });
+    copyEmail.addEventListener("click", async () => {
+      if (copyEmail.disabled) return;
+      const draft = drafts[active];
+      const text = body.innerText;
+      if (!draft.image) {
+        copy(text);
+        return;
+      }
+      try {
+        const item = new ClipboardItem({
+          "text/html": new Blob([body.innerHTML], { type: "text/html" }),
+          "text/plain": new Blob([text], { type: "text/plain" })
+        });
+        await navigator.clipboard.write([item]);
+        if (draft === drafts[active]) copyStatus.textContent = "Corpo do e-mail copiado com a imagem.";
+      } catch {
+        if (draft !== drafts[active]) return;
+        window.getSelection()?.selectAllChildren(body);
+        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a imagem.";
+      }
+    });
+    showDraft();
   }
 
   CV.PositionController = { init };
