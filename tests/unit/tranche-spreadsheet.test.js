@@ -54,7 +54,8 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
     assert.match(sheet1, /<f>IF\(ISNUMBER\(M2\)/);
     assert.match(sheet1, /<f>SUM\(L2:L3\)<\/f><v>100.02/);
     assert.match(sheet1, /r="O2"[^>]*t="str"><f>IF\(IF\(ISNUMBER\(M2\),M2,L2\).*?<\/f><v>Extrapolado<\/v>/);
-    assert.match(sheet4, /COUNTIFS\(&apos;Extrapolado&apos;!O2:O3/);
+    assert.match(sheet1, /&quot;Extrapolado&quot;,&quot;Desestrapolado&quot;/);
+    assert.match(sheet4, /COUNTIFS\(&apos;Extrapolado&apos;!O2:O3,&quot;Desestrapolado&quot;\)/);
     assert.match(sheet4, /<f>&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N4\+&apos;Disponivel&apos;!N4<\/f>/);
     assert.match(sheet4, /mergeCell ref="C3:G3"/);
     const empty = await window.CV.TrancheSpreadsheet.generate(fixture([]), "2026-12-03");
@@ -66,7 +67,7 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
   }
 });
 
-test("combina arquivos com origem e diferenças por arquivo ou gera um ZIP sem colisões de nome", async () => {
+test("consolida diferenças por arquivo sem mostrar a origem e gera um ZIP sem colisões de nome", async () => {
   const { window } = new JSDOM();
   const attach = (records, name) => Object.assign(fixture(records), { name });
   try {
@@ -83,11 +84,16 @@ test("combina arquivos com origem e diferenças por arquivo ou gera um ZIP sem c
     assert.deepEqual({ ...combined.counts }, { extrapolated: 2, attention: 1, available: 1 });
     const book = fflate.unzipSync(combined.bytes);
     const styles = fflate.strFromU8(book["xl/styles.xml"]);
-    const detail = fflate.strFromU8(book["xl/worksheets/sheet1.xml"]);
+    const details = [1, 2, 3].map(i => fflate.strFromU8(book["xl/worksheets/sheet" + i + ".xml"]));
     const daily = fflate.strFromU8(book["xl/worksheets/sheet4.xml"]);
-    assert.match(styles, /&quot;Arquivo &quot;0/);
-    assert.match(detail, /r="P3" s="16"><v>2<\/v>/);
-    assert.match(daily, /Arquivo 1 · exportação &amp; 1.xlsx/);
+    assert.doesNotMatch(styles, /<dxfs|&quot;Arquivo &quot;0/);
+    for (const [index, detail] of details.entries()) {
+      const hiddenColumn = index === 2 ? 15 : 16;
+      assert.match(detail, new RegExp('<col min="' + hiddenColumn + '" max="' + hiddenColumn + '"[^>]+hidden="1"'));
+      assert.doesNotMatch(detail, /Origem|conditionalFormatting/);
+    }
+    assert.match(details[0], /r="P3" s="0"><v>2<\/v>/);
+    assert.doesNotMatch(daily, /origem|exportação|r="H[1-9]/i);
     assert.match(daily, /G6.*SUMIFS\(&apos;Extrapolado&apos;!N2:N3,&apos;Extrapolado&apos;!P2:P3,2\)/);
     assert.match(daily, /G8.*SUM\(G5:G7\)/);
 
