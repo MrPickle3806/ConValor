@@ -181,16 +181,10 @@
 <section class="view" id="v-position" hidden>
   <div class="card">
     <h2>Importar Tranche Tomada</h2>
-    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel, salve o relatório e selecione o arquivo. A importação lista os cedentes com baixa e acontece no próprio navegador.</p>
-    <div class="fg position-fields">
-      <div class="fld">
-        <label for="pos-file">Planilha preenchida (.xlsx)</label>
-        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
-      </div>
-      <div class="fld" id="pos-choose" hidden>
-        <label for="pos-cedente-select">Cedente da planilha</label>
-        <select id="pos-cedente-select"></select>
-      </div>
+    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe o relatório salvo para abrir uma prévia por cedente. A planilha e as imagens são processadas neste navegador.</p>
+    <div class="fld position-file">
+      <label for="pos-file">Planilha preenchida (.xlsx)</label>
+      <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
     </div>
     <p class="position-status" id="pos-import-status" role="status"></p>
   </div>
@@ -212,30 +206,55 @@
 
   <div class="card">
     <h2>Pendências na tranche</h2>
-    <p class="sub">Adicione as linhas da sua tabela dinâmica com Rótulo, Sit.Adicional e Vlr.Aberto.</p>
-    <div id="pos-pending"></div>
-    <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    <div class="fld position-file" id="pos-choose" hidden>
+      <label for="pos-cedente-select">Cedente da imagem</label>
+      <select id="pos-cedente-select"></select>
+    </div>
+    <div class="position-attachment">
+      <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
+        <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
+        <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+      </div>
+      <div class="fld">
+        <label for="pos-image-file">Selecionar imagem</label>
+        <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
+        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB.</p>
+      </div>
+    </div>
+    <p class="position-status" id="pos-image-status" role="status"></p>
+    <div class="position-actions" id="pos-image-actions" hidden>
+      <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
+    </div>
+    <details class="position-manual" id="pos-manual-pending">
+      <summary>Preencher linhas manualmente</summary>
+      <div id="pos-pending"></div>
+      <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    </details>
     <div class="fld position-note">
-      <label for="pos-note">Observação e próximo passo (opcional)</label>
-      <textarea id="pos-note" rows="3" maxlength="4000" placeholder="Ex.: O sacado solicitou retorno após o almoço. Atualizaremos a posição após o contato."></textarea>
+      <label for="pos-note">Observação (opcional)</label>
+      <textarea id="pos-note" rows="3" maxlength="4000"></textarea>
     </div>
   </div>
 
   <div class="card">
     <h2>Prévia do e-mail</h2>
-    <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
-    <div id="pos-preview" hidden>
-      <div class="fld">
-        <label for="pos-subject">Assunto do e-mail</label>
-        <input id="pos-subject" readonly>
-      </div>
-      <div class="fld position-note">
-        <label for="pos-email">Corpo do e-mail</label>
-        <textarea id="pos-email" rows="13" readonly></textarea>
-      </div>
-      <div class="position-actions">
-        <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
-        <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+    <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
+    <div class="position-preview" id="pos-preview-panel">
+      <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+      <div id="pos-preview" hidden>
+        <div class="fld">
+          <label for="pos-subject">Assunto do e-mail</label>
+          <input id="pos-subject" readonly>
+        </div>
+        <div class="position-note">
+          <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
+          <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+        </div>
+        <div class="position-actions">
+          <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+          <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+        </div>
+        <p class="position-status" id="pos-copy-status" role="status"></p>
       </div>
     </div>
   </div>

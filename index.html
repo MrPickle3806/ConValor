@@ -1129,7 +1129,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 }
 
 .position-status {
-  margin: 0;
+  margin: 10px 0 0;
   color: var(--mu);
 }
 
@@ -1185,18 +1185,110 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   margin-top: 12px;
 }
 
-.position-actions {
+.position-actions:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.position-file {
+  margin: 12px 0;
+  max-width: 520px;
+}
+
+.position-attachment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.position-attachment .mu {
+  margin: 5px 0 0;
+}
+
+.position-paste {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 82px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ac);
+  border-radius: 9px;
+  background: var(--s2);
+  cursor: text;
+}
+
+.position-paste span,
+.position-preview > .sub {
+  color: var(--mu);
+  font-size: 13px;
+}
+
+.position-manual {
+  margin: 14px 0;
+}
+
+.position-manual summary {
+  width: fit-content;
+  margin-bottom: 10px;
+  color: var(--pr);
+  cursor: pointer;
+}
+
+.position-tabs:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 2px 2px 7px;
+  overflow-x: auto;
+}
+
+.position-tabs .chip {
+  flex: 0 0 auto;
+  max-width: min(100%, 26rem);
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.position-tabs [aria-selected="true"] {
+  color: var(--sf);
+  background: var(--pr);
+  border-color: var(--pr);
+  font-weight: 600;
 }
 
 #v-position textarea {
   min-height: 76px;
 }
 
-#pos-email {
-  min-height: 270px;
+.position-body-label {
+  margin: 0 0 5px;
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.position-email {
+  padding: 14px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+  background: var(--s2);
+  overflow-wrap: anywhere;
+}
+
+.position-email p {
+  margin: 0 0 12px;
+}
+
+.position-email p:last-child {
+  margin-bottom: 0;
+}
+
+.position-email img {
+  margin-bottom: 12px;
 }
 
 @media (max-width: 680px) {
@@ -1370,16 +1462,10 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <section class="view" id="v-position" hidden>
   <div class="card">
     <h2>Importar Tranche Tomada</h2>
-    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel, salve o relatório e selecione o arquivo. A importação lista os cedentes com baixa e acontece no próprio navegador.</p>
-    <div class="fg position-fields">
-      <div class="fld">
-        <label for="pos-file">Planilha preenchida (.xlsx)</label>
-        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
-      </div>
-      <div class="fld" id="pos-choose" hidden>
-        <label for="pos-cedente-select">Cedente da planilha</label>
-        <select id="pos-cedente-select"></select>
-      </div>
+    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe o relatório salvo para abrir uma prévia por cedente. A planilha e as imagens são processadas neste navegador.</p>
+    <div class="fld position-file">
+      <label for="pos-file">Planilha preenchida (.xlsx)</label>
+      <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
     </div>
     <p class="position-status" id="pos-import-status" role="status"></p>
   </div>
@@ -1401,30 +1487,55 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
   <div class="card">
     <h2>Pendências na tranche</h2>
-    <p class="sub">Adicione as linhas da sua tabela dinâmica com Rótulo, Sit.Adicional e Vlr.Aberto.</p>
-    <div id="pos-pending"></div>
-    <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    <div class="fld position-file" id="pos-choose" hidden>
+      <label for="pos-cedente-select">Cedente da imagem</label>
+      <select id="pos-cedente-select"></select>
+    </div>
+    <div class="position-attachment">
+      <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
+        <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
+        <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+      </div>
+      <div class="fld">
+        <label for="pos-image-file">Selecionar imagem</label>
+        <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
+        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB.</p>
+      </div>
+    </div>
+    <p class="position-status" id="pos-image-status" role="status"></p>
+    <div class="position-actions" id="pos-image-actions" hidden>
+      <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
+    </div>
+    <details class="position-manual" id="pos-manual-pending">
+      <summary>Preencher linhas manualmente</summary>
+      <div id="pos-pending"></div>
+      <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    </details>
     <div class="fld position-note">
-      <label for="pos-note">Observação e próximo passo (opcional)</label>
-      <textarea id="pos-note" rows="3" maxlength="4000" placeholder="Ex.: O sacado solicitou retorno após o almoço. Atualizaremos a posição após o contato."></textarea>
+      <label for="pos-note">Observação (opcional)</label>
+      <textarea id="pos-note" rows="3" maxlength="4000"></textarea>
     </div>
   </div>
 
   <div class="card">
     <h2>Prévia do e-mail</h2>
-    <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
-    <div id="pos-preview" hidden>
-      <div class="fld">
-        <label for="pos-subject">Assunto do e-mail</label>
-        <input id="pos-subject" readonly>
-      </div>
-      <div class="fld position-note">
-        <label for="pos-email">Corpo do e-mail</label>
-        <textarea id="pos-email" rows="13" readonly></textarea>
-      </div>
-      <div class="position-actions">
-        <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
-        <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+    <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
+    <div class="position-preview" id="pos-preview-panel">
+      <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+      <div id="pos-preview" hidden>
+        <div class="fld">
+          <label for="pos-subject">Assunto do e-mail</label>
+          <input id="pos-subject" readonly>
+        </div>
+        <div class="position-note">
+          <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
+          <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+        </div>
+        <div class="position-actions">
+          <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+          <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+        </div>
+        <p class="position-status" id="pos-copy-status" role="status"></p>
       </div>
     </div>
   </div>
@@ -3052,7 +3163,7 @@ SOFTWARE.
     };
   }
 
-  async function readPositions(file) {
+  async function readPositions(file, { includeAll = false } = {}) {
     const bytes = await fileBytes(file);
     const workbook = unpack(bytes, new Set());
     const sheets = worksheets(workbook);
@@ -3080,18 +3191,19 @@ SOFTWARE.
         const values = rowValues(row, shared);
         const code = String(values.get(codeCol) ?? "").trim();
         if (!code) continue;
-        const final = values.get(finalCol);
-        if (final == null || final === "") continue;
+        const final = values.get(finalCol) ?? null;
+        const hasFinal = final !== null && final !== "";
+        if (!includeAll && !hasFinal) continue;
         const initial = numeric(values.get(initialCol));
         const limit = numeric(values.get(limitCol));
         const line = Number(row.getAttribute("r")) || offset + 2;
-        if (![initial, final, limit].every(Number.isFinite)) {
+        if (![initial, limit].every(Number.isFinite) || (hasFinal && !Number.isFinite(final))) {
           throw new Error("Confira os valores numéricos da aba " + tab + ", linha " + line + ".");
         }
-        const { difference } = positionBalance(initial, final, limit);
-        if (difference > 0) {
+        const difference = hasFinal ? positionBalance(initial, final, limit).difference : null;
+        if (includeAll || difference > 0) {
           const name = String(values.get(nameCol) ?? "").trim() || code;
-          positions.push({ name, code, initial, final, limit, difference, tab, line });
+          positions.push({ name, code, initial, final: hasFinal ? final : null, limit, difference, tab, line });
         }
       }
     }
@@ -4265,6 +4377,7 @@ CV.KnowledgeController={init:function(){
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 12 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
+  const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
 
   function parseMoney(raw) {
     let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
@@ -4289,7 +4402,7 @@ CV.KnowledgeController={init:function(){
     return currentHour < 18 ? "boa tarde" : "boa noite";
   }
 
-  function addPending(container, id) {
+  function addPending(container, id, values = []) {
     const row = document.createElement("div");
     row.className = "position-pending";
     row.innerHTML = rowFields.map(([label, key]) => {
@@ -4299,12 +4412,17 @@ CV.KnowledgeController={init:function(){
     }).join("") + '<button class="ib" type="button" data-pos-remove aria-label="Remover pendência">' +
       '<svg class="i" aria-hidden="true"><use href="#trash"/></svg></button>';
     container.append(row);
-    $("input", row).focus();
+    $$("input", row).forEach((input, index) => { input.value = values[index] || ""; });
+    return row;
   }
 
-  function readPending(container) {
-    return $$(".position-pending", container).flatMap(row => {
-      const [label, situation, amount] = $$("input", row).map(input => input.value.trim());
+  function pendingRows(container) {
+    return $$(".position-pending", container).map(row => $$("input", row).map(input => input.value));
+  }
+
+  function formatPending(rows) {
+    return rows.flatMap(values => {
+      const [label, situation, amount] = values.map(value => value.trim());
       if (!label && !situation && !amount) return [];
       const open = parseMoney(amount);
       if (!label || !Number.isFinite(open)) {
@@ -4312,6 +4430,78 @@ CV.KnowledgeController={init:function(){
       }
       return [label + " | " + (situation || "—") + " | " + formatMoney(open)];
     });
+  }
+
+  async function readImage(file) {
+    if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
+      throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
+    }
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+    } catch {
+      throw new Error("Não foi possível abrir a imagem. Confira o arquivo e tente novamente.");
+    }
+    return url;
+  }
+
+  function makeDraft(values = [], label = "") {
+    return { values, label, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+  }
+
+  function importedDrafts(positions) {
+    const names = new Map();
+    positions.forEach(({ name }) => names.set(name, (names.get(name) || 0) + 1));
+    return positions.map(position => {
+      const { name, code, tab, line, initial, final, limit } = position;
+      const label = names.get(name) === 1 ? name : name + " · " + code + " (" + tab + ", linha " + line + ")";
+      return makeDraft([name, ...[initial, final, limit].map(value => value === null ? "" : inputValue.format(value))], label);
+    });
+  }
+
+  function displayMoney(amount) {
+    return Number.isFinite(amount) ? formatMoney(amount) : "—";
+  }
+
+  function renderEmail(body, { cedente, starting, settled, taken, available, records, image, observation }) {
+    body.replaceChildren();
+    function paragraph(lines, bold = false) {
+      const p = document.createElement("p");
+      const text = bold ? document.createElement("strong") : p;
+      lines.forEach((line, index) => {
+        if (index) text.append(document.createElement("br"));
+        text.append(line);
+      });
+      if (bold) p.append(text);
+      body.append(p);
+    }
+    paragraph(["Olá, " + greeting() + "!"]);
+    paragraph(["Segue posição da tranche:"], true);
+    paragraph(["Cedente: " + cedente]);
+    paragraph([
+      "Valor inicial: " + displayMoney(starting),
+      "Valor baixado: " + displayMoney(settled),
+      "Valor tomado: " + displayMoney(taken),
+      "Valor disponível: " + displayMoney(available)
+    ]);
+    paragraph(["Pendências na Tranche:"], true);
+    if (image) {
+      const img = document.createElement("img");
+      img.alt = "Tabela dinâmica das pendências de " + cedente;
+      img.style.cssText = "display:block;max-width:100%;height:auto";
+      img.src = image;
+      body.append(img);
+    }
+    if (records.length) paragraph(["Rótulo | Sit.Adicional | Vlr.Aberto", ...records]);
+    paragraph(["Observação:"], true);
+    if (observation) paragraph(observation.split(/\r?\n/));
   }
 
   function init() {
@@ -4324,15 +4514,26 @@ CV.KnowledgeController={init:function(){
     const initial = $("#pos-initial");
     const final = $("#pos-final");
     const limit = $("#pos-limit");
-    const values = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
+    const fields = [name, initial, final, limit];
+    const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
+    const manualPending = $("#pos-manual-pending");
     const add = $("#pos-add-pending");
     const note = $("#pos-note");
+    const imageFile = $("#pos-image-file");
+    const pasteArea = $("#pos-paste-image");
+    const imageFeedback = $("#pos-image-status");
+    const imageActions = $("#pos-image-actions");
+    const tabs = $("#pos-tabs");
+    const panel = $("#pos-preview-panel");
     const preview = $("#pos-preview");
     const previewStatus = $("#pos-preview-status");
     const subject = $("#pos-subject");
     const body = $("#pos-email");
-    let positions = [];
+    const copyEmail = $("#pos-copy-email");
+    const copyStatus = $("#pos-copy-status");
+    let drafts = [makeDraft()];
+    let active = 0;
     let upload = 0;
     let nextPending = 0;
 
@@ -4342,6 +4543,7 @@ CV.KnowledgeController={init:function(){
     }
 
     function render() {
+      const draft = drafts[active];
       const cedente = name.value.trim();
       const starting = parseMoney(initial.value);
       const taken = parseMoney(final.value);
@@ -4350,59 +4552,127 @@ CV.KnowledgeController={init:function(){
       const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
       const settled = Math.max(0, difference);
       [settled, taken, available].forEach((value, index) => {
-        values[index].textContent = Number.isFinite(value) ? formatMoney(value) : "—";
+        metrics[index].textContent = displayMoney(value);
       });
 
-      preview.hidden = true;
-      previewStatus.hidden = false;
-      subject.value = body.value = "";
-      if (!cedente || !validNumbers) {
-        previewStatus.textContent = "Preencha o cedente e informe valores válidos para montar o e-mail.";
-        return;
-      }
-      let records;
+      copyStatus.textContent = "";
+      preview.hidden = !cedente;
+      subject.value = cedente ? "Posição de tranche - " + cedente : "";
+      let message = "";
+      let records = [];
       try {
-        records = readPending(pending);
+        records = formatPending(pendingRows(pending));
       } catch (error) {
-        previewStatus.textContent = error.message;
-        return;
+        message = error.message;
       }
-
-      subject.value = "Posição de tranche - " + cedente;
-      const lines = [
-        "Olá, " + greeting() + "!", "", "Segue posição da tranche:", "", "Cedente: " + cedente, "",
-        "Valor inicial: " + formatMoney(starting),
-        "Valor baixado: " + formatMoney(settled),
-        "Valor tomado: " + formatMoney(taken),
-        "Valor disponível: " + formatMoney(available)
-      ];
-      const observation = note.value.trim();
-      if (records.length || observation) {
-        lines.push("", "Pendências na tranche:");
-        if (records.length) lines.push("", "Rótulo | Sit.Adicional | Vlr.Aberto", ...records);
-        if (observation) lines.push("", observation);
-      }
-      body.value = lines.join("\n");
-      preview.hidden = false;
-      previewStatus.hidden = true;
+      if (!cedente || !validNumbers) message = "Preencha o cedente e os valores para copiar o e-mail.";
+      previewStatus.textContent = message;
+      previewStatus.hidden = !message;
+      copyEmail.disabled = Boolean(message);
+      if (cedente) renderEmail(body, {
+        cedente, starting, settled, taken, available, records, image: draft.image, observation: note.value.trim()
+      });
+      else body.replaceChildren();
     }
 
-    function usePosition(position) {
-      if (!position) return;
-      name.value = position.name;
-      initial.value = inputValue.format(position.initial);
-      final.value = inputValue.format(position.final);
-      limit.value = inputValue.format(position.limit);
+    function renderImageFeedback() {
+      const draft = drafts[active];
+      imageFeedback.textContent = draft.imageStatus;
+      imageFeedback.classList.toggle("position-error", draft.imageError);
+      imageActions.hidden = !draft.image;
+    }
+
+    function showDraft() {
+      const draft = drafts[active];
+      fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
+      note.value = draft.note;
       pending.replaceChildren();
-      note.value = "";
+      draft.pending.forEach(row => addPending(pending, ++nextPending, row));
+      manualPending.open = draft.pending.length > 0;
+      imageFile.value = "";
+      select.value = String(active);
+      const previous = tabs.querySelector('[aria-selected="true"]');
+      if (previous) {
+        previous.setAttribute("aria-selected", "false");
+        previous.tabIndex = -1;
+      }
+      const tab = tabs.children[active];
+      if (tab) {
+        tab.setAttribute("aria-selected", "true");
+        tab.tabIndex = 0;
+        panel.setAttribute("aria-labelledby", tab.id);
+        panel.setAttribute("role", "tabpanel");
+        const rect = tab.getBoundingClientRect();
+        const bounds = tabs.getBoundingClientRect();
+        if (rect.left < bounds.left) tabs.scrollLeft += rect.left - bounds.left - 2;
+        else if (rect.right > bounds.right) tabs.scrollLeft += rect.right - bounds.right + 2;
+      } else {
+        panel.removeAttribute("aria-labelledby");
+        panel.removeAttribute("role");
+      }
+      renderImageFeedback();
+      render();
+    }
+
+    function activate(index) {
+      if (index === active || !drafts[index]) return;
+      const previous = drafts[active];
+      previous.values = fields.map(input => input.value);
+      previous.note = note.value;
+      previous.pending = pendingRows(pending);
+      active = index;
+      showDraft();
+    }
+
+    function setImported(positions) {
+      drafts = importedDrafts(positions);
+      const ready = positions.findIndex(position => position.final !== null);
+      active = Math.max(0, ready);
+      const buttons = document.createDocumentFragment();
+      const options = document.createDocumentFragment();
+      drafts.forEach(({ label }, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "pos-tab-" + index;
+        button.className = "chip";
+        button.dataset.position = String(index);
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", panel.id);
+        button.setAttribute("aria-selected", "false");
+        button.tabIndex = -1;
+        button.textContent = label;
+        buttons.append(button);
+        options.append(new Option(label, index));
+      });
+      tabs.replaceChildren(buttons);
+      select.replaceChildren(options);
+      tabs.hidden = chooser.hidden = false;
+      showDraft();
+    }
+
+    async function attachImage(file) {
+      const draft = drafts[active];
+      const job = ++draft.imageJob;
+      draft.imageStatus = "Lendo a imagem…";
+      draft.imageError = false;
+      renderImageFeedback();
+      try {
+        const url = await readImage(file);
+        if (job !== draft.imageJob) return;
+        draft.image = url;
+        draft.imageStatus = "Imagem adicionada à prévia do cedente.";
+      } catch (error) {
+        if (job !== draft.imageJob) return;
+        draft.imageStatus = error.message;
+        draft.imageError = true;
+      }
+      if (draft !== drafts[active]) return;
+      renderImageFeedback();
       render();
     }
 
     file.addEventListener("change", async () => {
       const request = ++upload;
-      positions = [];
-      chooser.hidden = true;
-      select.replaceChildren();
       const source = file.files[0];
       if (!source) {
         status("");
@@ -4413,37 +4683,59 @@ CV.KnowledgeController={init:function(){
         return;
       }
 
-      status("Lendo os cedentes com baixa…");
+      status("Lendo os cedentes da planilha…");
       try {
-        const records = await CV.TrancheSpreadsheet.readPositions(source);
+        const records = await CV.TrancheSpreadsheet.readPositions(source, { includeAll: true });
         if (request !== upload) return;
-        positions = records;
         if (!records.length) {
-          status("Nenhuma diferença positiva encontrada. Confira se a coluna Vlr.Final está preenchida no arquivo salvo.");
+          status("Nenhum cedente encontrado nesta planilha.");
           return;
         }
-
-        const options = document.createDocumentFragment();
-        options.append(new Option("Selecione um cedente", ""));
-        records.forEach((position, index) => {
-          const label = position.name + " · " + position.code + " · " + formatMoney(position.difference) +
-            " baixados (" + position.tab + ", linha " + position.line + ")";
-          options.append(new Option(label, index));
-        });
-        select.replaceChildren(options);
-        chooser.hidden = false;
-        if (records.length === 1) {
-          select.value = "0";
-          usePosition(records[0]);
-        }
-        status(records.length === 1 ? "1 posição com baixa encontrada." : records.length + " posições com baixa encontradas.");
+        setImported(records);
+        status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
         if (request === upload) status(error.message, true);
       }
     });
 
-    select.addEventListener("change", () => usePosition(positions[select.value]));
-    add.addEventListener("click", () => addPending(pending, ++nextPending));
+    select.addEventListener("change", () => activate(Number(select.value)));
+    tabs.addEventListener("click", event => {
+      const tab = event.target.closest("[data-position]");
+      if (tab) activate(Number(tab.dataset.position));
+    });
+    tabs.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const last = drafts.length - 1;
+      let index = event.key === "Home" ? 0 : last;
+      if (event.key === "ArrowLeft") index = active ? active - 1 : last;
+      if (event.key === "ArrowRight") index = active === last ? 0 : active + 1;
+      activate(index);
+      tabs.children[index].focus();
+    });
+    imageFile.addEventListener("change", () => {
+      const selected = imageFile.files[0];
+      imageFile.value = "";
+      if (selected) attachImage(selected);
+    });
+    pasteArea.addEventListener("paste", event => {
+      event.preventDefault();
+      const clipboard = event.clipboardData;
+      const image = Array.from(clipboard?.files || []).find(file => file.type.startsWith("image/")) ||
+        Array.from(clipboard?.items || []).find(item => item.kind === "file" && item.type.startsWith("image/"))?.getAsFile();
+      attachImage(image);
+    });
+    $("#pos-remove-image").addEventListener("click", () => {
+      const draft = drafts[active];
+      draft.imageJob++;
+      draft.image = "";
+      draft.imageStatus = "Imagem removida.";
+      draft.imageError = false;
+      renderImageFeedback();
+      render();
+      pasteArea.focus();
+    });
+    add.addEventListener("click", () => $("input", addPending(pending, ++nextPending)).focus());
     pending.addEventListener("click", event => {
       const remove = event.target.closest("[data-pos-remove]");
       if (!remove) return;
@@ -4452,10 +4744,31 @@ CV.KnowledgeController={init:function(){
       render();
     });
     view.addEventListener("input", event => {
-      if ([name, initial, final, limit, note].includes(event.target) || pending.contains(event.target)) render();
+      if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
     });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
-    $("#pos-copy-email").addEventListener("click", () => { if (body.value) copy(body.value); });
+    copyEmail.addEventListener("click", async () => {
+      if (copyEmail.disabled) return;
+      const draft = drafts[active];
+      const text = body.innerText;
+      if (!draft.image) {
+        copy(text);
+        return;
+      }
+      try {
+        const item = new ClipboardItem({
+          "text/html": new Blob([body.innerHTML], { type: "text/html" }),
+          "text/plain": new Blob([text], { type: "text/plain" })
+        });
+        await navigator.clipboard.write([item]);
+        if (draft === drafts[active]) copyStatus.textContent = "Corpo do e-mail copiado com a imagem.";
+      } catch {
+        if (draft !== drafts[active]) return;
+        window.getSelection()?.selectAllChildren(body);
+        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a imagem.";
+      }
+    });
+    showDraft();
   }
 
   CV.PositionController = { init };
