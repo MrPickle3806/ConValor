@@ -3,7 +3,7 @@
 
   const { $, $$, copy } = CV.U;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 12 });
+  const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -82,7 +82,7 @@
   }
 
   function makeDraft(values = []) {
-    return { values, note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+    return { values, importedAmounts: [], note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
   }
 
   function importedDrafts(positions) {
@@ -92,9 +92,9 @@
       const { name, code, tab, line, initial, final, limit } = position;
       const location = names.get(name) > 1 ? " (" + tab + ", linha " + line + ")" : "";
       const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
-      const imageLabel = code + (name === code ? "" : " — " + name) + location;
-      const draft = makeDraft([name, ...[initial, final, limit].map(value => inputValue.format(value))]);
-      return { ...draft, tabLabel, imageLabel };
+      const importedAmounts = [initial, final, limit];
+      const draft = makeDraft([name, ...importedAmounts.map(value => inputValue.format(value))]);
+      return { ...draft, importedAmounts, code, tabLabel };
     });
   }
 
@@ -142,11 +142,11 @@
     const importStatus = $("#pos-import-status");
     const chooser = $("#pos-choose");
     const select = $("#pos-cedente-select");
+    const codeField = $("#pos-cedente-code");
+    const copyCode = $("#pos-copy-code");
     const name = $("#pos-name");
-    const initial = $("#pos-initial");
-    const final = $("#pos-final");
-    const limit = $("#pos-limit");
-    const fields = [name, initial, final, limit];
+    const amountFields = [$("#pos-initial"), $("#pos-final"), $("#pos-limit")];
+    const fields = [name, ...amountFields];
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
     const manualPending = $("#pos-manual-pending");
@@ -177,9 +177,11 @@
     function render() {
       const draft = drafts[active];
       const cedente = name.value.trim();
-      const starting = parseMoney(initial.value);
-      const taken = parseMoney(final.value);
-      const ceiling = parseMoney(limit.value);
+      const [starting, taken, ceiling] = amountFields.map((input, index) => {
+        const displayed = parseMoney(input.value);
+        // Preserve the Excel difference when rounding the values for display.
+        return Number.isFinite(displayed) ? draft.importedAmounts[index] ?? displayed : displayed;
+      });
       const validNumbers = [starting, taken, ceiling].every(Number.isFinite);
       const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
       const settled = Math.max(0, difference);
@@ -223,6 +225,8 @@
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       select.value = String(active);
+      codeField.textContent = draft.code || "";
+      copyCode.disabled = !draft.code;
       const previous = tabs.querySelector('[aria-selected="true"]');
       if (previous) {
         previous.setAttribute("aria-selected", "false");
@@ -262,7 +266,7 @@
       active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      imported.forEach(({ tabLabel, imageLabel }, index) => {
+      imported.forEach(({ tabLabel, values }, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -274,7 +278,7 @@
         button.tabIndex = -1;
         button.textContent = tabLabel;
         buttons.append(button);
-        options.append(new Option(imageLabel, index));
+        options.append(new Option(values[0], index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
@@ -331,6 +335,10 @@
     });
 
     select.addEventListener("change", () => activate(Number(select.value)));
+    copyCode.addEventListener("click", () => {
+      const { code } = drafts[active];
+      if (code) copy(code);
+    });
     tabs.addEventListener("click", event => {
       const tab = event.target.closest("[data-position]");
       if (tab) activate(Number(tab.dataset.position));
@@ -376,7 +384,18 @@
       render();
     });
     view.addEventListener("input", event => {
+      const index = amountFields.indexOf(event.target);
+      if (index !== -1) drafts[active].importedAmounts[index] = undefined;
       if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
+    });
+    view.addEventListener("change", event => {
+      const input = event.target;
+      if (!amountFields.includes(input)) return;
+      const amount = parseMoney(input.value);
+      if (Number.isFinite(amount)) {
+        input.value = inputValue.format(amount);
+        render();
+      }
     });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
     copyEmail.addEventListener("click", async () => {

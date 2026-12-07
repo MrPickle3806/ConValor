@@ -75,6 +75,35 @@
   max-width: 520px;
 }
 
+.position-cedente-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(110px, 28%, 160px);
+  gap: 10px;
+  align-items: end;
+  max-width: 690px;
+  margin: 12px 0;
+}
+
+.position-code {
+  width: 100%;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 12px;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.position-code:hover {
+  border-color: var(--ac);
+  transform: none;
+}
+
+.position-code .i {
+  flex-shrink: 0;
+}
+
 .position-attachment {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
