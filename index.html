@@ -1118,6 +1118,94 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 }
 
 </style>
+<style>
+.position-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.position-fields > *,
+.position-pending > * {
+  min-width: 0;
+}
+
+.position-status {
+  margin: 0;
+  color: var(--mu);
+}
+
+.position-status:empty {
+  display: none;
+}
+
+.position-status.position-error {
+  color: var(--rd);
+}
+
+.position-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.position-values > div {
+  padding: 10px 12px;
+  background: var(--s2);
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+}
+
+.position-values dt {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.position-values dd {
+  margin: 2px 0 0;
+  color: var(--pr);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.position-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.position-pending .ib {
+  min-height: 44px;
+}
+
+.position-note,
+.position-actions {
+  margin-top: 12px;
+}
+
+.position-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#v-position textarea {
+  min-height: 76px;
+}
+
+#pos-email {
+  min-height: 270px;
+}
+
+@media (max-width: 680px) {
+  .position-pending {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -1264,7 +1352,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
         <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
         <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
       </fieldset>
-      <p class="spreadsheet-hint spreadsheet-calculation">A classificação começa pelo saldo em aberto. Preencha <strong>Vlr. Final</strong> nas abas de tranches para atualizar a classificação e o total baixado no <strong>Detalhamento diário</strong>.</p>
+      <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
       <button class="btn" type="submit">
         <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
       </button>
@@ -1275,6 +1363,70 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
       <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
       <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
     </dl>
+    <p class="spreadsheet-hint"><a href="#/posicao">Montar uma posição com a planilha preenchida</a></p>
+  </div>
+</section>
+
+<section class="view" id="v-position" hidden>
+  <div class="card">
+    <h2>Importar Tranche Tomada</h2>
+    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel, salve o relatório e selecione o arquivo. A importação lista os cedentes com baixa e acontece no próprio navegador.</p>
+    <div class="fg position-fields">
+      <div class="fld">
+        <label for="pos-file">Planilha preenchida (.xlsx)</label>
+        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
+      </div>
+      <div class="fld" id="pos-choose" hidden>
+        <label for="pos-cedente-select">Cedente da planilha</label>
+        <select id="pos-cedente-select"></select>
+      </div>
+    </div>
+    <p class="position-status" id="pos-import-status" role="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>Posição da tranche</h2>
+    <div class="fg position-fields">
+      <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
+      <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+    </div>
+    <dl class="position-values" aria-label="Valores calculados">
+      <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
+      <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
+      <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Pendências na tranche</h2>
+    <p class="sub">Adicione as linhas da sua tabela dinâmica com Rótulo, Sit.Adicional e Vlr.Aberto.</p>
+    <div id="pos-pending"></div>
+    <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    <div class="fld position-note">
+      <label for="pos-note">Observação e próximo passo (opcional)</label>
+      <textarea id="pos-note" rows="3" maxlength="4000" placeholder="Ex.: O sacado solicitou retorno após o almoço. Atualizaremos a posição após o contato."></textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Prévia do e-mail</h2>
+    <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+    <div id="pos-preview" hidden>
+      <div class="fld">
+        <label for="pos-subject">Assunto do e-mail</label>
+        <input id="pos-subject" readonly>
+      </div>
+      <div class="fld position-note">
+        <label for="pos-email">Corpo do e-mail</label>
+        <textarea id="pos-email" rows="13" readonly></textarea>
+      </div>
+      <div class="position-actions">
+        <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+        <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -2779,13 +2931,14 @@ SOFTWARE.
     return xml;
   }
 
-  function unpack(bytes) {
+  function unpack(bytes, sheetPaths) {
     let originalSize = 0;
     const accepted = new Set();
     try {
       return window.fflate.unzipSync(bytes, {
         filter(entry) {
           if (!/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[\w.-]+\.xml)$/.test(entry.name)) return false;
+          if (sheetPaths && entry.name.startsWith("xl/worksheets/") && !sheetPaths.has(entry.name)) return false;
           if (accepted.has(entry.name)) throw new Error();
           accepted.add(entry.name);
           originalSize += entry.originalSize;
@@ -2794,7 +2947,7 @@ SOFTWARE.
         }
       });
     } catch {
-      throw new Error("Não foi possível abrir o arquivo. Confira se é um .xlsx do Metabase e se o conteúdo é menor que 32 MB.");
+      throw new Error("Não foi possível abrir o .xlsx. Confira se o arquivo está íntegro e se o conteúdo é menor que 32 MB.");
     }
   }
 
@@ -2807,15 +2960,22 @@ SOFTWARE.
       .map(text => text.textContent).join("");
   }
 
-  function worksheet(parts) {
+  function worksheets(parts) {
     const sheets = elements(readXml(parts["xl/workbook.xml"]), "sheet");
-    const sheet = sheets.find(item => item.getAttribute("name") === "Query result") || sheets[0];
-    const relationship = sheet?.getAttributeNS(relNS, "id");
     const relations = readXml(parts["xl/_rels/workbook.xml.rels"]).getElementsByTagNameNS(packageNS, "Relationship");
-    const target = Array.from(relations).find(item => relationship && item.getAttribute("Id") === relationship &&
-      item.getAttribute("Type") === relNS + "/worksheet" && item.getAttribute("TargetMode") !== "External");
-    const path = target?.getAttribute("Target");
-    return readXml(parts[path?.startsWith("/") ? path.slice(1) : "xl/" + path]);
+    const targets = Array.from(relations).filter(item =>
+      item.getAttribute("Type") === relNS + "/worksheet" && item.getAttribute("TargetMode") !== "External"
+    );
+    return new Map(sheets.flatMap(sheet => {
+      const id = sheet.getAttributeNS(relNS, "id");
+      const path = targets.find(item => id && item.getAttribute("Id") === id)?.getAttribute("Target");
+      return path ? [[sheet.getAttribute("name"), path.startsWith("/") ? path.slice(1) : "xl/" + path]] : [];
+    }));
+  }
+
+  function sharedStrings(parts) {
+    return parts["xl/sharedStrings.xml"]
+      ? elements(readXml(parts["xl/sharedStrings.xml"]), "si").map(richText) : [];
   }
 
   function rowValues(row, shared) {
@@ -2845,8 +3005,10 @@ SOFTWARE.
   }
 
   function readRows(parts) {
-    const shared = parts["xl/sharedStrings.xml"] ? elements(readXml(parts["xl/sharedStrings.xml"]), "si").map(richText) : [];
-    const rows = elements(worksheet(parts), "row");
+    const shared = sharedStrings(parts);
+    const sheets = worksheets(parts);
+    const path = sheets.get("Query result") || sheets.values().next().value;
+    const rows = elements(readXml(parts[path]), "row");
     if (rows.length > rowLimit + 1) throw new Error("Use uma exportação com até 30.000 linhas de dados.");
     if (!rows.length) throw new Error("A planilha não contém o cabeçalho da exportação do Metabase.");
     const columns = new Map();
@@ -2880,6 +3042,62 @@ SOFTWARE.
     });
   }
 
+  function positionBalance(initial, final, limit) {
+    function round(value, scale) {
+      return Math.sign(value) * Math.round((Math.abs(value) + scale * Number.EPSILON) * 100) / 100;
+    }
+    return {
+      difference: round(initial - final, Math.max(Math.abs(initial), Math.abs(final))),
+      available: round(limit - final, Math.max(Math.abs(limit), Math.abs(final)))
+    };
+  }
+
+  async function readPositions(file) {
+    const bytes = await fileBytes(file);
+    const workbook = unpack(bytes, new Set());
+    const sheets = worksheets(workbook);
+    const detailTabs = categories.map(category => sheets.get(category.tab));
+    if (detailTabs.some(path => !path)) {
+      throw new Error("Selecione uma planilha Tranche Tomada gerada pelo ConValor.");
+    }
+    const parts = unpack(bytes, new Set(detailTabs));
+    const shared = sharedStrings(parts);
+    const positions = [];
+    for (const [index, path] of detailTabs.entries()) {
+      const tab = categories[index].tab;
+      const [header, ...rows] = elements(readXml(parts[path]), "row");
+      if (rows.length > rowLimit) throw new Error("Use um relatório com até 30.000 linhas por aba.");
+      const columns = new Map(header ? Array.from(rowValues(header, shared), ([cell, label]) => [
+        typeof label === "string" ? label.trim().toLowerCase() : "", cell
+      ]) : []);
+      const [codeCol, nameCol, limitCol, initialCol, finalCol] = [
+        "cd_cedente", "nm_cedente", "vl_limite", "vl_aberto_tranche", "vlr.final"
+      ].map(label => columns.get(label));
+      if (![codeCol, nameCol, limitCol, initialCol, finalCol].every(Boolean)) {
+        throw new Error("A aba " + tab + " não tem as colunas esperadas do relatório.");
+      }
+      for (const [offset, row] of rows.entries()) {
+        const values = rowValues(row, shared);
+        const code = String(values.get(codeCol) ?? "").trim();
+        if (!code) continue;
+        const final = values.get(finalCol);
+        if (final == null || final === "") continue;
+        const initial = numeric(values.get(initialCol));
+        const limit = numeric(values.get(limitCol));
+        const line = Number(row.getAttribute("r")) || offset + 2;
+        if (![initial, final, limit].every(Number.isFinite)) {
+          throw new Error("Confira os valores numéricos da aba " + tab + ", linha " + line + ".");
+        }
+        const { difference } = positionBalance(initial, final, limit);
+        if (difference > 0) {
+          const name = String(values.get(nameCol) ?? "").trim() || code;
+          positions.push({ name, code, initial, final, limit, difference, tab, line });
+        }
+      }
+    }
+    return positions;
+  }
+
   function escapeXml(value) {
     return String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/g, "")
       .replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -2900,10 +3118,10 @@ SOFTWARE.
     return "ABCDEFGHIJKLMNOP"[index];
   }
 
-  function sheetXml(rows, widths, { filter = "", merge = "", hiddenColumn = "" } = {}) {
+  function sheetXml(rows, widths, { filter = "", merge = "", hiddenColumns = [] } = {}) {
     const views = filter ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
     const columns = widths.map((width, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + width +
-      '" customWidth="1"' + (columnName(i) === hiddenColumn ? ' hidden="1"' : "") + "/>").join("");
+      '" customWidth="1"' + (hiddenColumns.includes(columnName(i)) ? ' hidden="1"' : "") + "/>").join("");
     return '<worksheet xmlns="' + ns + '">' + views + "<cols>" + columns + "</cols><sheetData>" + rows.join("") + "</sheetData>" +
       (filter ? '<autoFilter ref="' + filter + '"/>' : "") +
       (merge ? '<mergeCells count="1"><mergeCell ref="' + merge + '"/></mergeCells>' : "") + "</worksheet>";
@@ -2951,7 +3169,7 @@ SOFTWARE.
     const widths = [17, 50, 18, 17, 19, 18, 19, 15, 16, 22, 19, 23, 19, 19, 19].slice(0, labels.length);
     if (dateColumn) widths.push(10);
     return sheetXml(rows, widths,
-      { filter: "A1:" + lastColumn + last, hiddenColumn: dateColumn });
+      { filter: "A1:" + lastColumn + last, hiddenColumns: dateColumn ? [dateColumn] : [] });
   }
 
   function detailSummary(dates, groups) {
@@ -2992,11 +3210,51 @@ SOFTWARE.
     return sheetXml(rows, [9, 9, 15, 29, 31, 22, 25], { merge: "C3:G3" });
   }
 
+  function positionSheet(groups) {
+    const labels = ["Cedente", "Valor inicial", "Valor final", "Diferença", "Valor limite", "Valor disponível"];
+    const headers = labels.map((label, col) => cell(columnName(col) + "1", label, 1));
+    const lengths = categories.map(category => groups[category.key].length);
+    const total = lengths.reduce((sum, count) => sum + count, 0);
+    const stride = total + 1;
+    const rows = [rowXml(1, [...headers, cell("G1", 0, 0)], 22)];
+    const blocks = [];
+    let first = 0;
+    categories.forEach(({ tab }, index) => {
+      const count = lengths[index];
+      if (count) blocks.push({ tab, first, count });
+      first += count;
+    });
+
+    for (const { tab, first, count } of blocks) {
+      for (let offset = 0; offset < count; offset++) {
+        const line = first + offset + 2;
+        const detailLine = offset + 2;
+        const pick = "$H" + line;
+        // A sequência cresce a cada linha e salta um bloco quando há baixa.
+        // MATCH localiza cada baixa por busca binária, sem deixar buracos na lista.
+        const rank = "G" + (line - 1) + "+1+IF(MAX('" + tab + "'!N" + detailLine + ",0)>0," + stride + ",0)";
+        const goal = (line - 1) * stride;
+        const match = "IF($G$" + stride + ">=" + goal + ",MATCH(" + goal + ",$G$1:$G$" + stride + ',1),0)';
+        const byColumn = column => blocks.reduceRight((fallback, block) => {
+          const item = "INDEX('" + block.tab + "'!$" + column + "$2:$" + column + "$" + (block.count + 1) + "," +
+            pick + (block.first ? "-" + block.first : "") + ")";
+          return fallback ? "IF(" + pick + "<=" + (block.first + block.count) + "," + item + "," + fallback + ")" : item;
+        }, "");
+        const cells = ["B", "L", "M", "N", "F"].map((column, col) =>
+          cell(columnName(col) + line, "", col ? 15 : 0, 'IF(' + pick + '=0,"",' + byColumn(column) + ")"));
+        cells.push(cell("F" + line, "", 15, 'IF(' + pick + '=0,"",ROUND(E' + line + '-C' + line + ',2))'));
+        cells.push(cell("G" + line, line - 1, 0, rank), cell("H" + line, 0, 0, match));
+        rows.push(rowXml(line, cells));
+      }
+    }
+    return sheetXml(rows, [51, 21, 21, 21, 21, 21, 10, 10], { hiddenColumns: ["G", "H"] });
+  }
+
   function stylesXml() {
     const formats = [
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
       [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
-      [0,0,0,1], [0,0,164,1]
+      [0,0,0,1], [0,0,164,1], [0,0,164,0]
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
       '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + (i > 0 && i < 13 ? 1 : 0) +
@@ -3018,7 +3276,7 @@ SOFTWARE.
   }
 
   function downloadBytes(sources) {
-    const names = [...categories.map(category => category.tab), "Detalhamento diário"];
+    const names = [...categories.map(category => category.tab), "Detalhamento diário", "Cedentes para posição"];
     const dates = [...new Set(sources.map(source => source.date))];
     const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
     sources.forEach(({ rows, date }) => {
@@ -3045,19 +3303,24 @@ SOFTWARE.
     categories.forEach((category, index) => write("xl/" + sheetParts[index],
       detailSheet(groups[category.key], category, dates.length > 1)));
     write("xl/" + sheetParts[3], detailSummary(dates, groups));
+    write("xl/" + sheetParts[4], positionSheet(groups));
     return {
       bytes: window.fflate.zipSync(files, { level: 4 }),
       counts: Object.fromEntries(categories.map(({ key }) => [key, groups[key].length]))
     };
   }
 
+  async function fileBytes(file) {
+    if (!file?.size || file.size > fileLimit) throw new Error("Selecione uma planilha .xlsx com até 16 MB.");
+    if (!window.fflate) throw new Error("O leitor de planilhas não carregou. Atualize o ConValor e tente novamente.");
+    return new Uint8Array(await file.arrayBuffer());
+  }
+
   async function loadSource(file, isoDate) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || isoDate < "1900-01-01") throw new Error("Informe uma data de relatório válida.");
     const date = new Date(isoDate + "T00:00:00Z");
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) throw new Error("Informe uma data de relatório válida.");
-    if (!file?.size || file.size > fileLimit) throw new Error("Selecione uma planilha .xlsx com até 16 MB.");
-    if (!window.fflate) throw new Error("O leitor de planilhas não carregou. Atualize o ConValor e tente novamente.");
-    const parts = unpack(new Uint8Array(await file.arrayBuffer()));
+    const parts = unpack(await fileBytes(file));
     let rows;
     try {
       rows = readRows(parts);
@@ -3114,7 +3377,7 @@ SOFTWARE.
     return { bytes: window.fflate.zipSync(files, { level: 0 }), counts, filename: first + "_Separadas.zip", mime: "application/zip" };
   }
 
-  CV.TrancheSpreadsheet = { generate, generateBatch };
+  CV.TrancheSpreadsheet = { generate, generateBatch, readPositions, positionBalance };
 })(window.CV);
 
 </script>
@@ -3990,6 +4253,212 @@ CV.KnowledgeController={init:function(){
       });
     }
   };
+})(window.CV);
+
+</script>
+<script>
+(function (CV) {
+  "use strict";
+
+  const { $, $$, copy } = CV.U;
+  const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 12 });
+  const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
+  const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
+
+  function parseMoney(raw) {
+    let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
+    if (/^-?(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,12}$/.test(value)) {
+      value = value.replace(/\./g, "").replace(",", ".");
+    } else if (/^-?\d{1,3}(?:\.\d{3})+$/.test(value)) {
+      value = value.replace(/\./g, "");
+    } else if (!/^-?\d+(?:\.\d{1,12})?$/.test(value)) {
+      return NaN;
+    }
+    const amount = Number(value);
+    return Number.isSafeInteger(Math.round(amount * 100)) ? amount : NaN;
+  }
+
+  function formatMoney(amount) {
+    return money.format(Object.is(amount, -0) ? 0 : amount).replace(/\u00a0/g, " ");
+  }
+
+  function greeting() {
+    const currentHour = Number(hour.format(new Date()));
+    if (currentHour < 12) return "bom dia";
+    return currentHour < 18 ? "boa tarde" : "boa noite";
+  }
+
+  function addPending(container, id) {
+    const row = document.createElement("div");
+    row.className = "position-pending";
+    row.innerHTML = rowFields.map(([label, key]) => {
+      const fieldId = "pos-pending-" + id + "-" + key;
+      return '<div class="fld"><label for="' + fieldId + '">' + label + '</label><input id="' + fieldId +
+        '" name="' + key + '"' + (key === "amount" ? ' inputmode="decimal" maxlength="28"' : ' maxlength="200"') + "></div>";
+    }).join("") + '<button class="ib" type="button" data-pos-remove aria-label="Remover pendência">' +
+      '<svg class="i" aria-hidden="true"><use href="#trash"/></svg></button>';
+    container.append(row);
+    $("input", row).focus();
+  }
+
+  function readPending(container) {
+    return $$(".position-pending", container).flatMap(row => {
+      const [label, situation, amount] = $$("input", row).map(input => input.value.trim());
+      if (!label && !situation && !amount) return [];
+      const open = parseMoney(amount);
+      if (!label || !Number.isFinite(open)) {
+        throw new Error("Preencha Rótulo e Vlr.Aberto em cada pendência.");
+      }
+      return [label + " | " + (situation || "—") + " | " + formatMoney(open)];
+    });
+  }
+
+  function init() {
+    const view = $("#v-position");
+    const file = $("#pos-file");
+    const importStatus = $("#pos-import-status");
+    const chooser = $("#pos-choose");
+    const select = $("#pos-cedente-select");
+    const name = $("#pos-name");
+    const initial = $("#pos-initial");
+    const final = $("#pos-final");
+    const limit = $("#pos-limit");
+    const values = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
+    const pending = $("#pos-pending");
+    const add = $("#pos-add-pending");
+    const note = $("#pos-note");
+    const preview = $("#pos-preview");
+    const previewStatus = $("#pos-preview-status");
+    const subject = $("#pos-subject");
+    const body = $("#pos-email");
+    let positions = [];
+    let upload = 0;
+    let nextPending = 0;
+
+    function status(message, failed = false) {
+      importStatus.textContent = message;
+      importStatus.classList.toggle("position-error", failed);
+    }
+
+    function render() {
+      const cedente = name.value.trim();
+      const starting = parseMoney(initial.value);
+      const taken = parseMoney(final.value);
+      const ceiling = parseMoney(limit.value);
+      const validNumbers = [starting, taken, ceiling].every(Number.isFinite);
+      const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
+      const settled = Math.max(0, difference);
+      [settled, taken, available].forEach((value, index) => {
+        values[index].textContent = Number.isFinite(value) ? formatMoney(value) : "—";
+      });
+
+      preview.hidden = true;
+      previewStatus.hidden = false;
+      subject.value = body.value = "";
+      if (!cedente || !validNumbers) {
+        previewStatus.textContent = "Preencha o cedente e informe valores válidos para montar o e-mail.";
+        return;
+      }
+      let records;
+      try {
+        records = readPending(pending);
+      } catch (error) {
+        previewStatus.textContent = error.message;
+        return;
+      }
+
+      subject.value = "Posição de tranche - " + cedente;
+      const lines = [
+        "Olá, " + greeting() + "!", "", "Segue posição da tranche:", "", "Cedente: " + cedente, "",
+        "Valor inicial: " + formatMoney(starting),
+        "Valor baixado: " + formatMoney(settled),
+        "Valor tomado: " + formatMoney(taken),
+        "Valor disponível: " + formatMoney(available)
+      ];
+      const observation = note.value.trim();
+      if (records.length || observation) {
+        lines.push("", "Pendências na tranche:");
+        if (records.length) lines.push("", "Rótulo | Sit.Adicional | Vlr.Aberto", ...records);
+        if (observation) lines.push("", observation);
+      }
+      body.value = lines.join("\n");
+      preview.hidden = false;
+      previewStatus.hidden = true;
+    }
+
+    function usePosition(position) {
+      if (!position) return;
+      name.value = position.name;
+      initial.value = inputValue.format(position.initial);
+      final.value = inputValue.format(position.final);
+      limit.value = inputValue.format(position.limit);
+      pending.replaceChildren();
+      note.value = "";
+      render();
+    }
+
+    file.addEventListener("change", async () => {
+      const request = ++upload;
+      positions = [];
+      chooser.hidden = true;
+      select.replaceChildren();
+      const source = file.files[0];
+      if (!source) {
+        status("");
+        return;
+      }
+      if (!/\.xlsx$/i.test(source.name)) {
+        status("Selecione o arquivo .xlsx da Tranche Tomada.", true);
+        return;
+      }
+
+      status("Lendo os cedentes com baixa…");
+      try {
+        const records = await CV.TrancheSpreadsheet.readPositions(source);
+        if (request !== upload) return;
+        positions = records;
+        if (!records.length) {
+          status("Nenhuma diferença positiva encontrada. Confira se a coluna Vlr.Final está preenchida no arquivo salvo.");
+          return;
+        }
+
+        const options = document.createDocumentFragment();
+        options.append(new Option("Selecione um cedente", ""));
+        records.forEach((position, index) => {
+          const label = position.name + " · " + position.code + " · " + formatMoney(position.difference) +
+            " baixados (" + position.tab + ", linha " + position.line + ")";
+          options.append(new Option(label, index));
+        });
+        select.replaceChildren(options);
+        chooser.hidden = false;
+        if (records.length === 1) {
+          select.value = "0";
+          usePosition(records[0]);
+        }
+        status(records.length === 1 ? "1 posição com baixa encontrada." : records.length + " posições com baixa encontradas.");
+      } catch (error) {
+        if (request === upload) status(error.message, true);
+      }
+    });
+
+    select.addEventListener("change", () => usePosition(positions[select.value]));
+    add.addEventListener("click", () => addPending(pending, ++nextPending));
+    pending.addEventListener("click", event => {
+      const remove = event.target.closest("[data-pos-remove]");
+      if (!remove) return;
+      remove.closest(".position-pending").remove();
+      add.focus();
+      render();
+    });
+    view.addEventListener("input", event => {
+      if ([name, initial, final, limit, note].includes(event.target) || pending.contains(event.target)) render();
+    });
+    $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
+    $("#pos-copy-email").addEventListener("click", () => { if (body.value) copy(body.value); });
+  }
+
+  CV.PositionController = { init };
 })(window.CV);
 
 </script>
@@ -5726,6 +6195,7 @@ var ROUTES=[
  {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
  {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
  {key:"spreadsheets",slug:"planilhas",title:"Planilhas",icon:"chart",group:"tools"},
+ {key:"position",slug:"posicao",title:"Posição",icon:"note",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
@@ -5739,7 +6209,7 @@ var GROUPS=[
  {key:"management",title:"Gestão",icon:"chart",restricted:true,open:true},
  {key:"data",title:"Acompanhamento",icon:"chart"},
  {key:"access",title:"Acesso",icon:"shield",open:true}];
-var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Spreadsheets","Trends","History","Privacy","Team","Receipts","Account"];
+var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Spreadsheets","Position","Trends","History","Privacy","Team","Receipts","Account"];
 CV.App={start:function(){
  Bus.on("toast",function(m){S.toast(m)});   /* primeiro: avisos de corrupção/limpeza durante a inicialização precisam aparecer */
  CV.History.init();CV.Returns.init();CV.Docs.init();CV.Speller.init();

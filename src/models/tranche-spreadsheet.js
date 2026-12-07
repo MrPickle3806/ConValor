@@ -31,13 +31,14 @@
     return xml;
   }
 
-  function unpack(bytes) {
+  function unpack(bytes, sheetPaths) {
     let originalSize = 0;
     const accepted = new Set();
     try {
       return window.fflate.unzipSync(bytes, {
         filter(entry) {
           if (!/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[\w.-]+\.xml)$/.test(entry.name)) return false;
+          if (sheetPaths && entry.name.startsWith("xl/worksheets/") && !sheetPaths.has(entry.name)) return false;
           if (accepted.has(entry.name)) throw new Error();
           accepted.add(entry.name);
           originalSize += entry.originalSize;
@@ -46,7 +47,7 @@
         }
       });
     } catch {
-      throw new Error("Não foi possível abrir o arquivo. Confira se é um .xlsx do Metabase e se o conteúdo é menor que 32 MB.");
+      throw new Error("Não foi possível abrir o .xlsx. Confira se o arquivo está íntegro e se o conteúdo é menor que 32 MB.");
     }
   }
 
@@ -59,15 +60,22 @@
       .map(text => text.textContent).join("");
   }
 
-  function worksheet(parts) {
+  function worksheets(parts) {
     const sheets = elements(readXml(parts["xl/workbook.xml"]), "sheet");
-    const sheet = sheets.find(item => item.getAttribute("name") === "Query result") || sheets[0];
-    const relationship = sheet?.getAttributeNS(relNS, "id");
     const relations = readXml(parts["xl/_rels/workbook.xml.rels"]).getElementsByTagNameNS(packageNS, "Relationship");
-    const target = Array.from(relations).find(item => relationship && item.getAttribute("Id") === relationship &&
-      item.getAttribute("Type") === relNS + "/worksheet" && item.getAttribute("TargetMode") !== "External");
-    const path = target?.getAttribute("Target");
-    return readXml(parts[path?.startsWith("/") ? path.slice(1) : "xl/" + path]);
+    const targets = Array.from(relations).filter(item =>
+      item.getAttribute("Type") === relNS + "/worksheet" && item.getAttribute("TargetMode") !== "External"
+    );
+    return new Map(sheets.flatMap(sheet => {
+      const id = sheet.getAttributeNS(relNS, "id");
+      const path = targets.find(item => id && item.getAttribute("Id") === id)?.getAttribute("Target");
+      return path ? [[sheet.getAttribute("name"), path.startsWith("/") ? path.slice(1) : "xl/" + path]] : [];
+    }));
+  }
+
+  function sharedStrings(parts) {
+    return parts["xl/sharedStrings.xml"]
+      ? elements(readXml(parts["xl/sharedStrings.xml"]), "si").map(richText) : [];
   }
 
   function rowValues(row, shared) {
@@ -97,8 +105,10 @@
   }
 
   function readRows(parts) {
-    const shared = parts["xl/sharedStrings.xml"] ? elements(readXml(parts["xl/sharedStrings.xml"]), "si").map(richText) : [];
-    const rows = elements(worksheet(parts), "row");
+    const shared = sharedStrings(parts);
+    const sheets = worksheets(parts);
+    const path = sheets.get("Query result") || sheets.values().next().value;
+    const rows = elements(readXml(parts[path]), "row");
     if (rows.length > rowLimit + 1) throw new Error("Use uma exportação com até 30.000 linhas de dados.");
     if (!rows.length) throw new Error("A planilha não contém o cabeçalho da exportação do Metabase.");
     const columns = new Map();
@@ -132,6 +142,62 @@
     });
   }
 
+  function positionBalance(initial, final, limit) {
+    function round(value, scale) {
+      return Math.sign(value) * Math.round((Math.abs(value) + scale * Number.EPSILON) * 100) / 100;
+    }
+    return {
+      difference: round(initial - final, Math.max(Math.abs(initial), Math.abs(final))),
+      available: round(limit - final, Math.max(Math.abs(limit), Math.abs(final)))
+    };
+  }
+
+  async function readPositions(file) {
+    const bytes = await fileBytes(file);
+    const workbook = unpack(bytes, new Set());
+    const sheets = worksheets(workbook);
+    const detailTabs = categories.map(category => sheets.get(category.tab));
+    if (detailTabs.some(path => !path)) {
+      throw new Error("Selecione uma planilha Tranche Tomada gerada pelo ConValor.");
+    }
+    const parts = unpack(bytes, new Set(detailTabs));
+    const shared = sharedStrings(parts);
+    const positions = [];
+    for (const [index, path] of detailTabs.entries()) {
+      const tab = categories[index].tab;
+      const [header, ...rows] = elements(readXml(parts[path]), "row");
+      if (rows.length > rowLimit) throw new Error("Use um relatório com até 30.000 linhas por aba.");
+      const columns = new Map(header ? Array.from(rowValues(header, shared), ([cell, label]) => [
+        typeof label === "string" ? label.trim().toLowerCase() : "", cell
+      ]) : []);
+      const [codeCol, nameCol, limitCol, initialCol, finalCol] = [
+        "cd_cedente", "nm_cedente", "vl_limite", "vl_aberto_tranche", "vlr.final"
+      ].map(label => columns.get(label));
+      if (![codeCol, nameCol, limitCol, initialCol, finalCol].every(Boolean)) {
+        throw new Error("A aba " + tab + " não tem as colunas esperadas do relatório.");
+      }
+      for (const [offset, row] of rows.entries()) {
+        const values = rowValues(row, shared);
+        const code = String(values.get(codeCol) ?? "").trim();
+        if (!code) continue;
+        const final = values.get(finalCol);
+        if (final == null || final === "") continue;
+        const initial = numeric(values.get(initialCol));
+        const limit = numeric(values.get(limitCol));
+        const line = Number(row.getAttribute("r")) || offset + 2;
+        if (![initial, final, limit].every(Number.isFinite)) {
+          throw new Error("Confira os valores numéricos da aba " + tab + ", linha " + line + ".");
+        }
+        const { difference } = positionBalance(initial, final, limit);
+        if (difference > 0) {
+          const name = String(values.get(nameCol) ?? "").trim() || code;
+          positions.push({ name, code, initial, final, limit, difference, tab, line });
+        }
+      }
+    }
+    return positions;
+  }
+
   function escapeXml(value) {
     return String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/g, "")
       .replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -152,10 +218,10 @@
     return "ABCDEFGHIJKLMNOP"[index];
   }
 
-  function sheetXml(rows, widths, { filter = "", merge = "", hiddenColumn = "" } = {}) {
+  function sheetXml(rows, widths, { filter = "", merge = "", hiddenColumns = [] } = {}) {
     const views = filter ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
     const columns = widths.map((width, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + width +
-      '" customWidth="1"' + (columnName(i) === hiddenColumn ? ' hidden="1"' : "") + "/>").join("");
+      '" customWidth="1"' + (hiddenColumns.includes(columnName(i)) ? ' hidden="1"' : "") + "/>").join("");
     return '<worksheet xmlns="' + ns + '">' + views + "<cols>" + columns + "</cols><sheetData>" + rows.join("") + "</sheetData>" +
       (filter ? '<autoFilter ref="' + filter + '"/>' : "") +
       (merge ? '<mergeCells count="1"><mergeCell ref="' + merge + '"/></mergeCells>' : "") + "</worksheet>";
@@ -203,7 +269,7 @@
     const widths = [17, 50, 18, 17, 19, 18, 19, 15, 16, 22, 19, 23, 19, 19, 19].slice(0, labels.length);
     if (dateColumn) widths.push(10);
     return sheetXml(rows, widths,
-      { filter: "A1:" + lastColumn + last, hiddenColumn: dateColumn });
+      { filter: "A1:" + lastColumn + last, hiddenColumns: dateColumn ? [dateColumn] : [] });
   }
 
   function detailSummary(dates, groups) {
@@ -244,11 +310,51 @@
     return sheetXml(rows, [9, 9, 15, 29, 31, 22, 25], { merge: "C3:G3" });
   }
 
+  function positionSheet(groups) {
+    const labels = ["Cedente", "Valor inicial", "Valor final", "Diferença", "Valor limite", "Valor disponível"];
+    const headers = labels.map((label, col) => cell(columnName(col) + "1", label, 1));
+    const lengths = categories.map(category => groups[category.key].length);
+    const total = lengths.reduce((sum, count) => sum + count, 0);
+    const stride = total + 1;
+    const rows = [rowXml(1, [...headers, cell("G1", 0, 0)], 22)];
+    const blocks = [];
+    let first = 0;
+    categories.forEach(({ tab }, index) => {
+      const count = lengths[index];
+      if (count) blocks.push({ tab, first, count });
+      first += count;
+    });
+
+    for (const { tab, first, count } of blocks) {
+      for (let offset = 0; offset < count; offset++) {
+        const line = first + offset + 2;
+        const detailLine = offset + 2;
+        const pick = "$H" + line;
+        // A sequência cresce a cada linha e salta um bloco quando há baixa.
+        // MATCH localiza cada baixa por busca binária, sem deixar buracos na lista.
+        const rank = "G" + (line - 1) + "+1+IF(MAX('" + tab + "'!N" + detailLine + ",0)>0," + stride + ",0)";
+        const goal = (line - 1) * stride;
+        const match = "IF($G$" + stride + ">=" + goal + ",MATCH(" + goal + ",$G$1:$G$" + stride + ',1),0)';
+        const byColumn = column => blocks.reduceRight((fallback, block) => {
+          const item = "INDEX('" + block.tab + "'!$" + column + "$2:$" + column + "$" + (block.count + 1) + "," +
+            pick + (block.first ? "-" + block.first : "") + ")";
+          return fallback ? "IF(" + pick + "<=" + (block.first + block.count) + "," + item + "," + fallback + ")" : item;
+        }, "");
+        const cells = ["B", "L", "M", "N", "F"].map((column, col) =>
+          cell(columnName(col) + line, "", col ? 15 : 0, 'IF(' + pick + '=0,"",' + byColumn(column) + ")"));
+        cells.push(cell("F" + line, "", 15, 'IF(' + pick + '=0,"",ROUND(E' + line + '-C' + line + ',2))'));
+        cells.push(cell("G" + line, line - 1, 0, rank), cell("H" + line, 0, 0, match));
+        rows.push(rowXml(line, cells));
+      }
+    }
+    return sheetXml(rows, [51, 21, 21, 21, 21, 21, 10, 10], { hiddenColumns: ["G", "H"] });
+  }
+
   function stylesXml() {
     const formats = [
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
       [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
-      [0,0,0,1], [0,0,164,1]
+      [0,0,0,1], [0,0,164,1], [0,0,164,0]
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
       '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + (i > 0 && i < 13 ? 1 : 0) +
@@ -270,7 +376,7 @@
   }
 
   function downloadBytes(sources) {
-    const names = [...categories.map(category => category.tab), "Detalhamento diário"];
+    const names = [...categories.map(category => category.tab), "Detalhamento diário", "Cedentes para posição"];
     const dates = [...new Set(sources.map(source => source.date))];
     const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
     sources.forEach(({ rows, date }) => {
@@ -297,19 +403,24 @@
     categories.forEach((category, index) => write("xl/" + sheetParts[index],
       detailSheet(groups[category.key], category, dates.length > 1)));
     write("xl/" + sheetParts[3], detailSummary(dates, groups));
+    write("xl/" + sheetParts[4], positionSheet(groups));
     return {
       bytes: window.fflate.zipSync(files, { level: 4 }),
       counts: Object.fromEntries(categories.map(({ key }) => [key, groups[key].length]))
     };
   }
 
+  async function fileBytes(file) {
+    if (!file?.size || file.size > fileLimit) throw new Error("Selecione uma planilha .xlsx com até 16 MB.");
+    if (!window.fflate) throw new Error("O leitor de planilhas não carregou. Atualize o ConValor e tente novamente.");
+    return new Uint8Array(await file.arrayBuffer());
+  }
+
   async function loadSource(file, isoDate) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || isoDate < "1900-01-01") throw new Error("Informe uma data de relatório válida.");
     const date = new Date(isoDate + "T00:00:00Z");
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) throw new Error("Informe uma data de relatório válida.");
-    if (!file?.size || file.size > fileLimit) throw new Error("Selecione uma planilha .xlsx com até 16 MB.");
-    if (!window.fflate) throw new Error("O leitor de planilhas não carregou. Atualize o ConValor e tente novamente.");
-    const parts = unpack(new Uint8Array(await file.arrayBuffer()));
+    const parts = unpack(await fileBytes(file));
     let rows;
     try {
       rows = readRows(parts);
@@ -366,5 +477,5 @@
     return { bytes: window.fflate.zipSync(files, { level: 0 }), counts, filename: first + "_Separadas.zip", mime: "application/zip" };
   }
 
-  CV.TrancheSpreadsheet = { generate, generateBatch };
+  CV.TrancheSpreadsheet = { generate, generateBatch, readPositions, positionBalance };
 })(window.CV);
