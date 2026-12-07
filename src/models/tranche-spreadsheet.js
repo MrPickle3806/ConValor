@@ -229,8 +229,9 @@
         return 'COUNTIFS(' + final + ',0,' + final + ',"<>"' + matchDate(category, lastRow) + ')';
       });
       const settled = sumAcross((category, lastRow) => {
-        if (!multipleDates) return "'" + category.tab + "'!N" + (lastRow + 1);
-        return lastRow > 1 ? "SUMIFS(" + range(category, "N", lastRow) + matchDate(category, lastRow) + ")" : "0";
+        if (lastRow < 2) return "0";
+        const difference = range(category, "N", lastRow);
+        return 'SUMIFS(' + difference + ',' + difference + ',">0"' + matchDate(category, lastRow) + ')';
       });
       rows.push(rowXml(line, [cell("C" + line, date, 11), cell("D" + line, 0, 13, outOfLimit),
         cell("E" + line, 0, 13, zeroed), cell("F" + line, null, 13), cell("G" + line, 0, 14, settled)], 18));
