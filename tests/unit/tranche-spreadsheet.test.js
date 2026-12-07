@@ -51,12 +51,16 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
     const sheet4 = fflate.strFromU8(files["xl/worksheets/sheet4.xml"]);
     assert.match(sheet1, /r="B2" s="2" t="inlineStr"><is><t xml:space="preserve">=TEXTO/);
     assert.match(sheet1, /r="M2" s="4"\/>/);
-    assert.match(sheet1, /<f>IF\(ISNUMBER\(M2\)/);
+    assert.match(sheet1, /<f>IF\(ISNUMBER\(M2\),ROUND\(L2-M2,2\)/);
     assert.match(sheet1, /<f>SUM\(L2:L3\)<\/f><v>100.02/);
     assert.match(sheet1, /r="O2"[^>]*t="str"><f>IF\(IF\(ISNUMBER\(M2\),M2,L2\).*?<\/f><v>Extrapolado<\/v>/);
     assert.match(sheet1, /&quot;Extrapolado&quot;,&quot;Desestrapolado&quot;/);
     assert.match(sheet4, /COUNTIFS\(&apos;Extrapolado&apos;!O2:O3,&quot;Desestrapolado&quot;\)/);
-    assert.match(sheet4, /<f>&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N4\+&apos;Disponivel&apos;!N4<\/f>/);
+    const sumPositive = ["Extrapolado", "Atenção", "Disponivel"].map(tab => {
+      const difference = "&apos;" + tab + "&apos;!N2:N3";
+      return "SUMIFS(" + difference + "," + difference + ",&quot;&gt;0&quot;)";
+    }).join("+");
+    assert.ok(sheet4.includes("<f>" + sumPositive + "</f>"));
     assert.match(sheet4, /mergeCell ref="C3:G3"/);
     assert.match(sheet4, /r="C6"[^>]*><is><t[^>]*>TOTAL</);
     assert.doesNotMatch(sheet4, /<row r="[7-9]/);
@@ -89,7 +93,7 @@ test("consolida diferenças por dia e gera um ZIP sem colisões de nome", async 
     const daily = fflate.strFromU8(book["xl/worksheets/sheet4.xml"]);
     assert.doesNotMatch(styles, /<dxfs|&quot;Arquivo &quot;0/);
     assert.doesNotMatch(daily, /origem|exportação|r="H[1-9]/i);
-    assert.match(daily, /G5.*&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N3\+&apos;Disponivel&apos;!N3<\/f>/);
+    assert.match(daily, /G5.*SUMIFS\(&apos;Extrapolado&apos;!N2:N3,&apos;Extrapolado&apos;!N2:N3,&quot;&gt;0&quot;\)/);
     assert.match(daily, /G6.*SUM\(G5:G5\)/);
     assert.doesNotMatch(daily, /<row r="[7-9]/);
 
@@ -108,8 +112,9 @@ test("consolida diferenças por dia e gera um ZIP sem colisões de nome", async 
     assert.ok(mixedDetails[0].includes('r="P2" s="0"><v>' + firstDate + '</v>'));
     assert.ok(mixedDetails[0].includes('r="P3" s="0"><v>' + secondDate + '</v>'));
     assert.ok(mixedDetails[0].includes('r="P4" s="0"><v>' + firstDate + '</v>'));
-    assert.ok(mixedDaily.includes("SUMIFS(&apos;Extrapolado&apos;!N2:N4,&apos;Extrapolado&apos;!P2:P4," + firstDate + ")"));
-    assert.ok(mixedDaily.includes("SUMIFS(&apos;Extrapolado&apos;!N2:N4,&apos;Extrapolado&apos;!P2:P4," + secondDate + ")"));
+    const dailySettled = "SUMIFS(&apos;Extrapolado&apos;!N2:N4,&apos;Extrapolado&apos;!N2:N4,&quot;&gt;0&quot;,&apos;Extrapolado&apos;!P2:P4,";
+    assert.ok(mixedDaily.includes(dailySettled + firstDate + ")"));
+    assert.ok(mixedDaily.includes(dailySettled + secondDate + ")"));
     assert.match(mixedDaily, /G7.*SUM\(G5:G6\)/);
     assert.doesNotMatch(mixedDaily, /<row r="[89]/);
 
