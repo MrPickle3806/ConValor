@@ -58,6 +58,8 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
     assert.match(sheet4, /COUNTIFS\(&apos;Extrapolado&apos;!O2:O3,&quot;Desestrapolado&quot;\)/);
     assert.match(sheet4, /<f>&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N4\+&apos;Disponivel&apos;!N4<\/f>/);
     assert.match(sheet4, /mergeCell ref="C3:G3"/);
+    assert.match(sheet4, /r="C6"[^>]*><is><t[^>]*>TOTAL</);
+    assert.doesNotMatch(sheet4, /<row r="[7-9]/);
     const empty = await window.CV.TrancheSpreadsheet.generate(fixture([]), "2026-12-03");
     assert.deepEqual({ ...empty.counts }, { extrapolated: 0, attention: 0, available: 0 });
     await assert.rejects(window.CV.TrancheSpreadsheet.generate(fixture([], headings.slice(0, -1)), "2026-12-03"), /vl_aberto_tranche/);
@@ -67,7 +69,7 @@ test("separa as tranches no limite correto e gera totais e fórmulas com os inte
   }
 });
 
-test("consolida diferenças por arquivo sem mostrar a origem e gera um ZIP sem colisões de nome", async () => {
+test("consolida diferenças por dia e gera um ZIP sem colisões de nome", async () => {
   const { window } = new JSDOM();
   const attach = (records, name) => Object.assign(fixture(records), { name });
   try {
@@ -84,18 +86,32 @@ test("consolida diferenças por arquivo sem mostrar a origem e gera um ZIP sem c
     assert.deepEqual({ ...combined.counts }, { extrapolated: 2, attention: 1, available: 1 });
     const book = fflate.unzipSync(combined.bytes);
     const styles = fflate.strFromU8(book["xl/styles.xml"]);
-    const details = [1, 2, 3].map(i => fflate.strFromU8(book["xl/worksheets/sheet" + i + ".xml"]));
     const daily = fflate.strFromU8(book["xl/worksheets/sheet4.xml"]);
     assert.doesNotMatch(styles, /<dxfs|&quot;Arquivo &quot;0/);
-    for (const [index, detail] of details.entries()) {
+    assert.doesNotMatch(daily, /origem|exportação|r="H[1-9]/i);
+    assert.match(daily, /G5.*&apos;Extrapolado&apos;!N4\+&apos;Atenção&apos;!N3\+&apos;Disponivel&apos;!N3<\/f>/);
+    assert.match(daily, /G6.*SUM\(G5:G5\)/);
+    assert.doesNotMatch(daily, /<row r="[7-9]/);
+
+    const anotherDay = { file: attach([example(14, 100, 400)], "exportação 3.xlsx"), date: "2026-12-08" };
+    const mixed = await model.generateBatch([items[0], anotherDay, items[1]], "consolidated");
+    const mixedBook = fflate.unzipSync(mixed.bytes);
+    const mixedDaily = fflate.strFromU8(mixedBook["xl/worksheets/sheet4.xml"]);
+    const mixedDetails = [1, 2, 3].map(i => fflate.strFromU8(mixedBook["xl/worksheets/sheet" + i + ".xml"]));
+    const firstDate = (Date.UTC(2026, 11, 7) - Date.UTC(1899, 11, 30)) / 86400000;
+    const secondDate = firstDate + 1;
+    for (const [index, detail] of mixedDetails.entries()) {
       const hiddenColumn = index === 2 ? 15 : 16;
       assert.match(detail, new RegExp('<col min="' + hiddenColumn + '" max="' + hiddenColumn + '"[^>]+hidden="1"'));
       assert.doesNotMatch(detail, /Origem|conditionalFormatting/);
     }
-    assert.match(details[0], /r="P3" s="0"><v>2<\/v>/);
-    assert.doesNotMatch(daily, /origem|exportação|r="H[1-9]/i);
-    assert.match(daily, /G6.*SUMIFS\(&apos;Extrapolado&apos;!N2:N3,&apos;Extrapolado&apos;!P2:P3,2\)/);
-    assert.match(daily, /G8.*SUM\(G5:G7\)/);
+    assert.ok(mixedDetails[0].includes('r="P2" s="0"><v>' + firstDate + '</v>'));
+    assert.ok(mixedDetails[0].includes('r="P3" s="0"><v>' + secondDate + '</v>'));
+    assert.ok(mixedDetails[0].includes('r="P4" s="0"><v>' + firstDate + '</v>'));
+    assert.ok(mixedDaily.includes("SUMIFS(&apos;Extrapolado&apos;!N2:N4,&apos;Extrapolado&apos;!P2:P4," + firstDate + ")"));
+    assert.ok(mixedDaily.includes("SUMIFS(&apos;Extrapolado&apos;!N2:N4,&apos;Extrapolado&apos;!P2:P4," + secondDate + ")"));
+    assert.match(mixedDaily, /G7.*SUM\(G5:G6\)/);
+    assert.doesNotMatch(mixedDaily, /<row r="[89]/);
 
     const separate = await model.generateBatch(items, "separate");
     assert.equal(separate.filename, "Tranche_Tomada_07_12_Separadas.zip");
