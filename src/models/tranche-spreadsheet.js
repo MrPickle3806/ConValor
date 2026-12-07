@@ -152,7 +152,7 @@
     };
   }
 
-  async function readPositions(file, { includeAll = false } = {}) {
+  async function readPositions(file) {
     const bytes = await fileBytes(file);
     const workbook = unpack(bytes, new Set());
     const sheets = worksheets(workbook);
@@ -180,19 +180,18 @@
         const values = rowValues(row, shared);
         const code = String(values.get(codeCol) ?? "").trim();
         if (!code) continue;
-        const final = values.get(finalCol) ?? null;
-        const hasFinal = final !== null && final !== "";
-        if (!includeAll && !hasFinal) continue;
+        const final = values.get(finalCol);
+        if (final == null || final === "") continue;
         const initial = numeric(values.get(initialCol));
         const limit = numeric(values.get(limitCol));
         const line = Number(row.getAttribute("r")) || offset + 2;
-        if (![initial, limit].every(Number.isFinite) || (hasFinal && !Number.isFinite(final))) {
+        if (![initial, final, limit].every(Number.isFinite)) {
           throw new Error("Confira os valores numéricos da aba " + tab + ", linha " + line + ".");
         }
-        const difference = hasFinal ? positionBalance(initial, final, limit).difference : null;
-        if (includeAll || difference > 0) {
+        const { difference } = positionBalance(initial, final, limit);
+        if (difference > 0) {
           const name = String(values.get(nameCol) ?? "").trim() || code;
-          positions.push({ name, code, initial, final: hasFinal ? final : null, limit, difference, tab, line });
+          positions.push({ name, code, initial, final, limit, difference, tab, line });
         }
       }
     }

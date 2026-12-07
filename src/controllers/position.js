@@ -91,7 +91,7 @@
     return positions.map(position => {
       const { name, code, tab, line, initial, final, limit } = position;
       const label = names.get(name) === 1 ? name : name + " · " + code + " (" + tab + ", linha " + line + ")";
-      return makeDraft([name, ...[initial, final, limit].map(value => value === null ? "" : inputValue.format(value))], label);
+      return makeDraft([name, ...[initial, final, limit].map(value => inputValue.format(value))], label);
     });
   }
 
@@ -254,12 +254,12 @@
     }
 
     function setImported(positions) {
-      drafts = importedDrafts(positions);
-      const ready = positions.findIndex(position => position.final !== null);
-      active = Math.max(0, ready);
+      const imported = importedDrafts(positions);
+      drafts = imported.length ? imported : [makeDraft()];
+      active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      drafts.forEach(({ label }, index) => {
+      imported.forEach(({ label }, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -275,7 +275,7 @@
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
-      tabs.hidden = chooser.hidden = false;
+      tabs.hidden = chooser.hidden = !imported.length;
       showDraft();
     }
 
@@ -314,13 +314,13 @@
 
       status("Lendo os cedentes da planilha…");
       try {
-        const records = await CV.TrancheSpreadsheet.readPositions(source, { includeAll: true });
+        const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
+        setImported(records);
         if (!records.length) {
-          status("Nenhum cedente encontrado nesta planilha.");
+          status("Nenhum cedente com diferença positiva na planilha.");
           return;
         }
-        setImported(records);
         status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
         if (request === upload) status(error.message, true);
