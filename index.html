@@ -2914,20 +2914,20 @@ SOFTWARE.
     return '<row r="' + line + '"' + size + ">" + cells.join("") + "</row>";
   }
 
-  function sourceIndexColumn(category) {
+  function reportDateColumn(category) {
     return category.key === "available" ? "O" : "P";
   }
 
-  function detailSheet(data, category, consolidated) {
+  function detailSheet(data, category, multipleDates) {
     const hasFinalStatus = category.key !== "available";
     const labels = [...headers, "Vlr.Final", "Diferença"];
     if (hasFinalStatus) labels.push("Classificação.Fin");
-    // O índice oculto acompanha a linha ao ordenar a tabela e mantém o cálculo por arquivo.
-    const sourceColumn = consolidated ? sourceIndexColumn(category) : "";
-    const lastColumn = sourceColumn || columnName(labels.length - 1);
+    // A data oculta acompanha a linha ao ordenar a tabela e mantém o cálculo por dia.
+    const dateColumn = multipleDates ? reportDateColumn(category) : "";
+    const lastColumn = dateColumn || columnName(labels.length - 1);
     const rows = [rowXml(1, labels.map((label, i) => cell(columnName(i) + "1", label, 1)))];
     let openTotal = 0;
-    data.forEach(({ values, source }, i) => {
+    data.forEach(({ values, date }, i) => {
       const line = i + 2;
       openTotal += values[11];
       const cells = values.map((value, column) => cell(columnName(column) + line, value, detailStyles[column]));
@@ -2940,7 +2940,7 @@ SOFTWARE.
         const formula = 'IF(' + final + '>F' + line + ',"Extrapolado",' + next + ')';
         cells.push(cell("O" + line, category.label, 6, formula));
       }
-      if (sourceColumn) cells.push(cell(sourceColumn + line, source, 0));
+      if (dateColumn) cells.push(cell(dateColumn + line, date, 0));
       rows.push(rowXml(line, cells));
     });
     const last = data.length + 1;
@@ -2949,45 +2949,41 @@ SOFTWARE.
     rows.push(rowXml(total, [cell("K" + total, "TOTAL:", 7), aggregate("L", Math.round(openTotal * 100) / 100),
       aggregate("M", 0), aggregate("N", 0)]));
     const widths = [17, 50, 18, 17, 19, 18, 19, 15, 16, 22, 19, 23, 19, 19, 19].slice(0, labels.length);
-    if (sourceColumn) widths.push(10);
+    if (dateColumn) widths.push(10);
     return sheetXml(rows, widths,
-      { filter: "A1:" + lastColumn + last, hiddenColumn: sourceColumn });
+      { filter: "A1:" + lastColumn + last, hiddenColumn: dateColumn });
   }
 
-  function detailSummary(sources, groups) {
-    const consolidated = sources.length > 1;
+  function detailSummary(dates, groups) {
+    const multipleDates = dates.length > 1;
     const labels = ["Data", "Cedentes retirados do extrapolado", "Cedentes com tranche zerada", "Qntidade sacados", "Total baixado (R$)"];
     const rows = [
       rowXml(3, [cell("C3", "Detalhamento diário", 9)], 26),
       rowXml(4, labels.map((label, i) => cell(columnName(i + 2) + "4", label, 10)), 36)
     ];
     const sumAcross = expression => categories.map(category => expression(category, groups[category.key].length + 1)).join("+");
-    sources.forEach(({ date }, index) => {
+    dates.forEach((date, index) => {
       const line = index + 5;
-      const sourceId = index + 1;
       const range = (category, column, last) => "'" + category.tab + "'!" + column + "2:" + column + last;
-      const matchSource = (category, last) => consolidated
-        ? "," + range(category, sourceIndexColumn(category), last) + "," + sourceId : "";
+      const matchDate = (category, last) => multipleDates
+        ? "," + range(category, reportDateColumn(category), last) + "," + date : "";
       const extrapolated = categories[0];
       const last = groups.extrapolated.length + 1;
       const outOfLimit = last > 1 ? "COUNTIFS(" + range(extrapolated, "O", last) + ',"' + desestrapolado + '"' +
-        matchSource(extrapolated, last) + ")" : "0";
+        matchDate(extrapolated, last) + ")" : "0";
       const zeroed = sumAcross((category, lastRow) => {
         if (lastRow < 2) return "0";
         const final = range(category, "M", lastRow);
-        return 'COUNTIFS(' + final + ',0,' + final + ',"<>"' + matchSource(category, lastRow) + ')';
+        return 'COUNTIFS(' + final + ',0,' + final + ',"<>"' + matchDate(category, lastRow) + ')';
       });
       const settled = sumAcross((category, lastRow) => {
-        if (!consolidated) return "'" + category.tab + "'!N" + (lastRow + 1);
-        return lastRow > 1 ? "SUMIFS(" + range(category, "N", lastRow) + matchSource(category, lastRow) + ")" : "0";
+        if (!multipleDates) return "'" + category.tab + "'!N" + (lastRow + 1);
+        return lastRow > 1 ? "SUMIFS(" + range(category, "N", lastRow) + matchDate(category, lastRow) + ")" : "0";
       });
       rows.push(rowXml(line, [cell("C" + line, date, 11), cell("D" + line, 0, 13, outOfLimit),
         cell("E" + line, 0, 13, zeroed), cell("F" + line, null, 13), cell("G" + line, 0, 14, settled)], 18));
     });
-    const total = Math.max(sources.length, 3) + 5;
-    for (let line = sources.length + 5; line < total; line++) {
-      rows.push(rowXml(line, [cell("C" + line, null, 11)], 18));
-    }
+    const total = dates.length + 5;
     const end = total - 1;
     rows.push(rowXml(total, [cell("C" + total, "TOTAL", 10), cell("D" + total, 0, 10, "SUM(D5:D" + end + ")"),
       cell("E" + total, 0, 10, "SUM(E5:E" + end + ")"), cell("F" + total, "", 10,
@@ -3022,9 +3018,10 @@ SOFTWARE.
 
   function downloadBytes(sources) {
     const names = [...categories.map(category => category.tab), "Detalhamento diário"];
+    const dates = [...new Set(sources.map(source => source.date))];
     const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
-    sources.forEach(({ rows }, index) => {
-      for (const row of rows) groups[row.category].push({ values: row.values, source: index + 1 });
+    sources.forEach(({ rows, date }) => {
+      for (const row of rows) groups[row.category].push({ values: row.values, date });
     });
     const files = {};
     const write = (name, xml) => { files[name] = window.fflate.strToU8(documentHeader + xml); };
@@ -3045,8 +3042,8 @@ SOFTWARE.
       '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>');
     write("xl/styles.xml", stylesXml());
     categories.forEach((category, index) => write("xl/" + sheetParts[index],
-      detailSheet(groups[category.key], category, sources.length > 1)));
-    write("xl/" + sheetParts[3], detailSummary(sources, groups));
+      detailSheet(groups[category.key], category, dates.length > 1)));
+    write("xl/" + sheetParts[3], detailSummary(dates, groups));
     return {
       bytes: window.fflate.zipSync(files, { level: 4 }),
       counts: Object.fromEntries(categories.map(({ key }) => [key, groups[key].length]))
