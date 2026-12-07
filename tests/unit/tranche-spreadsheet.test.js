@@ -130,3 +130,47 @@ test("consolida diferenças por dia e gera um ZIP sem colisões de nome", async 
     window.close();
   }
 });
+
+test("gera a lista de cedentes e importa somente baixas a partir dos saldos editados", async () => {
+  const { window } = new JSDOM();
+  try {
+    window.CV = {};
+    window.fflate = fflate;
+    runInNewContext(source, { window, TextDecoder, DOMParser: window.DOMParser });
+    const model = window.CV.TrancheSpreadsheet;
+    const { bytes } = await model.generate(fixture([
+      example(1, 100, 200), example(2, 100, 150), example(3, 100, 80),
+      example(4, 100, 50), example(5, 100, 20)
+    ]), "2026-12-07");
+    const parts = fflate.unzipSync(bytes);
+    const workbook = fflate.strFromU8(parts["xl/workbook.xml"]);
+    assert.match(workbook, /name="Detalhamento diário" sheetId="4".*name="Cedentes para posição" sheetId="5"/);
+    const positions = fflate.strFromU8(parts["xl/worksheets/sheet5.xml"]);
+    assert.match(positions, /IF\(MAX\(&apos;Extrapolado&apos;!N2,0\)&gt;0,6,0\)/);
+    assert.match(positions, /IF\(MAX\(&apos;Disponivel&apos;!N3,0\)&gt;0,6,0\)/);
+    assert.match(positions, /MATCH\(6,\$G\$1:\$G\$6,1\)/);
+    assert.equal((await model.readPositions(new Blob([bytes]))).length, 0);
+
+    function setFinals(sheet, finals) {
+      const path = "xl/worksheets/sheet" + sheet + ".xml";
+      let xml = fflate.strFromU8(parts[path]);
+      for (const [row, value] of finals) {
+        const cell = '<c r="M' + row + '" s="4"';
+        xml = xml.replace(cell + "/>", cell + "><v>" + value + "</v></c>");
+      }
+      parts[path] = fflate.strToU8(xml);
+    }
+
+    setFinals(1, [[2, 135], [3, 150]]);
+    setFinals(2, [[2, 85]]);
+    setFinals(3, [[2, 0]]);
+    // O Excel pode salvar o saldo final antes de o cache da aba calculada ser atualizado.
+    const edited = new Blob([fflate.zipSync(parts)]);
+    const imported = await model.readPositions(edited);
+    assert.deepEqual(Array.from(imported, ({ code, initial, final, limit, difference }) => [code, initial, final, limit, difference]),
+      [["1", 200, 135, 100, 65], ["4", 50, 0, 100, 50]]);
+    await assert.rejects(model.readPositions(fixture([])), /Tranche Tomada/);
+  } finally {
+    window.close();
+  }
+});

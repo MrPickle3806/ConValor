@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="assets/css/account.css">
 <link rel="stylesheet" href="assets/css/receipts.css">
 <link rel="stylesheet" href="assets/css/spreadsheets.css">
+<link rel="stylesheet" href="assets/css/position.css">
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -162,7 +163,7 @@
         <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
         <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
       </fieldset>
-      <p class="spreadsheet-hint spreadsheet-calculation">A classificação começa pelo saldo em aberto. Preencha <strong>Vlr. Final</strong> nas abas de tranches para atualizar a classificação e o total baixado no <strong>Detalhamento diário</strong>.</p>
+      <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
       <button class="btn" type="submit">
         <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
       </button>
@@ -173,6 +174,70 @@
       <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
       <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
     </dl>
+    <p class="spreadsheet-hint"><a href="#/posicao">Montar uma posição com a planilha preenchida</a></p>
+  </div>
+</section>
+
+<section class="view" id="v-position" hidden>
+  <div class="card">
+    <h2>Importar Tranche Tomada</h2>
+    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel, salve o relatório e selecione o arquivo. A importação lista os cedentes com baixa e acontece no próprio navegador.</p>
+    <div class="fg position-fields">
+      <div class="fld">
+        <label for="pos-file">Planilha preenchida (.xlsx)</label>
+        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
+      </div>
+      <div class="fld" id="pos-choose" hidden>
+        <label for="pos-cedente-select">Cedente da planilha</label>
+        <select id="pos-cedente-select"></select>
+      </div>
+    </div>
+    <p class="position-status" id="pos-import-status" role="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>Posição da tranche</h2>
+    <div class="fg position-fields">
+      <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
+      <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+    </div>
+    <dl class="position-values" aria-label="Valores calculados">
+      <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
+      <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
+      <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Pendências na tranche</h2>
+    <p class="sub">Adicione as linhas da sua tabela dinâmica com Rótulo, Sit.Adicional e Vlr.Aberto.</p>
+    <div id="pos-pending"></div>
+    <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
+    <div class="fld position-note">
+      <label for="pos-note">Observação e próximo passo (opcional)</label>
+      <textarea id="pos-note" rows="3" maxlength="4000" placeholder="Ex.: O sacado solicitou retorno após o almoço. Atualizaremos a posição após o contato."></textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Prévia do e-mail</h2>
+    <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+    <div id="pos-preview" hidden>
+      <div class="fld">
+        <label for="pos-subject">Assunto do e-mail</label>
+        <input id="pos-subject" readonly>
+      </div>
+      <div class="fld position-note">
+        <label for="pos-email">Corpo do e-mail</label>
+        <textarea id="pos-email" rows="13" readonly></textarea>
+      </div>
+      <div class="position-actions">
+        <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+        <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -357,6 +422,7 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/controllers/titles.js"></script>
 <script src="src/controllers/knowledge.js"></script>
 <script src="src/controllers/spreadsheets.js"></script>
+<script src="src/controllers/position.js"></script>
 <script src="src/controllers/trends.js"></script>
 <script src="src/controllers/history.js"></script>
 <script src="src/controllers/privacy.js"></script>

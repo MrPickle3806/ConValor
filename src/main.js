@@ -13,6 +13,7 @@ var ROUTES=[
  {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
  {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
  {key:"spreadsheets",slug:"planilhas",title:"Planilhas",icon:"chart",group:"tools"},
+ {key:"position",slug:"posicao",title:"Posição",icon:"note",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},
  {key:"his",slug:"historico",title:"Histórico",icon:"clock",group:"data"},
@@ -26,7 +27,7 @@ var GROUPS=[
  {key:"management",title:"Gestão",icon:"chart",restricted:true,open:true},
  {key:"data",title:"Acompanhamento",icon:"chart"},
  {key:"access",title:"Acesso",icon:"shield",open:true}];
-var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Spreadsheets","Trends","History","Privacy","Team","Receipts","Account"];
+var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Spreadsheets","Position","Trends","History","Privacy","Team","Receipts","Account"];
 CV.App={start:function(){
  Bus.on("toast",function(m){S.toast(m)});   /* primeiro: avisos de corrupção/limpeza durante a inicialização precisam aparecer */
  CV.History.init();CV.Returns.init();CV.Docs.init();CV.Speller.init();
