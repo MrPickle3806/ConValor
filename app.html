@@ -230,7 +230,11 @@
     </div>
     <div class="fld position-file">
       <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
-      <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-help" disabled>
+      <div class="position-file-picker">
+        <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+        <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
+        <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+      </div>
       <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
       <p class="position-status" id="pos-pending-file-status" role="status"></p>
     </div>
