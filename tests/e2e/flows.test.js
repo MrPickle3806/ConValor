@@ -7,7 +7,7 @@ test("carrega sem erros, mostra o Dashboard e todas as rotas abrem exatamente um
   assert.equal(P.$("#ttl").textContent, "Dashboard Confirmação"); assert.equal(P.$$("h1").length, 1);
   assert.equal(P.d.title, "Dashboard Confirmação · ConValor");
   const rotas = P.$$("#nav a").map((a) => a.getAttribute("href").slice(2));
-  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "titulos", "conhecimento", "planilhas", "posicao", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
+  assert.deepEqual(rotas, ["dashboard", "almoco", "aniversarios", "ferias", "retornos", "canhotos", "checklist", "tranche", "pareceres", "conhecimento", "planilhas", "posicao", "gestao/canhotos", "tendencias", "historico", "privacidade", "conta", "administracao"]);
   const ferramentas = P.$('#nav a[href="#/conhecimento"]').closest("details");
   assert.equal(ferramentas.open, false);
   await P.nav("conhecimento");
@@ -49,22 +49,14 @@ test("retornos: criar, validar, concluir, reabrir, excluir; contador no menu", (
   P.$("#a_fl [data-f=all]").click(); await P.sleep(10); P.$("#a_ls [data-a=edit]").click(); P.set("#a_not", "nota editada"); P.click("#a_sv"); await P.sleep(20);
   assert.equal(P.w.CV.Returns.items[0].nota, "nota editada"); P.$("#a_ls [data-a=del]").click(); await P.sleep(20); assert.equal(P.w.CV.Returns.items.length, 0);
 }));
-test("Reescritor e Títulos: corrige 'asinada', gera título, texto corporativo e leva para Retornos", () => use({}, async (P) => {
-  await P.nav("titulos"); P.set("#t_in", "20/10 - a nota foi asinada. cliente disse q nao recebeu a mercadoria e pediu mais prazo. ligar amanha - Nome"); P.set("#t_sac", "ACME");
-  P.click("#t_go"); await P.sleep(80); const t = P.$("#t_out").textContent;
-  assert.match(t, /assinada/); assert.match(t, /NÃO ENTREGA - MERCADORIA NÃO RECEBIDA PELO SACADO \/ SOLICITAÇÃO DE NOVO VENCIMENTO \| SACADO: ACME/);
-  assert.match(t, /a mercadoria ainda não havia sido recebida/); assert.match(t, /fomos informados de que a nota foi assinada/); assert.match(t, /asinada → assinada/);
-  P.$("#t_rt").click(); await P.sleep(20); assert.ok(P.$("#a_not").value.startsWith("Em ")); assert.equal(P.$("#a_sac").value, "ACME");
-}));
-test("Copilot: copia o pedido e abre o agente configurado (sem enviar nada pelo ConValor)", () => use({}, async (P) => {
-  await P.nav("titulos"); P.set("#t_in", "sacado nao atende"); P.click("#t_go"); await P.sleep(60); P.$("#t_cop").click(); await P.sleep(20);
-  assert.match(P.clip.text, /Relato:\nsacado nao atende/); assert.equal(P.opened[0][1], "_blank"); assert.equal(P.opened[0][2], "noopener"); assert.match(P.opened[0][0], /^https:\/\/m365\.cloud\.microsoft\//);
-}));
-test("Reescritor com IA: usa o servidor do ConValor e mostra o aviso de revisão", () => use({}, async (P) => {
-  const urls = []; P.w.fetch = async (u) => { urls.push(u); return J({ corrigido: "A nota foi assinada.", texto: "Texto corporativo.", titulo: "CONFIRMADO - NOTA ASSINADA" }); };
-  P.w.CV.Assistant.saveCfg({ endpoint: "http://127.0.0.1:8787", on: true });
-  await P.nav("titulos"); P.set("#t_in", "a nota foi asinada"); P.click("#t_go"); await P.sleep(60); P.$("#t_ai").click(); await P.sleep(60);
-  assert.match(P.$("#t_aiout").textContent, /CONFIRMADO - NOTA ASSINADA/); assert.match(P.$("#t_aiout").textContent, /revise antes de usar/); assert.deepEqual([...urls], ["http://127.0.0.1:8787/api/ai/refine"]);
+test("o link antigo do Reescritor abre a Base de Conhecimento", () => use({}, async (P) => {
+  await P.nav("titulos");
+  assert.equal(P.w.location.hash, "#/conhecimento");
+  assert.equal(P.$("#v-tit"), null);
+  assert.equal(P.$("#v-kb").hidden, false);
+  assert.equal(P.w.CV.Speller, undefined);
+  await P.nav("base");
+  assert.equal(P.w.location.hash, "#/conhecimento");
 }));
 test("Pareceres: modelos do analista, campos preenchidos, saudação automática, editar e importar", () => use({}, async (P) => {
   await P.nav("pareceres"); assert.equal(P.w.CV.Opinions.items.length, 5);
@@ -75,12 +67,45 @@ test("Pareceres: modelos do analista, campos preenchidos, saudação automática
   assert.equal(P.w.CV.Opinions.items.length, 6); assert.match(P.toasts(), /1 parecer\(es\) importado\(s\); 1 recusado/);
 }));
 test("Base de Conhecimento: resposta local com fonte; fora do tema recusa; documento próprio entra na busca", () => use({}, async (P) => {
-  await P.nav("conhecimento"); P.set("#as_q", "Como saber se o MDF-e foi encerrado?"); P.click("#as_go"); await P.sleep(40);
+  await P.nav("conhecimento"); P.set("#as_q", "Como saber se o MDF-e foi encerrado?");
+  assert.match(P.$("#k_ls").textContent, /encerramento, cancelamento e eventos/);
+  P.click("#as_go"); await P.sleep(40);
   assert.match(P.$("#as_log").textContent, /Segundo a base de conhecimento/); assert.ok(P.$("#as_log .src a"));
+  assert.match(P.$("#as_log").textContent, /Conferir no portal oficial/);
+  assert.match(P.$("#as_log blockquote").textContent, /MDF-e/);
   P.set("#as_q", "receita de bolo de cenoura"); P.click("#as_go"); await P.sleep(30); assert.match(P.$("#as_log").textContent, /Não encontrei/);
   P.set("#d_ti", "Contrato Zeta"); P.set("#d_tx", "O prazo de devolução de mercadoria avariada no contrato Zeta é de sete dias corridos."); P.click("#d_sv"); await P.sleep(20);
-  P.set("#as_q", "prazo de devolução avariada contrato Zeta"); P.click("#as_go"); await P.sleep(40); assert.match([...P.$$("#as_log .msg.a .txt")].pop().textContent, /sete dias/);
+  P.set("#as_q", "prazo de devolução avariada contrato Zeta"); P.click('#k_ct [data-c="Meus documentos"]');
+  assert.match(P.$("#k_ls").textContent, /Documento próprio: Contrato Zeta/);
+  assert.equal(P.$('#k_ct [data-c="Meus documentos"]').getAttribute("aria-pressed"), "true");
+  P.click("#as_go"); await P.sleep(40); assert.match([...P.$$("#as_log .msg.a .txt")].pop().textContent, /sete dias/);
+  const docLink = P.$('#k_ls a[href*="documento="]');
+  await P.nav(docLink.hash.slice(2));
+  assert.equal(P.$("#kb-documents").open, true);
+  assert.equal(P.$("#d_ls details").open, true);
   P.set("#d_ti", "Curto"); P.set("#d_tx", "pouco"); P.click("#d_sv"); await P.sleep(10); assert.match(P.toasts(), /mínimo/);
+}));
+test("guias da operação abrem a fonte e levam ao cenário certo do checklist", () => use({}, async (P) => {
+  await P.nav("conhecimento");
+  assert.equal(P.$$("#kb-guide-links a").length, 3);
+  await P.nav("conhecimento?guia=pedido");
+  assert.equal(P.$("#kb-guide-title").textContent, "Pedido não reconhecido");
+  assert.match(P.$("#kb-guide").textContent, /O que verificar.*O que registrar/);
+  assert.ok(P.$('#kb-guide a[href="#/checklist?cenario=dv"]'));
+  await P.nav("conhecimento?artigo=manifestacao");
+  assert.equal(P.$("#kb-artigo-manifestacao").open, true);
+  assert.match(P.$("#kb-artigo-manifestacao .mu a").href, /^https:\/\/www\.nfe\.fazenda\.gov\.br\//);
+  await P.nav("checklist?cenario=dv");
+  assert.equal(P.$("#c_sc").value, "dv");
+  assert.match(P.$("#c_ls").textContent, /Comparar pedido de compra e NF-e/);
+  P.click("#c_ls input");
+  await P.nav("conhecimento?guia=pedido");
+  await P.nav("checklist?cenario=dv");
+  assert.equal(P.$("#c_ls input").checked, true);
+  await P.nav("conhecimento?guia=nao-entregue");
+  assert.ok(P.$('#kb-guide a[href="#/checklist?cenario=ne"]'));
+  await P.nav("checklist?cenario=ne");
+  assert.equal(P.$("#c_sc").value, "ne");
 }));
 test("Base de Conhecimento com IA: falha do servidor cai para a busca local e avisa", () => use({}, async (P) => {
   P.w.fetch = async () => J({}, 503); P.w.CV.Assistant.saveCfg({ endpoint: "http://127.0.0.1:8787", on: true });

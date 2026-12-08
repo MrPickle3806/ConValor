@@ -14,6 +14,6 @@ CV.Docs={items:[],
  /* quebra cada documento em trechos de até ~900 caracteres para a busca */
  chunks:function(){var out=[];this.items.forEach(function(d){
   var parts=[];String(d.texto).split(/\n{2,}/).forEach(function(p){(p.length>900?p.match(/[\s\S]{1,800}(?:\s|$)/g)||[p]:[p]).forEach(function(x){parts.push(x)})});
-  var buf="",n=0,flush=function(){if(buf.trim()){n++;out.push({id:d.id+"#"+n,cat:"Meus documentos",titulo:d.titulo+" (trecho "+n+")",texto:buf.trim(),fonte:{nome:"Documento próprio: "+d.titulo,url:""},nivel:"interno",chaves:[]})}buf=""};
+  var buf="",n=0,flush=function(){if(buf.trim()){n++;out.push({id:d.id+"#"+n,documentId:d.id,cat:"Meus documentos",titulo:d.titulo+" (trecho "+n+")",texto:buf.trim(),fonte:{nome:"Documento próprio: "+d.titulo,url:""},nivel:"interno",chaves:[]})}buf=""};
   parts.forEach(function(p){if(buf.length+p.length>900)flush();buf+=(buf?"\n\n":"")+p});flush()});return out}
 };})(window.CV);

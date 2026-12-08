@@ -33,7 +33,7 @@ async function page(opt = {}) {
   });
   const w = dom.window, d = w.document;
   if (d.readyState !== "complete") await new Promise((r) => w.addEventListener("load", r));
-  await sleep(40); if (w.CV.Speller && w.CV.Speller.ready) await w.CV.Speller.ready;
+  await sleep(40);
   const $ = (s) => d.querySelector(s), $$ = (s) => [...d.querySelectorAll(s)];
   return {
     dom, w, d, $, $$, errors, downloads, clip, opened, sleep,

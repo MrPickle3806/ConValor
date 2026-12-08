@@ -142,5 +142,4 @@ input:not([type=checkbox]),select{min-height:44px}
 .msg .txt{white-space:pre-wrap}.msg.u{align-self:flex-end;background:var(--pr);color:#fff;border-color:transparent}
 [data-theme=dark] .msg.u{background:var(--ac)}
 .msg .src{margin-top:8px;font-size:12px;color:var(--mu)}.msg .src a,#k_pt a,.pi .mu a{color:var(--ac)}
-.r2{display:flex;gap:10px;flex-wrap:wrap}.r2 input{flex:1;min-width:220px}
 details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}details.ai summary{cursor:pointer;font-weight:600;color:var(--pr)}

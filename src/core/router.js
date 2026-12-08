@@ -4,8 +4,8 @@ CV.Router={routes:[],
  init:function(routes){var s=this;s.routes=routes;window.addEventListener("hashchange",function(){s.resolve()});s.resolve()},
  resolve:function(){
   var [slug,query]=location.hash.replace(/^#\/?/,"").split("?",2);
-  var r=this.routes.find(function(x){return x.slug===slug||x.alias===slug})||this.routes[0];
-  if(r.alias===slug){
+  var r=this.routes.find(function(x){return x.slug===slug||x.aliases?.includes(slug)})||this.routes[0];
+  if(r.aliases?.includes(slug)){
    window.location.replace("#/"+r.slug+(query?"?"+query:""));
    return;
   }
