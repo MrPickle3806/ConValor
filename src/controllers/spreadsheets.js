@@ -10,8 +10,78 @@
     if (!control.value || control.value < control.min || control.value > control.max) control.value = fallback;
   }
 
+  function initQprofRequests() {
+    const { $, $$, download } = CV.U;
+    const card = $("#qprof-requests");
+    const file = $("#qprof-requests-file", card);
+    const select = $("#qprof-requests-company", card);
+    const status = $("#qprof-requests-status", card);
+    const buttons = $$("[data-qprof-request]", card);
+    const format = new Intl.NumberFormat("pt-BR");
+    const lineCount = count => format.format(count) + (count === 1 ? " linha" : " linhas");
+    let reports = [];
+    let request = 0;
+
+    function feedback(message, error = false) {
+      status.textContent = message;
+      status.classList.toggle("spreadsheet-error", error);
+    }
+
+    function showSelection() {
+      const report = reports[select.value];
+      for (const button of buttons) button.disabled = !report?.[button.dataset.qprofRequest].length;
+      feedback(report ? lineCount(report.contatos.length) + " de contatos e " +
+        lineCount(report.canhotos.length) + " de canhotos." : "");
+    }
+
+    file.addEventListener("change", async () => {
+      const current = ++request;
+      const source = file.files[0];
+      reports = [];
+      select.replaceChildren(new Option("Selecione um cedente", ""));
+      select.disabled = true;
+      showSelection();
+      if (!source) return;
+      if (!/\.csv$/i.test(source.name)) {
+        feedback("Selecione um arquivo .csv exportado pelo QPROF.", true);
+        return;
+      }
+
+      feedback("Lendo o CSV do QPROF…");
+      try {
+        const results = await CV.QprofRequests.read(source);
+        if (current !== request) return;
+        reports = results;
+        reports.forEach(({ name }, index) => select.add(new Option(name, index)));
+        select.disabled = false;
+        if (reports.length === 1) select.value = "0";
+        showSelection();
+        if (reports.length > 1) feedback(format.format(reports.length) + " cedentes encontrados. Selecione um para baixar as planilhas.");
+      } catch (error) {
+        if (current === request) feedback(error.message || "Não foi possível ler o CSV do QPROF.", true);
+      }
+    });
+
+    select.addEventListener("change", showSelection);
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        const report = reports[select.value];
+        const kind = button.dataset.qprofRequest;
+        if (!report?.[kind].length) return;
+        try {
+          const { filename, mime, bytes } = CV.QprofRequests.generate(report, kind);
+          download(filename, mime, bytes);
+          feedback("Planilha de " + kind + " pronta. Confira os downloads do navegador.");
+        } catch (error) {
+          feedback(error.message || "Não foi possível gerar a planilha.", true);
+        }
+      });
+    }
+  }
+
   CV.SpreadsheetsController = {
     init() {
+      initQprofRequests();
       const { $, $$, download, today } = CV.U;
       const form = $("#tranche-spreadsheet-form");
       const file = $("#tranche-spreadsheet-file");

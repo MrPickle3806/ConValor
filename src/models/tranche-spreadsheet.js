@@ -21,6 +21,7 @@
   const detailStyles = [3, 2, 2, 2, 2, 4, 4, 3, 5, 5, 2, 4];
   const desestrapolado = "Desestrapolado";
   const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const tableStyles = { header: 16, text: 17, currency: 18, date: 19 };
 
   function readXml(data) {
     if (!data) throw new Error("Não foi possível ler a estrutura da planilha.");
@@ -354,10 +355,12 @@
     const formats = [
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
       [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
-      [0,0,0,1], [0,0,164,1], [0,0,164,0]
+      [0,0,0,1], [0,0,164,1], [0,0,164,0],
+      [4,4,0,1], [0,5,0,1], [0,5,164,1], [0,5,165,1]
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
-      '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + (i > 0 && i < 13 ? 1 : 0) +
+      '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' +
+      ((i > 0 && i < 13) || i >= tableStyles.header ? 1 : 0) +
       '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"' +
       (center ? ' applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' : "/>")).join("");
     const font = (size, bold, white) => '<font><sz val="' + size + '"/><name val="Aptos Display"/>' +
@@ -366,22 +369,18 @@
     const border = ["left", "right", "top", "bottom"].map(side => "<" + side + ' style="thin"><color auto="1"/></' + side + ">").join("");
     return '<styleSheet xmlns="' + ns + '"><numFmts count="2">' +
       '<numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/>' +
-      '<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="4">' +
-      font(11, false, false) + font(11, true, false) + font(20, true, true) + font(14, true, true) +
-      '</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
-      fill("FF17365D") + fill("FF1F4E78") + '</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+      '<numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="5">' +
+      font(11, false, false) + font(11, true, false) + font(20, true, true) + font(14, true, true) + font(11, true, true) +
+      '</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+      fill("FF17365D") + fill("FF1F4E78") + fill("FF000000") + fill("FFE8E8E8") +
+      '</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
       "<border>" + border + '<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
       '<cellXfs count="' + formats.length + '">' + xfs + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       "</styleSheet>";
   }
 
-  function downloadBytes(sources) {
-    const names = [...categories.map(category => category.tab), "Detalhamento diário", "Cedentes para posição"];
-    const dates = [...new Set(sources.map(source => source.date))];
-    const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
-    sources.forEach(({ rows, date }) => {
-      for (const row of rows) groups[row.category].push({ values: row.values, date });
-    });
+  function packWorkbook(sheets) {
+    const names = sheets.map(({ name }) => name);
     const files = {};
     const write = (name, xml) => { files[name] = window.fflate.strToU8(documentHeader + xml); };
     const part = type => "application/vnd.openxmlformats-officedocument.spreadsheetml." + type + "+xml";
@@ -400,14 +399,48 @@
       names.map((name, i) => '<sheet name="' + escapeXml(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") +
       '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>');
     write("xl/styles.xml", stylesXml());
-    categories.forEach((category, index) => write("xl/" + sheetParts[index],
-      detailSheet(groups[category.key], category, dates.length > 1)));
-    write("xl/" + sheetParts[3], detailSummary(dates, groups));
-    write("xl/" + sheetParts[4], positionSheet(groups));
+    sheets.forEach(({ xml }, index) => write("xl/" + sheetParts[index], xml));
+    return window.fflate.zipSync(files, { level: 4 });
+  }
+
+  function downloadBytes(sources) {
+    const dates = [...new Set(sources.map(source => source.date))];
+    const groups = Object.fromEntries(categories.map(({ key }) => [key, []]));
+    for (const { rows, date } of sources) {
+      for (const row of rows) groups[row.category].push({ values: row.values, date });
+    }
+    const sheets = categories.map(category => ({
+      name: category.tab, xml: detailSheet(groups[category.key], category, dates.length > 1)
+    }));
+    sheets.push({ name: "Detalhamento diário", xml: detailSummary(dates, groups) },
+      { name: "Cedentes para posição", xml: positionSheet(groups) });
     return {
-      bytes: window.fflate.zipSync(files, { level: 4 }),
+      bytes: packWorkbook(sheets),
       counts: Object.fromEntries(categories.map(({ key }) => [key, groups[key].length]))
     };
+  }
+
+  function dateSerial(isoDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || isoDate < "1900-01-01") return undefined;
+    const date = new Date(isoDate + "T00:00:00Z");
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) return undefined;
+    return (date - Date.UTC(1899, 11, 31)) / 86400000 + (isoDate >= "1900-03-01" ? 1 : 0);
+  }
+
+  function writeTable(name, columns, data) {
+    if (!window.fflate) throw new Error("O gerador de planilhas não carregou. Atualize o ConValor e tente novamente.");
+    const rows = [rowXml(1, columns.map(({ title }, index) => cell(columnName(index) + "1", title, tableStyles.header)))];
+    data.forEach((values, index) => {
+      const line = index + 2;
+      const cells = columns.map(({ format = "text" }, col) => {
+        const value = values[col];
+        const date = format === "date" && value ? dateSerial(value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1")) : undefined;
+        return cell(columnName(col) + line, date ?? value, tableStyles[format]);
+      });
+      rows.push(rowXml(line, cells));
+    });
+    const xml = sheetXml(rows, columns.map(({ width }) => width));
+    return { bytes: packWorkbook([{ name, xml }]), mime: xlsxType };
   }
 
   async function fileBytes(file) {
@@ -417,9 +450,8 @@
   }
 
   async function loadSource(file, isoDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || isoDate < "1900-01-01") throw new Error("Informe uma data de relatório válida.");
-    const date = new Date(isoDate + "T00:00:00Z");
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) throw new Error("Informe uma data de relatório válida.");
+    const serial = dateSerial(isoDate);
+    if (serial === undefined) throw new Error("Informe uma data de relatório válida.");
     const parts = unpack(await fileBytes(file));
     let rows;
     try {
@@ -428,8 +460,6 @@
       if (error instanceof TypeError) throw new Error("Não foi possível ler a estrutura da planilha.");
       throw error;
     }
-    const epoch = Date.UTC(1899, 11, 31);
-    const serial = (date - epoch) / 86400000 + (isoDate >= "1900-03-01" ? 1 : 0);
     return { rows, date: serial, basename: "Tranche_Tomada_" + isoDate.slice(8) + "_" + isoDate.slice(5, 7) };
   }
 
@@ -477,5 +507,5 @@
     return { bytes: window.fflate.zipSync(files, { level: 0 }), counts, filename: first + "_Separadas.zip", mime: "application/zip" };
   }
 
-  CV.TrancheSpreadsheet = { generate, generateBatch, readPositions, positionBalance };
+  CV.TrancheSpreadsheet = { generate, generateBatch, readPositions, positionBalance, writeTable };
 })(window.CV);

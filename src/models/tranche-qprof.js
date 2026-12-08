@@ -34,6 +34,11 @@
     return CV.U.norm(value.trim()).replace(/\s+/g, " ");
   }
 
+  function labelCode(label) {
+    const code = normalized(label).match(/^(?:rotulo\s+)?(\d+)(?=$|[\s:.-]|[–—])/)?.[1];
+    return code === undefined ? null : Number(code);
+  }
+
   function sortLabels(rows, field) {
     return Array.from(rows).sort((a, b) => {
       const first = a[field];
@@ -59,7 +64,7 @@
     groups.set(key, group);
   }
 
-  async function read(file, { requireDetails = false } = {}) {
+  async function readCsv(file) {
     if (!file?.size) throw new Error("O CSV do QPROF está vazio.");
     if (file.size > 16 * 1024 * 1024) throw new Error("Selecione um CSV do QPROF com até 16 MB.");
     const bytes = await file.arrayBuffer();
@@ -72,6 +77,20 @@
 
     const rows = csvRows(source);
     const header = (rows.next().value || []).map(value => normalized(value).replace(/[.\s]/g, ""));
+    function* records() {
+      let line = 1;
+      for (const row of rows) {
+        line++;
+        if (row.every(value => !value.trim())) continue;
+        if (row.length !== header.length) throw new Error("Confira as colunas na linha " + line + " do CSV.");
+        yield { row, line };
+      }
+    }
+    return { header, rows: records() };
+  }
+
+  async function read(file, { requireDetails = false } = {}) {
+    const { header, rows } = await readCsv(file);
     const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
       .map(label => {
         const index = header.indexOf(label);
@@ -85,11 +104,7 @@
 
     let name = "";
     let total = 0;
-    let line = 1;
-    for (const row of rows) {
-      line++;
-      if (row.every(value => !value.trim())) continue;
-      if (row.length !== header.length) throw new Error("Confira as colunas na linha " + line + " do CSV.");
+    for (const { row, line } of rows) {
       const cedente = row[cedenteColumn].trim();
       if (!cedente) throw new Error("Confira o cedente na linha " + line + " do CSV.");
       if (name && cedente !== name) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
@@ -114,9 +129,9 @@
 
   function observation(name, pivot) {
     const groups = pivot?.groups || [];
-    const codes = groups.map(({ label }) => normalized(label).match(/^(?:rotulo\s+)?0*(20|23)(?=$|[\s:.-]|[–—])/)?.[1]);
-    const onlySpecialLabels = codes.length > 0 && codes.every(Boolean);
-    const labels = Object.keys(specialLabels).filter(code => codes.includes(code)).map(code => specialLabels[code]);
+    const codes = groups.map(({ label }) => labelCode(label));
+    const onlySpecialLabels = codes.length > 0 && codes.every(code => Object.hasOwn(specialLabels, code));
+    const labels = Object.keys(specialLabels).filter(code => codes.includes(Number(code))).map(code => specialLabels[code]);
     const situations = new Set(groups.flatMap(group => group.situations.map(({ name }) => normalized(name))));
     const paragraphs = [];
     let special = null;
@@ -136,5 +151,5 @@
     return { text: paragraphs.join("\n\n"), special };
   }
 
-  CV.TrancheQprof = { read, observation };
+  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode };
 })(window.CV);
