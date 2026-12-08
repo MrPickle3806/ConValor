@@ -83,3 +83,40 @@ test("explica CSV incompleto, vazio ou com cedente ausente", async () => {
   await assert.rejects(model.read(csv([])), /sem títulos/);
   await assert.rejects(model.read(csv([record("15", { cedente: "" })])), /cedente na linha 2/);
 });
+
+test("dimensiona as colunas e amplia as linhas com texto quebrado nos dois relatórios", async () => {
+  const short = record("15 - Especial");
+  const long = record("15 - Especial", { title: "00010" });
+  long[4] = "Empresa com nome longo para testar a quebra de texto nas células\nSegunda linha no nome do sacado";
+  long[9] = "9.999.999.999.999,90";
+  const [shortReport] = await model.read(csv([short]));
+  const [longReport] = await model.read(csv([short, long]));
+  const elements = (bytes, file, tag, attributes) => {
+    const xml = fflate.strFromU8(fflate.unzipSync(bytes)[file]);
+    const { window } = new JSDOM(xml, { contentType: "application/xml" });
+    try {
+      return Array.from(window.document.querySelectorAll(tag), element =>
+        attributes.map(attribute => element.getAttribute(attribute)));
+    } finally {
+      window.close();
+    }
+  };
+  const sheet = "xl/worksheets/sheet1.xml";
+  for (const [kind, sacadoColumn] of [["contatos", 1], ["canhotos", 4]]) {
+    const base = model.generate(shortReport, kind).bytes;
+    const { bytes } = model.generate(longReport, kind);
+    const widths = elements(bytes, sheet, "col", ["width"]);
+    const baseWidths = elements(base, sheet, "col", ["width"]);
+    assert.ok(Number(widths[sacadoColumn][0]) > Number(baseWidths[sacadoColumn][0]));
+    assert.equal(widths[sacadoColumn][0], "43");
+    if (kind === "canhotos") assert.ok(Number(widths[9][0]) > Number(baseWidths[9][0]));
+    const rows = elements(bytes, sheet, "row", ["r", "ht", "customHeight"]);
+    assert.deepEqual(rows[1], ["2", null, null]);
+    assert.ok(Number(rows[2][1]) >= 49.5);
+    assert.equal(rows[2][2], "1");
+    const formats = elements(bytes, "xl/styles.xml", "cellXfs > xf", ["applyAlignment"]);
+    const wraps = elements(bytes, "xl/styles.xml", "cellXfs > xf > alignment", ["wrapText"]);
+    assert.deepEqual(formats.slice(16), [["1"], ["1"], ["1"], ["1"]]);
+    assert.deepEqual(wraps.slice(-4), [["1"], ["1"], ["1"], ["1"]]);
+  }
+});

@@ -1135,8 +1135,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 }
 
-.position-fields > *,
-.position-pending > * {
+.position-fields > * {
   min-width: 0;
 }
 
@@ -1178,18 +1177,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-
-.position-pending {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px;
-  margin: 0 0 12px;
-}
-
-.position-pending .ib {
-  min-height: 44px;
 }
 
 .position-note,
@@ -1317,17 +1304,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   font-size: 13px;
 }
 
-.position-manual {
-  margin: 14px 0;
-}
-
-.position-manual summary {
-  width: fit-content;
-  margin-bottom: 10px;
-  color: var(--pr);
-  cursor: pointer;
-}
-
 .position-tabs:not([hidden]) {
   display: flex;
   gap: 8px;
@@ -1379,12 +1355,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
 .position-email img {
   margin-bottom: 12px;
-}
-
-@media (max-width: 680px) {
-  .position-pending {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 </style>
@@ -1562,10 +1532,10 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
     </div>
     <div class="spreadsheet-actions">
       <button class="btn" type="button" data-qprof-request="contatos" disabled>
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar contatos
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Contatos
       </button>
       <button class="btn sc" type="button" data-qprof-request="canhotos" disabled>
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar canhotos
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Canhotos
       </button>
     </div>
     <p class="spreadsheet-status" id="qprof-requests-status" role="status"></p>
@@ -1647,11 +1617,6 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
     <div class="position-actions" id="pos-image-actions" hidden>
       <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
     </div>
-    <details class="position-manual" id="pos-manual-pending">
-      <summary>Preencher linhas manualmente</summary>
-      <div id="pos-pending"></div>
-      <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
-    </details>
     <div class="position-note">
       <div class="fld">
         <label for="pos-note">Observação (opcional)</label>
@@ -3588,9 +3553,59 @@ SOFTWARE.
     return (date - Date.UTC(1899, 11, 31)) / 86400000 + (isoDate >= "1900-03-01" ? 1 : 0);
   }
 
+  function tableLayout(columns, data) {
+    const context = window.OffscreenCanvas ? new window.OffscreenCanvas(1, 1).getContext("2d") : null;
+    if (context) context.font = '11pt "Aptos Display", Arial, sans-serif';
+    const digitWidth = context?.measureText("0").width || 1;
+    const measure = text => context ? context.measureText(text).width / digitWidth : Array.from(text).length;
+    const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const display = (value, index) => typeof value === "number" && columns[index].format === "currency"
+      ? currency.format(value) : String(value ?? "");
+    const padding = 3;
+    const widths = columns.map(({ title }) => Math.max(8, Math.ceil(measure(title) + padding)));
+    for (const values of data) {
+      values.forEach((value, index) => {
+        const text = display(value, index);
+        const longest = text.split(/\r\n?|\n/).reduce((max, line) => Math.max(max, measure(line)), 0);
+        const needed = Math.ceil(longest + padding);
+        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width);
+        widths[index] = Math.max(widths[index], width);
+      });
+    }
+
+    function height(values) {
+      let mostLines = 1;
+      values.forEach((value, index) => {
+        // Leave room for differences between the browser and the spreadsheet's font metrics.
+        const available = widths[index] - 2;
+        let lines = 0;
+        for (const line of display(value, index).split(/\r\n?|\n/)) {
+          let used = 0;
+          lines++;
+          for (const word of line.match(/\S+[ \t]*/g) || []) {
+            const wordWidth = measure(word.trimEnd());
+            if (used && used + wordWidth > available) {
+              lines++;
+              used = 0;
+            }
+            const extraLines = Math.max(0, Math.ceil(wordWidth / available) - 1);
+            lines += extraLines;
+            used += measure(word) - extraLines * available;
+          }
+        }
+        mostLines = Math.max(mostLines, lines);
+      });
+      return mostLines > 1 ? Math.min(409, mostLines * 16.5 + 3) : undefined;
+    }
+
+    return { widths, height };
+  }
+
   function writeTable(name, columns, data) {
     if (!window.fflate) throw new Error("O gerador de planilhas não carregou. Atualize o ConValor e tente novamente.");
-    const rows = [rowXml(1, columns.map(({ title }, index) => cell(columnName(index) + "1", title, tableStyles.header)))];
+    const { widths, height } = tableLayout(columns, data);
+    const titles = columns.map(({ title }) => title);
+    const rows = [rowXml(1, titles.map((title, index) => cell(columnName(index) + "1", title, tableStyles.header)), height(titles))];
     data.forEach((values, index) => {
       const line = index + 2;
       const cells = columns.map(({ format = "text" }, col) => {
@@ -3598,9 +3613,9 @@ SOFTWARE.
         const date = format === "date" && value ? dateSerial(value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1")) : undefined;
         return cell(columnName(col) + line, date ?? value, tableStyles[format]);
       });
-      rows.push(rowXml(line, cells));
+      rows.push(rowXml(line, cells, height(values)));
     });
-    const xml = sheetXml(rows, columns.map(({ width }) => width));
+    const xml = sheetXml(rows, widths);
     return { bytes: packWorkbook([{ name, xml }]), mime: xlsxType };
   }
 
@@ -4874,12 +4889,11 @@ CV.KnowledgeController={init:function(){
 (function (CV) {
   "use strict";
 
-  const { $, $$, copy } = CV.U;
+  const { $, copy } = CV.U;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
-  const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
   const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
@@ -4936,36 +4950,6 @@ CV.KnowledgeController={init:function(){
     return currentHour < 18 ? "boa tarde" : "boa noite";
   }
 
-  function addPending(container, id, values = []) {
-    const row = document.createElement("div");
-    row.className = "position-pending";
-    row.innerHTML = rowFields.map(([label, key]) => {
-      const fieldId = "pos-pending-" + id + "-" + key;
-      return '<div class="fld"><label for="' + fieldId + '">' + label + '</label><input id="' + fieldId +
-        '" name="' + key + '"' + (key === "amount" ? ' inputmode="decimal" maxlength="28"' : ' maxlength="200"') + "></div>";
-    }).join("") + '<button class="ib" type="button" data-pos-remove aria-label="Remover pendência">' +
-      '<svg class="i" aria-hidden="true"><use href="#trash"/></svg></button>';
-    container.append(row);
-    $$("input", row).forEach((input, index) => { input.value = values[index] || ""; });
-    return row;
-  }
-
-  function pendingRows(container) {
-    return $$(".position-pending", container).map(row => $$("input", row).map(input => input.value));
-  }
-
-  function formatPending(rows) {
-    return rows.flatMap(values => {
-      const [label, situation, amount] = values.map(value => value.trim());
-      if (!label && !situation && !amount) return [];
-      const open = parseMoney(amount);
-      if (!label || !Number.isFinite(open)) {
-        throw new Error("Preencha Rótulo e Vlr.Aberto em cada pendência.");
-      }
-      return [label + " | " + (situation || "—") + " | " + formatMoney(open)];
-    });
-  }
-
   async function readImage(file) {
     if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
       throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
@@ -4988,7 +4972,7 @@ CV.KnowledgeController={init:function(){
 
   function makeDraft(values = []) {
     return {
-      values, importedAmounts: [], note: null, allContacts: false, pending: [], pivot: null,
+      values, importedAmounts: [], note: null, allContacts: false, pivot: null,
       pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
       image: "", imageJob: 0, imageStatus: "", imageError: false
     };
@@ -5049,7 +5033,7 @@ CV.KnowledgeController={init:function(){
     return table;
   }
 
-  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, records, image, pivot, observation, special }) {
+  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, image, pivot, observation, special }) {
     body.replaceChildren();
     function paragraph(lines, bold = false) {
       const p = document.createElement("p");
@@ -5080,7 +5064,6 @@ CV.KnowledgeController={init:function(){
     } else if (pivot) {
       body.append(renderPivot(pivot));
     }
-    if (records.length) paragraph(["Rótulo | Sit.Adicional | Vlr.Aberto", ...records]);
     paragraph(["Observação:"], true);
     const specialText = special?.join("");
     for (const text of observation.split(/\n[ \t]*\n+/).filter(Boolean)) {
@@ -5113,12 +5096,9 @@ CV.KnowledgeController={init:function(){
     const amountFields = [$("#pos-initial"), $("#pos-final"), $("#pos-limit")];
     const fields = [name, ...amountFields];
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
-    const pending = $("#pos-pending");
     const pendingFile = $("#pos-pending-file");
     const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
-    const manualPending = $("#pos-manual-pending");
-    const add = $("#pos-add-pending");
     const note = $("#pos-note");
     const allContacts = $("#pos-all-contacts");
     const restoreNoteActions = $("#pos-restore-note-actions");
@@ -5140,7 +5120,6 @@ CV.KnowledgeController={init:function(){
     let active = 0;
     let upload = 0;
     let qprofUpload = 0;
-    let nextPending = 0;
 
     function status(element, message, failed = false) {
       element.textContent = message;
@@ -5179,19 +5158,13 @@ CV.KnowledgeController={init:function(){
       preview.hidden = !cedente;
       subject.value = cedente ? "Posição de tranche - " + cedente : "";
       let message = "";
-      let records = [];
-      try {
-        records = formatPending(pendingRows(pending));
-      } catch (error) {
-        message = error.message;
-      }
       if (!cedente || !validNumbers) message = isGroup ? "Preencha o nome do grupo e os valores para copiar o e-mail."
         : "Preencha o cedente e os valores para copiar o e-mail.";
       previewStatus.textContent = message;
       previewStatus.hidden = !message;
       copyEmail.disabled = Boolean(message);
       if (cedente) renderEmail(body, {
-        cedente, nameLabel, starting, settled, taken, available, records, image: draft.image, pivot: draft.pivot, observation, special
+        cedente, nameLabel, starting, settled, taken, available, image: draft.image, pivot: draft.pivot, observation, special
       });
       else body.replaceChildren();
     }
@@ -5208,9 +5181,6 @@ CV.KnowledgeController={init:function(){
       fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
       name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
       allContacts.checked = draft.allContacts;
-      pending.replaceChildren();
-      draft.pending.forEach(row => addPending(pending, ++nextPending, row));
-      manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       pendingFile.value = "";
       renderPendingFile(draft);
@@ -5243,7 +5213,6 @@ CV.KnowledgeController={init:function(){
     function saveDraft() {
       const draft = drafts[active];
       draft.values = fields.map(input => input.value);
-      draft.pending = pendingRows(pending);
     }
 
     function activate(index) {
@@ -5443,14 +5412,6 @@ CV.KnowledgeController={init:function(){
       render();
       pasteArea.focus();
     });
-    add.addEventListener("click", () => $("input", addPending(pending, ++nextPending)).focus());
-    pending.addEventListener("click", event => {
-      const remove = event.target.closest("[data-pos-remove]");
-      if (!remove) return;
-      remove.closest(".position-pending").remove();
-      add.focus();
-      render();
-    });
     view.addEventListener("beforeinput", event => {
       const input = event.target;
       if (!amountFields.includes(input) || event.isComposing) return;
@@ -5475,7 +5436,7 @@ CV.KnowledgeController={init:function(){
         draft.importedAmounts[index] = undefined;
         groupAmountInput(event.target, event);
       }
-      if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
+      if (fields.includes(event.target) || event.target === note) render();
     });
     view.addEventListener("change", event => {
       const input = event.target;

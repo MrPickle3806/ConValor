@@ -1,12 +1,11 @@
 (function (CV) {
   "use strict";
 
-  const { $, $$, copy } = CV.U;
+  const { $, copy } = CV.U;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
-  const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
   const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
@@ -63,36 +62,6 @@
     return currentHour < 18 ? "boa tarde" : "boa noite";
   }
 
-  function addPending(container, id, values = []) {
-    const row = document.createElement("div");
-    row.className = "position-pending";
-    row.innerHTML = rowFields.map(([label, key]) => {
-      const fieldId = "pos-pending-" + id + "-" + key;
-      return '<div class="fld"><label for="' + fieldId + '">' + label + '</label><input id="' + fieldId +
-        '" name="' + key + '"' + (key === "amount" ? ' inputmode="decimal" maxlength="28"' : ' maxlength="200"') + "></div>";
-    }).join("") + '<button class="ib" type="button" data-pos-remove aria-label="Remover pendência">' +
-      '<svg class="i" aria-hidden="true"><use href="#trash"/></svg></button>';
-    container.append(row);
-    $$("input", row).forEach((input, index) => { input.value = values[index] || ""; });
-    return row;
-  }
-
-  function pendingRows(container) {
-    return $$(".position-pending", container).map(row => $$("input", row).map(input => input.value));
-  }
-
-  function formatPending(rows) {
-    return rows.flatMap(values => {
-      const [label, situation, amount] = values.map(value => value.trim());
-      if (!label && !situation && !amount) return [];
-      const open = parseMoney(amount);
-      if (!label || !Number.isFinite(open)) {
-        throw new Error("Preencha Rótulo e Vlr.Aberto em cada pendência.");
-      }
-      return [label + " | " + (situation || "—") + " | " + formatMoney(open)];
-    });
-  }
-
   async function readImage(file) {
     if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
       throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
@@ -115,7 +84,7 @@
 
   function makeDraft(values = []) {
     return {
-      values, importedAmounts: [], note: null, allContacts: false, pending: [], pivot: null,
+      values, importedAmounts: [], note: null, allContacts: false, pivot: null,
       pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
       image: "", imageJob: 0, imageStatus: "", imageError: false
     };
@@ -176,7 +145,7 @@
     return table;
   }
 
-  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, records, image, pivot, observation, special }) {
+  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, image, pivot, observation, special }) {
     body.replaceChildren();
     function paragraph(lines, bold = false) {
       const p = document.createElement("p");
@@ -207,7 +176,6 @@
     } else if (pivot) {
       body.append(renderPivot(pivot));
     }
-    if (records.length) paragraph(["Rótulo | Sit.Adicional | Vlr.Aberto", ...records]);
     paragraph(["Observação:"], true);
     const specialText = special?.join("");
     for (const text of observation.split(/\n[ \t]*\n+/).filter(Boolean)) {
@@ -240,12 +208,9 @@
     const amountFields = [$("#pos-initial"), $("#pos-final"), $("#pos-limit")];
     const fields = [name, ...amountFields];
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
-    const pending = $("#pos-pending");
     const pendingFile = $("#pos-pending-file");
     const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
-    const manualPending = $("#pos-manual-pending");
-    const add = $("#pos-add-pending");
     const note = $("#pos-note");
     const allContacts = $("#pos-all-contacts");
     const restoreNoteActions = $("#pos-restore-note-actions");
@@ -267,7 +232,6 @@
     let active = 0;
     let upload = 0;
     let qprofUpload = 0;
-    let nextPending = 0;
 
     function status(element, message, failed = false) {
       element.textContent = message;
@@ -306,19 +270,13 @@
       preview.hidden = !cedente;
       subject.value = cedente ? "Posição de tranche - " + cedente : "";
       let message = "";
-      let records = [];
-      try {
-        records = formatPending(pendingRows(pending));
-      } catch (error) {
-        message = error.message;
-      }
       if (!cedente || !validNumbers) message = isGroup ? "Preencha o nome do grupo e os valores para copiar o e-mail."
         : "Preencha o cedente e os valores para copiar o e-mail.";
       previewStatus.textContent = message;
       previewStatus.hidden = !message;
       copyEmail.disabled = Boolean(message);
       if (cedente) renderEmail(body, {
-        cedente, nameLabel, starting, settled, taken, available, records, image: draft.image, pivot: draft.pivot, observation, special
+        cedente, nameLabel, starting, settled, taken, available, image: draft.image, pivot: draft.pivot, observation, special
       });
       else body.replaceChildren();
     }
@@ -335,9 +293,6 @@
       fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
       name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
       allContacts.checked = draft.allContacts;
-      pending.replaceChildren();
-      draft.pending.forEach(row => addPending(pending, ++nextPending, row));
-      manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       pendingFile.value = "";
       renderPendingFile(draft);
@@ -370,7 +325,6 @@
     function saveDraft() {
       const draft = drafts[active];
       draft.values = fields.map(input => input.value);
-      draft.pending = pendingRows(pending);
     }
 
     function activate(index) {
@@ -570,14 +524,6 @@
       render();
       pasteArea.focus();
     });
-    add.addEventListener("click", () => $("input", addPending(pending, ++nextPending)).focus());
-    pending.addEventListener("click", event => {
-      const remove = event.target.closest("[data-pos-remove]");
-      if (!remove) return;
-      remove.closest(".position-pending").remove();
-      add.focus();
-      render();
-    });
     view.addEventListener("beforeinput", event => {
       const input = event.target;
       if (!amountFields.includes(input) || event.isComposing) return;
@@ -602,7 +548,7 @@
         draft.importedAmounts[index] = undefined;
         groupAmountInput(event.target, event);
       }
-      if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
+      if (fields.includes(event.target) || event.target === note) render();
     });
     view.addEventListener("change", event => {
       const input = event.target;
