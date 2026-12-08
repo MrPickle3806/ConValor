@@ -94,7 +94,7 @@
       const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
       const importedAmounts = [initial, final, limit];
       const draft = makeDraft([name, ...importedAmounts.map(value => inputValue.format(value))]);
-      return { ...draft, importedAmounts, code, tabLabel };
+      return { ...draft, importedAmounts, code, tabLabel, importedName: name };
     });
   }
 
@@ -140,6 +140,8 @@
     const view = $("#v-position");
     const file = $("#pos-file");
     const importStatus = $("#pos-import-status");
+    const qprofFile = $("#pos-qprof-file");
+    const qprofStatus = $("#pos-qprof-status");
     const chooser = $("#pos-choose");
     const select = $("#pos-cedente-select");
     const codeField = $("#pos-cedente-code");
@@ -165,13 +167,16 @@
     const copyEmail = $("#pos-copy-email");
     const copyStatus = $("#pos-copy-status");
     let drafts = [makeDraft()];
+    let spreadsheetDrafts = [];
+    let trancheDraft = null;
     let active = 0;
     let upload = 0;
+    let qprofUpload = 0;
     let nextPending = 0;
 
-    function status(message, failed = false) {
-      importStatus.textContent = message;
-      importStatus.classList.toggle("position-error", failed);
+    function status(element, message, failed = false) {
+      element.textContent = message;
+      element.classList.toggle("position-error", failed);
     }
 
     function render() {
@@ -225,7 +230,7 @@
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       select.value = String(active);
-      codeField.textContent = draft.code || "";
+      codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
       copyCode.disabled = !draft.code;
       const previous = tabs.querySelector('[aria-selected="true"]');
       if (previous) {
@@ -250,23 +255,28 @@
       render();
     }
 
+    function saveDraft() {
+      const draft = drafts[active];
+      draft.values = fields.map(input => input.value);
+      draft.note = note.value;
+      draft.pending = pendingRows(pending);
+    }
+
     function activate(index) {
       if (index === active || !drafts[index]) return;
-      const previous = drafts[active];
-      previous.values = fields.map(input => input.value);
-      previous.note = note.value;
-      previous.pending = pendingRows(pending);
+      saveDraft();
       active = index;
       showDraft();
     }
 
-    function setImported(positions) {
-      const imported = importedDrafts(positions);
+    function showImports(selected) {
+      const imported = trancheDraft ? [...spreadsheetDrafts, trancheDraft] : spreadsheetDrafts;
       drafts = imported.length ? imported : [makeDraft()];
-      active = 0;
+      active = Math.max(0, imported.indexOf(selected));
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      imported.forEach(({ tabLabel, values }, index) => {
+      const sharedName = trancheDraft && spreadsheetDrafts.some(draft => draft.importedName === trancheDraft.importedName);
+      imported.forEach((draft, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -276,9 +286,9 @@
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = tabLabel;
+        button.textContent = sharedName && draft === trancheDraft ? draft.tabLabel + " · QPROF" : draft.tabLabel;
         buttons.append(button);
-        options.append(new Option(values[0], index));
+        options.append(new Option(draft.importedName, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
@@ -311,26 +321,55 @@
       const request = ++upload;
       const source = file.files[0];
       if (!source) {
-        status("");
+        status(importStatus, "");
         return;
       }
       if (!/\.xlsx$/i.test(source.name)) {
-        status("Selecione o arquivo .xlsx da Tranche Tomada.", true);
+        status(importStatus, "Selecione o arquivo .xlsx da Tranche Tomada.", true);
         return;
       }
 
-      status("Lendo os cedentes da planilha…");
+      status(importStatus, "Lendo os cedentes da planilha…");
       try {
         const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
-        setImported(records);
+        saveDraft();
+        spreadsheetDrafts = importedDrafts(records);
+        showImports(spreadsheetDrafts[0] || trancheDraft);
         if (!records.length) {
-          status("Nenhum cedente com diferença positiva na planilha.");
+          status(importStatus, "Nenhum cedente com diferença positiva na planilha.");
           return;
         }
-        status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
+        status(importStatus, records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
-        if (request === upload) status(error.message, true);
+        if (request === upload) status(importStatus, error.message, true);
+      }
+    });
+
+    qprofFile.addEventListener("change", async () => {
+      const source = qprofFile.files[0];
+      if (!source) return;
+      const request = ++qprofUpload;
+      qprofFile.value = "";
+      if (!/\.csv$/i.test(source.name)) {
+        status(qprofStatus, "Selecione o arquivo .csv exportado pelo QPROF.", true);
+        return;
+      }
+
+      status(qprofStatus, "Lendo o CSV do QPROF…");
+      try {
+        const { name, final } = await CV.TrancheQprof.read(source);
+        if (request !== qprofUpload) return;
+        saveDraft();
+        trancheDraft = {
+          ...makeDraft([name, "", inputValue.format(final), ""]),
+          importedName: name,
+          tabLabel: name
+        };
+        showImports(trancheDraft);
+        status(qprofStatus, "Valor final preenchido. Informe o valor inicial e o valor limite.");
+      } catch (error) {
+        if (request === qprofUpload) status(qprofStatus, error.message, true);
       }
     });
 

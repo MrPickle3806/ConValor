@@ -1500,6 +1500,16 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   </div>
 
   <div class="card">
+    <h2>Importar tranche</h2>
+    <p class="sub" id="pos-qprof-help">Importe o CSV do QPROF de um cedente. A soma de <strong>Vlr. Aberto</strong> preenche o valor final. O arquivo é lido neste navegador.</p>
+    <div class="fld position-file">
+      <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
+      <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
+    </div>
+    <p class="position-status" id="pos-qprof-status" role="status"></p>
+  </div>
+
+  <div class="card">
     <h2>Posição da tranche</h2>
     <div class="fg position-fields">
       <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
@@ -3530,6 +3540,79 @@ SOFTWARE.
 
 </script>
 <script>
+(function (CV) {
+  "use strict";
+
+  function* csvRows(source) {
+    const cell = /("[^"]*(?:""[^"]*)*"|[^";\r\n]*)(;|\r\n|[\r\n]|$)/gy;
+    let row = [];
+    while (cell.lastIndex < source.length) {
+      const match = cell.exec(source);
+      if (!match) throw new Error("O CSV tem campos mal formatados. Exporte o arquivo novamente pelo QPROF.");
+      const [, value, separator] = match;
+      row.push(value.startsWith('"') ? value.slice(1, -1).replace(/""/g, '"') : value);
+      if (separator === ";") {
+        if (cell.lastIndex < source.length) continue;
+        row.push("");
+      }
+      yield row;
+      row = [];
+    }
+  }
+
+  function openCents(raw) {
+    const input = raw.trim().replace(/^(-?)R\$\s*/i, "$1");
+    const parts = /^(-?)(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/.exec(input);
+    if (!parts) return NaN;
+    const [, negative, reais, centavos = ""] = parts;
+    const cents = Number(reais.replace(/\./g, "") + centavos.padEnd(2, "0"));
+    return negative ? -cents : cents;
+  }
+
+  async function read(file) {
+    if (!file?.size) throw new Error("O CSV do QPROF está vazio.");
+    if (file.size > 16 * 1024 * 1024) throw new Error("Selecione um CSV do QPROF com até 16 MB.");
+    const bytes = await file.arrayBuffer();
+    let source;
+    try {
+      source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      source = new TextDecoder("windows-1252").decode(bytes);
+    }
+
+    const rows = csvRows(source);
+    const header = (rows.next().value || []).map(value => value.toLowerCase().replace(/[.\s]/g, ""));
+    const columns = ["cedente", "vlraberto"].map(label => header.indexOf(label));
+    const [cedenteColumn, openColumn] = columns;
+    if (columns.some(index => index < 0 || header.lastIndexOf(header[index]) !== index)) {
+      throw new Error("Use um CSV do QPROF com as colunas Cedente e Vlr. Aberto.");
+    }
+
+    let name = "";
+    let total = 0;
+    let line = 1;
+    for (const row of rows) {
+      line++;
+      if (row.every(value => !value.trim())) continue;
+      if (row.length !== header.length) throw new Error("Confira as colunas na linha " + line + " do CSV.");
+      const cedente = row[cedenteColumn].trim();
+      if (!cedente) throw new Error("Confira o cedente na linha " + line + " do CSV.");
+      if (name && cedente !== name) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
+      name = cedente;
+      const cents = openCents(row[openColumn]);
+      if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
+      total += cents;
+      if (!Number.isSafeInteger(total)) throw new Error("O total de Vlr. Aberto é grande demais.");
+    }
+    if (!name) throw new Error("O CSV do QPROF está sem títulos.");
+    return { name, final: total / 100 };
+  }
+
+  CV.TrancheQprof = { read };
+})(window.CV);
+
+</script>
+<script>
 (function(CV){"use strict";var U=CV.U;
 /* View: peças visuais compartilhadas. */
 var NV={normal:["ok","Normal"],baixo:["ok","Baixo"],atencao:["wn","Atenção"],suspeito:["rd","Suspeito"],ok:["ok","Sem indícios"]};
@@ -4501,7 +4584,7 @@ CV.KnowledgeController={init:function(){
       const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
       const importedAmounts = [initial, final, limit];
       const draft = makeDraft([name, ...importedAmounts.map(value => inputValue.format(value))]);
-      return { ...draft, importedAmounts, code, tabLabel };
+      return { ...draft, importedAmounts, code, tabLabel, importedName: name };
     });
   }
 
@@ -4547,6 +4630,8 @@ CV.KnowledgeController={init:function(){
     const view = $("#v-position");
     const file = $("#pos-file");
     const importStatus = $("#pos-import-status");
+    const qprofFile = $("#pos-qprof-file");
+    const qprofStatus = $("#pos-qprof-status");
     const chooser = $("#pos-choose");
     const select = $("#pos-cedente-select");
     const codeField = $("#pos-cedente-code");
@@ -4572,13 +4657,16 @@ CV.KnowledgeController={init:function(){
     const copyEmail = $("#pos-copy-email");
     const copyStatus = $("#pos-copy-status");
     let drafts = [makeDraft()];
+    let spreadsheetDrafts = [];
+    let trancheDraft = null;
     let active = 0;
     let upload = 0;
+    let qprofUpload = 0;
     let nextPending = 0;
 
-    function status(message, failed = false) {
-      importStatus.textContent = message;
-      importStatus.classList.toggle("position-error", failed);
+    function status(element, message, failed = false) {
+      element.textContent = message;
+      element.classList.toggle("position-error", failed);
     }
 
     function render() {
@@ -4632,7 +4720,7 @@ CV.KnowledgeController={init:function(){
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       select.value = String(active);
-      codeField.textContent = draft.code || "";
+      codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
       copyCode.disabled = !draft.code;
       const previous = tabs.querySelector('[aria-selected="true"]');
       if (previous) {
@@ -4657,23 +4745,28 @@ CV.KnowledgeController={init:function(){
       render();
     }
 
+    function saveDraft() {
+      const draft = drafts[active];
+      draft.values = fields.map(input => input.value);
+      draft.note = note.value;
+      draft.pending = pendingRows(pending);
+    }
+
     function activate(index) {
       if (index === active || !drafts[index]) return;
-      const previous = drafts[active];
-      previous.values = fields.map(input => input.value);
-      previous.note = note.value;
-      previous.pending = pendingRows(pending);
+      saveDraft();
       active = index;
       showDraft();
     }
 
-    function setImported(positions) {
-      const imported = importedDrafts(positions);
+    function showImports(selected) {
+      const imported = trancheDraft ? [...spreadsheetDrafts, trancheDraft] : spreadsheetDrafts;
       drafts = imported.length ? imported : [makeDraft()];
-      active = 0;
+      active = Math.max(0, imported.indexOf(selected));
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      imported.forEach(({ tabLabel, values }, index) => {
+      const sharedName = trancheDraft && spreadsheetDrafts.some(draft => draft.importedName === trancheDraft.importedName);
+      imported.forEach((draft, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -4683,9 +4776,9 @@ CV.KnowledgeController={init:function(){
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = tabLabel;
+        button.textContent = sharedName && draft === trancheDraft ? draft.tabLabel + " · QPROF" : draft.tabLabel;
         buttons.append(button);
-        options.append(new Option(values[0], index));
+        options.append(new Option(draft.importedName, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
@@ -4718,26 +4811,55 @@ CV.KnowledgeController={init:function(){
       const request = ++upload;
       const source = file.files[0];
       if (!source) {
-        status("");
+        status(importStatus, "");
         return;
       }
       if (!/\.xlsx$/i.test(source.name)) {
-        status("Selecione o arquivo .xlsx da Tranche Tomada.", true);
+        status(importStatus, "Selecione o arquivo .xlsx da Tranche Tomada.", true);
         return;
       }
 
-      status("Lendo os cedentes da planilha…");
+      status(importStatus, "Lendo os cedentes da planilha…");
       try {
         const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
-        setImported(records);
+        saveDraft();
+        spreadsheetDrafts = importedDrafts(records);
+        showImports(spreadsheetDrafts[0] || trancheDraft);
         if (!records.length) {
-          status("Nenhum cedente com diferença positiva na planilha.");
+          status(importStatus, "Nenhum cedente com diferença positiva na planilha.");
           return;
         }
-        status(records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
+        status(importStatus, records.length === 1 ? "1 prévia de cedente disponível." : records.length + " prévias de cedentes disponíveis.");
       } catch (error) {
-        if (request === upload) status(error.message, true);
+        if (request === upload) status(importStatus, error.message, true);
+      }
+    });
+
+    qprofFile.addEventListener("change", async () => {
+      const source = qprofFile.files[0];
+      if (!source) return;
+      const request = ++qprofUpload;
+      qprofFile.value = "";
+      if (!/\.csv$/i.test(source.name)) {
+        status(qprofStatus, "Selecione o arquivo .csv exportado pelo QPROF.", true);
+        return;
+      }
+
+      status(qprofStatus, "Lendo o CSV do QPROF…");
+      try {
+        const { name, final } = await CV.TrancheQprof.read(source);
+        if (request !== qprofUpload) return;
+        saveDraft();
+        trancheDraft = {
+          ...makeDraft([name, "", inputValue.format(final), ""]),
+          importedName: name,
+          tabLabel: name
+        };
+        showImports(trancheDraft);
+        status(qprofStatus, "Valor final preenchido. Informe o valor inicial e o valor limite.");
+      } catch (error) {
+        if (request === qprofUpload) status(qprofStatus, error.message, true);
       }
     });
 

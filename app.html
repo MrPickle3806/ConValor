@@ -190,6 +190,16 @@
   </div>
 
   <div class="card">
+    <h2>Importar tranche</h2>
+    <p class="sub" id="pos-qprof-help">Importe o CSV do QPROF de um cedente. A soma de <strong>Vlr. Aberto</strong> preenche o valor final. O arquivo é lido neste navegador.</p>
+    <div class="fld position-file">
+      <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
+      <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
+    </div>
+    <p class="position-status" id="pos-qprof-status" role="status"></p>
+  </div>
+
+  <div class="card">
     <h2>Posição da tranche</h2>
     <div class="fg position-fields">
       <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
@@ -429,6 +439,7 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/services/team-api.js"></script>
 <script src="src/models/receipt-entries.js"></script>
 <script src="src/models/tranche-spreadsheet.js"></script>
+<script src="src/models/tranche-qprof.js"></script>
 <script src="src/views/common.js"></script>
 <script src="src/views/shell.js"></script>
 <script src="src/views/dashboard.js"></script>
