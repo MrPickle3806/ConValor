@@ -7,11 +7,10 @@ var ROUTES=[
  {key:"vacations",slug:"ferias",title:"Férias",icon:"cal",group:"team",shared:true},
  {key:"ret",slug:"retornos",title:"Retornos de Ligações",icon:"phone",group:"ops"},
  {key:"receipts",slug:"canhotos",title:"Canhotos de entrega",icon:"copy",group:"ops",shared:true},
- {key:"chk",slug:"checklist",alias:"perguntas",title:"Checklist de Investigação",icon:"list",group:"ops"},
+ {key:"chk",slug:"checklist",aliases:["perguntas"],title:"Checklist de Investigação",icon:"list",group:"ops"},
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
- {key:"tit",slug:"titulos",title:"Reescritor e Títulos",icon:"edit",group:"tools"},
- {key:"kb",slug:"conhecimento",title:"Base de Conhecimento",icon:"book",group:"tools"},
+ {key:"kb",slug:"conhecimento",aliases:["base","titulos"],title:"Base de Conhecimento",icon:"book",group:"tools"},
  {key:"spreadsheets",slug:"planilhas",title:"Planilhas",icon:"chart",group:"tools"},
  {key:"position",slug:"posicao",title:"Posição",icon:"note",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
@@ -27,10 +26,10 @@ var GROUPS=[
  {key:"management",title:"Gestão",icon:"chart",restricted:true,open:true},
  {key:"data",title:"Acompanhamento",icon:"chart"},
  {key:"access",title:"Acesso",icon:"shield",open:true}];
-var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Titles","Knowledge","Spreadsheets","Position","Trends","History","Privacy","Team","Receipts","Account"];
+var CONTROLLERS=["Dashboard","Returns","Popup","Postit","Opinions","Scenarios","Tranche","Knowledge","Spreadsheets","Position","Trends","History","Privacy","Team","Receipts","Account"];
 CV.App={start:function(){
  Bus.on("toast",function(m){S.toast(m)});   /* primeiro: avisos de corrupção/limpeza durante a inicialização precisam aparecer */
- CV.History.init();CV.Returns.init();CV.Docs.init();CV.Speller.init();
+ CV.History.init();CV.Returns.init();CV.Docs.init();
  if(CV.Assistant.purgeLegacyKey())setTimeout(function(){Bus.emit("toast","Por segurança, a chave de API que versões anteriores guardavam neste navegador foi removida. Se ela foi usada aqui, revogue-a e crie outra no console da Anthropic.")},800);
  S.buildNav(ROUTES,GROUPS);
  var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;

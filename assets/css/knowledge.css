@@ -1,0 +1,170 @@
+.kb-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kb-search input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.kb-search button:disabled {
+  cursor: wait;
+  opacity: .7;
+  transform: none;
+}
+
+.kb-search-card .chat:empty {
+  display: none;
+}
+
+.kb-search-card .msg {
+  overflow-wrap: anywhere;
+}
+
+.kb-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.kb-guide-link {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border: 1px solid var(--bo);
+  border-radius: 10px;
+  background: var(--s2);
+  color: var(--pr);
+  text-decoration: none;
+}
+
+.kb-guide-link:hover {
+  border-color: var(--ac);
+}
+
+.kb-guide-icon {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: 9px;
+  background: var(--sf);
+}
+
+.kb-guide-link strong,
+.kb-guide-link small {
+  display: block;
+}
+
+.kb-guide-link small {
+  margin-top: 3px;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.kb-guide h2 {
+  margin: 10px 0 4px;
+  font-size: 20px;
+}
+
+.kb-guide h3 {
+  margin: 14px 0 4px;
+  color: var(--pr);
+  font-size: 14px;
+}
+
+.kb-guide p,
+.kb-article p {
+  margin: 6px 0 10px;
+}
+
+.kb-guide ol,
+.kb-links {
+  margin: 6px 0 0;
+  padding-inline-start: 20px;
+}
+
+.kb-links li + li,
+.kb-guide ol li + li {
+  margin-top: 6px;
+}
+
+.kb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.kb-actions a {
+  text-decoration: none;
+}
+
+.kb-articles {
+  border-top: 1px solid var(--bo);
+}
+
+.kb-article {
+  border-bottom: 1px solid var(--bo);
+  overflow-wrap: anywhere;
+}
+
+.kb-article > summary,
+.kb-documents > summary {
+  cursor: pointer;
+  color: var(--pr);
+}
+
+.kb-article > summary {
+  min-height: 44px;
+  padding: 10px 0;
+}
+
+.kb-article .bd,
+.kb-links .bd {
+  margin-inline-start: 4px;
+  white-space: normal;
+  font-size: 11px;
+}
+
+.kb-article-content {
+  padding: 0 0 12px 18px;
+}
+
+.kb-article-content p {
+  white-space: pre-wrap;
+}
+
+.kb-documents h2 {
+  display: inline;
+}
+
+.kb-documents .pi > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.kb-documents .pi .kb-article {
+  border: 0;
+}
+
+.kb-sources {
+  margin-top: 10px;
+}
+
+.kb-sources summary {
+  cursor: pointer;
+}
+
+.kb-excerpt {
+  margin: 5px 0;
+  color: var(--tx);
+}
+
+#v-kb :is(h2, details.kb-article, summary) {
+  scroll-margin-top: 78px;
+}

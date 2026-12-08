@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="assets/css/receipts.css">
 <link rel="stylesheet" href="assets/css/spreadsheets.css">
 <link rel="stylesheet" href="assets/css/position.css">
+<link rel="stylesheet" href="assets/css/knowledge.css">
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -114,25 +115,58 @@
 <div class="fld"><label for="z_ob">Observação</label><textarea id="z_ob" style="min-height:70px"></textarea></div><label class="chk" style="margin:12px 0"><input type="checkbox" id="z_ag" checked> Criar retorno na agenda</label>
 <button class="btn" id="z_rg"><svg class="i"><use href="#ok"/></svg>Registrar situação</button></div></section>
 
-<section class="view" id="v-tit" hidden><div class="card"><h2>Reescritor e Títulos</h2><p class="sub">Escreva ou cole o relato do jeito que vier (pode ter várias linhas, data e assinatura). O sistema corrige o texto, reescreve em linguagem corporativa e já indica o título da ocorrência.</p>
-<textarea id="t_in" aria-label="Relato do atendimento" placeholder="Ex.: 20/10 - cliente disse q nao recebeu a mercadoria e pediu mais prazo. ligar amanha - Nome"></textarea>
-<div class="fg"><div class="fld"><label for="t_dt">Data do contato</label><input type="date" id="t_dt"></div><div class="fld"><label for="t_cn">Canal</label><select id="t_cn"><option value="telefone">Telefone</option><option value="e-mail">E-mail</option><option value="WhatsApp">WhatsApp</option><option value="portal">Portal da transportadora</option></select></div><div class="fld"><label for="t_who">Interlocutor (opcional)</label><input id="t_who" placeholder="Nome ou setor"></div><div class="fld"><label for="t_nx">Próximo passo</label><select id="t_nx"><option value="">Não informar</option><option value="r">Retornar o contato</option><option value="a">Aguardar retorno do sacado</option><option value="c">Solicitar documentação ao cedente</option><option value="e">Encaminhar para investigação</option></select></div></div>
-<details class="ai"><summary>Dados para o título completo (opcional)</summary><div class="fg"><div class="fld"><label for="t_ced">Cedente</label><input id="t_ced"></div><div class="fld"><label for="t_sac">Sacado</label><input id="t_sac"></div><div class="fld"><label for="t_nf">NF-e / título</label><input id="t_nf"></div></div></details>
-<details class="ai"><summary>Link do seu agente no Copilot</summary><div class="fld"><label for="t_cpl">Endereço (https)</label><input id="t_cpl"></div><p class="mu">O botão “Pedir ao Copilot” copia o pedido e abre este link; o envio acontece no Copilot, com o seu login.</p></details>
-<div style="margin-top:12px"><button class="btn" id="t_go"><svg class="i" aria-hidden="true"><use href="#edit"/></svg>Corrigir e gerar título</button></div><div id="t_out"></div></div></section>
-
-<section class="view" id="v-kb" hidden><div class="card"><h2>Assistente de dúvidas</h2><p class="sub">Pergunte em linguagem natural. A resposta usa só a base abaixo (portais da Fazenda e orientações da mesa) e cita as fontes.</p>
-<div class="chips" id="as_sg"></div><div class="chat" id="as_log" aria-live="polite"></div>
-<div class="r2"><input id="as_q" aria-label="Sua pergunta" placeholder="Ex.: como saber se o MDF-e foi encerrado?"><button class="btn" id="as_go"><svg class="i" aria-hidden="true"><use href="#help"/></svg>Perguntar</button></div>
-<details class="ai"><summary>IA generativa (opcional)</summary><p class="mu">Sem configuração, o assistente responde por busca local, sem internet. Com um servidor de IA do ConValor (pasta <code>server/</code>), a resposta é redigida por IA a partir dos trechos encontrados. A chave da Anthropic fica <b>somente no servidor</b>, nunca neste navegador. Ao usar a IA, a pergunta e os trechos são enviados a esse servidor e dele à Anthropic.</p>
-<div class="fg"><div class="fld"><label for="ai_ep">Endereço do servidor de IA</label><input id="ai_ep" inputmode="url" autocomplete="off"></div><div class="fld"><label for="ai_tk">Token de acesso (se o servidor exigir)</label><input type="password" id="ai_tk" autocomplete="off"><span class="mu">Não é salvo: vale só nesta aba.</span></div></div>
-<label class="chk"><input type="checkbox" id="ai_on"> Usar IA nas respostas</label><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sc" id="ai_sv">Salvar configuração</button><button class="btn sc" id="ai_test">Testar conexão</button></div></details></div>
-<div class="card"><h2>Artigos</h2><p class="sub">Nível de confiança de cada fonte indicado na etiqueta. “Conferir no portal oficial” = prática do Manual de Orientação ainda não conferida na página.</p>
-<input id="k_q" aria-label="Buscar termo" placeholder="Buscar nos artigos…" style="max-width:340px"><div class="chips" id="k_ct"></div><div id="k_ls"></div><p class="mu" id="k_pt"></p></div>
-<div class="card"><h2>Meus documentos</h2><p class="sub">Cole um texto ou carregue um arquivo .txt, .md, .csv ou .json para que o assistente também responda com base nele.</p>
-<div class="fg"><div class="fld"><label for="d_ti">Título</label><input id="d_ti"></div><div class="fld"><label for="d_fl">Arquivo de texto</label><input type="file" id="d_fl" accept=".txt,.md,.csv,.json,text/plain"></div></div>
-<div class="fld"><label for="d_tx">Texto</label><textarea id="d_tx" style="min-height:120px"></textarea></div>
-<div style="margin:12px 0"><button class="btn" id="d_sv"><svg class="i" aria-hidden="true"><use href="#book"/></svg>Adicionar à base</button></div><div id="d_ls"></div></div></section>
+<section class="view" id="v-kb" hidden>
+  <div class="card kb-search-card">
+    <form id="kb-query">
+      <div class="fld">
+        <label for="as_q">Buscar na base</label>
+        <div class="kb-search">
+          <input type="search" id="as_q" placeholder="Ex.: canhoto sem data ou MDF-e em aberto" autocomplete="off">
+          <button class="btn" id="as_go" type="submit"><svg class="i" aria-hidden="true"><use href="#help"/></svg>Perguntar</button>
+        </div>
+      </div>
+    </form>
+    <div class="chat" id="as_log" aria-live="polite"></div>
+    <details class="ai">
+      <summary>Configurar IA (opcional)</summary>
+      <p class="mu">A consulta local usa as fontes cadastradas. Ao ativar a IA, a pergunta e os trechos encontrados são enviados ao servidor configurado e dele à Anthropic.</p>
+      <div class="fg">
+        <div class="fld"><label for="ai_ep">Endereço do servidor de IA</label><input id="ai_ep" inputmode="url" autocomplete="off"></div>
+        <div class="fld"><label for="ai_tk">Token de acesso</label><input type="password" id="ai_tk" autocomplete="off"><span class="mu">Válido apenas nesta aba.</span></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="ai_on"> Usar IA nas respostas</label>
+      <div class="kb-actions">
+        <button class="btn sc" id="ai_sv" type="button">Salvar configuração</button>
+        <button class="btn sc" id="ai_test" type="button">Testar conexão</button>
+      </div>
+    </details>
+  </div>
+  <section class="card" id="kb-guides" aria-labelledby="kb-guides-title">
+    <h2 id="kb-guides-title">Guias da operação</h2>
+    <div class="kb-guide-grid" id="kb-guide-links"></div>
+  </section>
+  <article class="card kb-guide" id="kb-guide" aria-labelledby="kb-guide-title" hidden></article>
+  <section class="card" aria-labelledby="kb-articles-title">
+    <h2 id="kb-articles-title">Artigos e documentos</h2>
+    <div class="chips" id="k_ct" role="group" aria-label="Filtrar por tema"></div>
+    <div class="kb-articles" id="k_ls"></div>
+    <details class="ai">
+      <summary>Portais oficiais</summary>
+      <ul class="kb-links" id="k_pt"></ul>
+    </details>
+  </section>
+  <details class="card kb-documents" id="kb-documents">
+    <summary><h2>Meus documentos</h2></summary>
+    <p class="mu">Adicione textos ou arquivos .txt, .md, .csv e .json à busca deste navegador.</p>
+    <div class="fg">
+      <div class="fld"><label for="d_ti">Título</label><input id="d_ti"></div>
+      <div class="fld"><label for="d_fl">Arquivo de texto</label><input type="file" id="d_fl" accept=".txt,.md,.csv,.json,text/plain"></div>
+    </div>
+    <div class="fld"><label for="d_tx">Texto</label><textarea id="d_tx" rows="5"></textarea></div>
+    <div class="kb-actions"><button class="btn" id="d_sv" type="button"><svg class="i" aria-hidden="true"><use href="#book"/></svg>Adicionar à base</button></div>
+    <div id="d_ls"></div>
+  </details>
+</section>
 
 <section class="view" id="v-spreadsheets" hidden>
   <div class="card">
@@ -455,16 +489,12 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/core/bus.js"></script>
 <script src="src/core/router.js"></script>
 <script src="src/validators/validators.js"></script>
-<script src="src/data/rules.js"></script>
-<script src="src/data/dicionario.js"></script>
 <script src="src/data/opinions.js"></script>
 <script src="src/data/scenarios.js"></script>
 <script src="src/data/knowledge.js"></script>
 <script src="src/models/history.js"></script>
 <script src="src/models/returns.js"></script>
 <script src="src/models/tranche.js"></script>
-<script src="src/models/speller.js"></script>
-<script src="src/models/rules.js"></script>
 <script src="src/models/documents.js"></script>
 <script src="src/models/opinions.js"></script>
 <script src="src/models/knowledge.js"></script>
@@ -486,7 +516,6 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/views/lists.js"></script>
 <script src="src/views/knowledge.js"></script>
 <script src="src/views/opinions.js"></script>
-<script src="src/views/titles.js"></script>
 <script src="src/views/receipts.js"></script>
 <script src="src/controllers/dashboard.js"></script>
 <script src="src/controllers/returns.js"></script>
@@ -495,7 +524,6 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/controllers/opinions.js"></script>
 <script src="src/controllers/scenarios.js"></script>
 <script src="src/controllers/tranche.js"></script>
-<script src="src/controllers/titles.js"></script>
 <script src="src/controllers/knowledge.js"></script>
 <script src="src/controllers/spreadsheets.js"></script>
 <script src="src/controllers/position.js"></script>

@@ -46,7 +46,7 @@ CV.Data.KB=[
  texto:"Consulte a NF-e e seus eventos; localize o CT-e e o MDF-e; peça ao cedente o canhoto ou comprovante e consulte o portal da transportadora; confira se o endereço de entrega bate com o cadastro do sacado; confirme com outra pessoa do sacado, por canal independente. Registre o parecer com data, hora e interlocutor e use o checklist de investigação do cenário Não entregue."},
 {id:"pedido",cat:"Rotina da mesa",titulo:"Pedido não reconhecido pelo sacado: o que verificar",nivel:"interno",fonte:MESA,chaves:["pedido não reconhecido","não fez o pedido","desconhece compra","divergência comercial"],
  texto:"Confira se há evento de desconhecimento da operação na NF-e; compare pedido de compra e nota; verifique se quem fez o pedido é, de fato, funcionário ou preposto do sacado; peça ao cedente a prova do pedido (e-mail, aceite, proposta). Enquanto isso, trate como divergência comercial e mantenha o título retido. Com vários indicadores juntos, escale para a gestão de risco."},
-{id:"comprovante",cat:"Rotina da mesa",titulo:"Comprovante de entrega: o que aceitar",nivel:"interno",fonte:MESA,chaves:["comprovante","canhoto assinado","portal da transportadora","assinatura"],
+{id:"comprovante",cat:"Rotina da mesa",titulo:"Comprovante de entrega: o que aceitar",nivel:"interno",fonte:MESA,chaves:["comprovante","canhoto assinado","canhoto sem data","canhoto sem assinatura","portal da transportadora","assinatura"],
  texto:"São úteis: canhoto assinado com nome legível, data e identificação de quem recebeu; comprovante digital da transportadora; e baixa de entrega no portal da transportadora, salva no cadastro do sacado. Veja se a pessoa que assinou trabalha no sacado, se a data é coerente com NF-e e MDF-e e se o endereço confere. Comprovante sem data, sem nome ou assinado antes do despacho é sinal de alerta."},
 {id:"fidc",cat:"FIDC e operação",titulo:"FIDC",nivel:"interno",fonte:MESA,chaves:["fidc","fundo de investimento em direitos creditórios","cedente","sacado","lastro"],
  texto:"Fundo de Investimento em Direitos Creditórios: fundo regulado pela CVM que adquire recebíveis, como duplicatas e contratos, de cedentes. Exige lastro documental e verificação do sacado, que é quem deve pagar. A confirmação da mesa existe para garantir que a venda e a entrega realmente aconteceram antes de o fundo pagar o cedente."},
@@ -58,5 +58,28 @@ CV.Data.KB=[
  texto:"Mesmo crédito apresentado mais de uma vez, ou cedido a mais de um financiador. Verifique chave de acesso, número do documento, valor, vencimento e histórico de cessões. Em caso de indício, retenha o título e peça esclarecimento formal ao cedente."},
 {id:"contestacao",cat:"FIDC e operação",titulo:"Contestação comercial",nivel:"interno",fonte:MESA,chaves:["contestação","contestação comercial","disputa","qualidade","quantidade","preço"],
  texto:"Questionamento do sacado sobre a relação comercial, como entrega, qualidade, quantidade ou preço, que suspende o pagamento até a solução. Difere da inadimplência financeira, em que o sacado reconhece a dívida e não paga. Obtenha a contestação por escrito e a posição do cedente."}
+];
+CV.Data.KB_GUIAS=[
+ {id:"nao-entregue",titulo:"Mercadoria não entregue",resumo:"Conferir documentos, transporte e comprovante.",icone:"copy",
+  verificar:[
+   "Consulte a situação e os eventos da NF-e. Procure o CT-e e o MDF-e vinculados.",
+   "Peça o comprovante ao cedente, consulte a transportadora e confira o endereço de entrega.",
+   "Confirme com o sacado por um canal independente."],
+  registrar:"Registre data, hora, interlocutor e o que ainda falta comprovar.",
+  fontes:["nao-entregue","nfe-cte","mdfe-enc"],cenario:"ne",acao:"Abrir checklist de não entrega"},
+ {id:"pedido",titulo:"Pedido não reconhecido",resumo:"Investigar a divergência entre o pedido e a nota.",icone:"diff",
+  verificar:[
+   "Confira se a NF-e tem evento de desconhecimento da operação.",
+   "Compare o pedido com a NF-e e confirme quem fez o pedido.",
+   "Peça ao cedente a prova do pedido, como e-mail, aceite ou proposta."],
+  registrar:"Reúna a prova do pedido, a divergência identificada e a posição do cedente.",
+  fontes:["pedido","manifestacao"],cenario:"dv",acao:"Abrir checklist de divergência"},
+ {id:"comprovante",titulo:"Comprovante de entrega",resumo:"Conferir canhotos, datas e identificação do recebedor.",icone:"ok",
+  verificar:[
+   "Confira se o canhoto tem data, assinatura e o nome legível de quem recebeu.",
+   "Compare a data e o endereço da entrega com os documentos da operação.",
+   "Consulte o comprovante digital ou o registro de entrega da transportadora, quando disponíveis."],
+  registrar:"Registre o comprovante consultado e os dados ausentes ou inconsistentes, como data ou identificação de quem recebeu.",
+  fontes:["comprovante","sequencia"],cenario:"ne",acao:"Abrir checklist de não entrega"}
 ];
 })(window.CV=window.CV||{});
