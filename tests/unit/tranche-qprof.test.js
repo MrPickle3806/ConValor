@@ -7,9 +7,11 @@ const { runInNewContext } = require("node:vm");
 const path = require("node:path");
 
 const window = { CV: {} };
+const util = readFileSync(path.join(__dirname, "../../src/core/util.js"), "utf8");
 const source = readFileSync(path.join(__dirname, "../../src/models/tranche-qprof.js"), "utf8");
+runInNewContext(util, { window });
 runInNewContext(source, { window, TextDecoder });
-const { read } = window.CV.TrancheQprof;
+const { read, observation } = window.CV.TrancheQprof;
 
 const columns = '"Cedente";"Vlr. Aberto";"Vlr. Face";"Obs. Ent.";';
 
@@ -35,4 +37,50 @@ test("recusa cedentes misturados, coluna incorreta e valores inválidos", async 
   await assert.rejects(read(new Blob(["Cedente;Vlr. Aberto\nExemplo;10,00\nExemplo;inválido"])), /Vlr\. Aberto na linha 3/);
   await assert.rejects(read(new Blob(['Cedente;Vlr. Aberto\n"Exemplo;10,00'])), /campos mal formatados/);
   await assert.rejects(read(new Blob(["Cedente;Vlr. Aberto\r\n"])), /sem títulos/);
+});
+
+function details(rows) {
+  return new Blob([["Cedente;Rótulo;Sit. Adicional;Vlr. Aberto", ...rows].join("\n")]);
+}
+
+test("agrupa as pendências por rótulo e situação e mantém a soma em centavos", async () => {
+  const { pivot, final } = await read(details([
+    "Exemplo;8 - Antecipação;Não Atende;25,10",
+    "Exemplo;8 - Antecipação;NAO   ATENDE;14,90",
+    "Exemplo;8 - Antecipação;;5,00",
+    "Exemplo;20 - Comissárias;Retornar ao sacado;55,00"
+  ]), { requireDetails: true });
+  assert.equal(final, 100);
+  assert.equal(pivot.totalCents, 10000);
+  assert.deepEqual(Array.from(pivot.groups, group => [group.label, group.cents, Array.from(group.situations, situation =>
+    [situation.name, situation.cents])]), [
+    ["20 - Comissárias", 5500, [["Retornar ao sacado", 5500]]],
+    ["8 - Antecipação", 4500, [["Não Atende", 4000], ["", 500]]]
+  ]);
+  await assert.rejects(read(new Blob(["Cedente;Vlr. Aberto\nExemplo;1,00"]), { requireDetails: true }), /Rótulo e Sit\. Adicional/);
+});
+
+test("gera a observação por situação e usa 'integralmente' quando todos os rótulos são especiais", async () => {
+  const { name, pivot } = await read(details([
+    "Exemplo;Rótulo 20 - Comissárias;Não Atende;5,00",
+    "Exemplo;23 — Escrow;Nao Atende;10,00",
+    "Exemplo;23 — Escrow;Retornar ao sacado;3,00"
+  ]));
+  const result = observation(name, pivot);
+  assert.deepEqual(result.text.split("\n\n"), [
+    "O cedente Exemplo possui tranche composta integralmente por operações de rótulo 20 (comissárias) e rótulo 23 (Escrow). Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos.",
+    'Referente ao "Não Atende", foi solicitado ao cedente novos contatos.',
+    'Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.',
+    "Após novos contatos, atualizaremos a posição da tranche.",
+    "Dúvidas permanecemos a disposição."
+  ]);
+
+  const mixed = await read(details(["Exemplo;23 - Escrow;;8,00", "Exemplo;201 - Outro;;0,00"]));
+  const note = observation(mixed.name, mixed.pivot).text;
+  assert.match(note, /O cedente Exemplo possui tranche com operações de rótulo 23 \(Escrow\)/);
+  assert.doesNotMatch(note, /integralmente|rótulo 20 \(|Não Atende|Retornar ao sacado/);
+
+  const regular = await read(details(["Exemplo;200 - Outro;Não Atendeu por telefone;0,00"]));
+  assert.equal(observation(regular.name, regular.pivot).text,
+    "Após novos contatos, atualizaremos a posição da tranche.\n\nDúvidas permanecemos a disposição.");
 });

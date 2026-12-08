@@ -1501,7 +1501,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
   <div class="card">
     <h2>Importar tranche</h2>
-    <p class="sub" id="pos-qprof-help">Importe o CSV do QPROF de um cedente. A soma de <strong>Vlr. Aberto</strong> preenche o valor final. O arquivo é lido neste navegador.</p>
+    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. O arquivo é lido neste navegador.</p>
     <div class="fld position-file">
       <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
       <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
@@ -1538,6 +1538,12 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
         </button>
       </div>
     </div>
+    <div class="fld position-file">
+      <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
+      <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-help" disabled>
+      <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
+      <p class="position-status" id="pos-pending-file-status" role="status"></p>
+    </div>
     <div class="position-attachment">
       <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
         <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
@@ -1546,7 +1552,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
       <div class="fld">
         <label for="pos-image-file">Selecionar imagem</label>
         <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
-        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB.</p>
+        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
       </div>
     </div>
     <p class="position-status" id="pos-image-status" role="status"></p>
@@ -1558,9 +1564,18 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
       <div id="pos-pending"></div>
       <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
     </details>
-    <div class="fld position-note">
-      <label for="pos-note">Observação (opcional)</label>
-      <textarea id="pos-note" rows="3" maxlength="4000"></textarea>
+    <div class="position-note">
+      <div class="fld">
+        <label for="pos-note">Observação (opcional)</label>
+        <textarea id="pos-note" rows="6" maxlength="4000"></textarea>
+      </div>
+      <label class="chk position-note">
+        <input type="checkbox" id="pos-all-contacts">
+        <span>Incluir “100% dos contatos foram realizados por telefone, whatsapp e e-mail.”</span>
+      </label>
+      <div class="position-actions" id="pos-restore-note-actions" hidden>
+        <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
+      </div>
     </div>
   </div>
 
@@ -3543,6 +3558,9 @@ SOFTWARE.
 (function (CV) {
   "use strict";
 
+  const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });
+  const specialLabels = { 20: "rótulo 20 (comissárias)", 23: "rótulo 23 (Escrow)" };
+
   function* csvRows(source) {
     const cell = /("[^"]*(?:""[^"]*)*"|[^";\r\n]*)(;|\r\n|[\r\n]|$)/gy;
     let row = [];
@@ -3569,7 +3587,36 @@ SOFTWARE.
     return negative ? -cents : cents;
   }
 
-  async function read(file) {
+  function normalized(value) {
+    return CV.U.norm(value.trim()).replace(/\s+/g, " ");
+  }
+
+  function sortLabels(rows, field) {
+    return Array.from(rows).sort((a, b) => {
+      const first = a[field];
+      const second = b[field];
+      return Number(!first) - Number(!second) || byName.compare(first, second);
+    });
+  }
+
+  function addCents(total, amount) {
+    const sum = total + amount;
+    if (!Number.isSafeInteger(sum)) throw new Error("O total de Vlr. Aberto é grande demais.");
+    return sum;
+  }
+
+  function addPending(groups, label, situation, cents) {
+    const key = normalized(label);
+    const situationKey = normalized(situation);
+    const group = groups.get(key) || { label, cents: 0, situations: new Map() };
+    const entry = group.situations.get(situationKey) || { name: situation, cents: 0 };
+    group.cents = addCents(group.cents, cents);
+    entry.cents = addCents(entry.cents, cents);
+    group.situations.set(situationKey, entry);
+    groups.set(key, group);
+  }
+
+  async function read(file, { requireDetails = false } = {}) {
     if (!file?.size) throw new Error("O CSV do QPROF está vazio.");
     if (file.size > 16 * 1024 * 1024) throw new Error("Selecione um CSV do QPROF com até 16 MB.");
     const bytes = await file.arrayBuffer();
@@ -3581,12 +3628,17 @@ SOFTWARE.
     }
 
     const rows = csvRows(source);
-    const header = (rows.next().value || []).map(value => value.toLowerCase().replace(/[.\s]/g, ""));
-    const columns = ["cedente", "vlraberto"].map(label => header.indexOf(label));
-    const [cedenteColumn, openColumn] = columns;
-    if (columns.some(index => index < 0 || header.lastIndexOf(header[index]) !== index)) {
+    const header = (rows.next().value || []).map(value => normalized(value).replace(/[.\s]/g, ""));
+    const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
+      .map(label => {
+        const index = header.indexOf(label);
+        return index === header.lastIndexOf(label) ? index : -1;
+      });
+    if (cedenteColumn < 0 || openColumn < 0) {
       throw new Error("Use um CSV do QPROF com as colunas Cedente e Vlr. Aberto.");
     }
+    const groups = labelColumn >= 0 && situationColumn >= 0 ? new Map() : null;
+    if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
     let name = "";
     let total = 0;
@@ -3601,14 +3653,45 @@ SOFTWARE.
       name = cedente;
       const cents = openCents(row[openColumn]);
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
-      total += cents;
-      if (!Number.isSafeInteger(total)) throw new Error("O total de Vlr. Aberto é grande demais.");
+      total = addCents(total, cents);
+      if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
     }
     if (!name) throw new Error("O CSV do QPROF está sem títulos.");
-    return { name, final: total / 100 };
+    const result = { name, final: total / 100 };
+    if (groups) {
+      result.pivot = {
+        totalCents: total,
+        groups: sortLabels(groups.values(), "label").map(group => ({
+          ...group, situations: sortLabels(group.situations.values(), "name")
+        }))
+      };
+    }
+    return result;
   }
 
-  CV.TrancheQprof = { read };
+  function observation(name, pivot) {
+    const groups = pivot?.groups || [];
+    const codes = groups.map(({ label }) => normalized(label).match(/^(?:rotulo\s+)?0*(20|23)(?=$|[\s:.-]|[–—])/)?.[1]);
+    const labels = Object.keys(specialLabels).filter(code => codes.includes(code)).map(code => specialLabels[code]);
+    const situations = new Set(groups.flatMap(group => group.situations.map(({ name }) => normalized(name))));
+    const paragraphs = [];
+    let special = null;
+    if (labels.length) {
+      const composition = codes.every(Boolean) ? " possui tranche composta integralmente por operações de "
+        : " possui tranche com operações de ";
+      special = ["O cedente ", name, composition, labels.join(" e "),
+        ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
+      paragraphs.push(special.join(""));
+    }
+    if (situations.has("nao atende")) paragraphs.push('Referente ao "Não Atende", foi solicitado ao cedente novos contatos.');
+    if (situations.has("retornar ao sacado")) {
+      paragraphs.push('Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.');
+    }
+    paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.", "Dúvidas permanecemos a disposição.");
+    return { text: paragraphs.join("\n\n"), special };
+  }
+
+  CV.TrancheQprof = { read, observation };
 })(window.CV);
 
 </script>
@@ -4493,11 +4576,13 @@ CV.KnowledgeController={init:function(){
 
   const { $, $$, copy } = CV.U;
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
+  const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
 
   function parseMoney(raw) {
     let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
@@ -4601,7 +4686,10 @@ CV.KnowledgeController={init:function(){
   }
 
   function makeDraft(values = []) {
-    return { values, importedAmounts: [], note: "", pending: [], image: "", imageJob: 0, imageStatus: "", imageError: false };
+    return {
+      values, importedAmounts: [], note: null, allContacts: false, pending: [], pivot: null,
+      pendingJob: 0, pendingStatus: "", pendingError: false, image: "", imageJob: 0, imageStatus: "", imageError: false
+    };
   }
 
   function importedDrafts(positions) {
@@ -4621,7 +4709,45 @@ CV.KnowledgeController={init:function(){
     return Number.isFinite(amount) ? formatMoney(amount) : "—";
   }
 
-  function renderEmail(body, { cedente, starting, settled, taken, available, records, image, observation }) {
+  function renderPivot({ groups, totalCents }) {
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "Tabela dinâmica das pendências na tranche");
+    table.style.cssText = "width:100%;max-width:760px;table-layout:fixed;border-collapse:collapse;margin:0 0 12px;font-size:13px;color:#132a3b";
+    const header = table.createTHead().insertRow();
+    function appendCell(row, value, scope = "") {
+      const cell = document.createElement(scope ? "th" : "td");
+      cell.textContent = value;
+      cell.style.cssText = "border:1px solid #81a9bd;padding:5px 8px;overflow-wrap:anywhere;text-transform:none;letter-spacing:normal;font-size:inherit;color:inherit";
+      cell.style.textAlign = row.cells.length ? "right" : "left";
+      if (scope) cell.scope = scope;
+      row.append(cell);
+      return cell;
+    }
+    ["Rótulos de Linha", "Soma de Vlr. Aberto", "% da tranche"].forEach((label, index) => {
+      appendCell(header, label, "col").style.width = ["52%", "30%", "18%"][index];
+    });
+    header.style.backgroundColor = "#59bddf";
+
+    function addRow(section, label, cents, scope = "") {
+      const row = section.insertRow();
+      const first = appendCell(row, label || "(vazio)", scope);
+      if (!scope) first.style.paddingLeft = "18px";
+      appendCell(row, formatMoney(cents / 100));
+      appendCell(row, totalCents ? percent.format(cents / totalCents) : "—");
+      row.style.backgroundColor = scope ? "#e4f4fb" : "#fff";
+      if (scope) row.style.fontWeight = "bold";
+      return row;
+    }
+    for (const group of groups) {
+      const section = table.createTBody();
+      addRow(section, group.label, group.cents, "rowgroup");
+      for (const situation of group.situations) addRow(section, situation.name, situation.cents);
+    }
+    addRow(table.createTFoot(), "Total Geral", totalCents, "row").style.backgroundColor = "#59bddf";
+    return table;
+  }
+
+  function renderEmail(body, { cedente, starting, settled, taken, available, records, image, pivot, observation, special }) {
     body.replaceChildren();
     function paragraph(lines, bold = false) {
       const p = document.createElement("p");
@@ -4649,10 +4775,26 @@ CV.KnowledgeController={init:function(){
       img.style.cssText = "display:block;max-width:100%;height:auto";
       img.src = image;
       body.append(img);
+    } else if (pivot) {
+      body.append(renderPivot(pivot));
     }
     if (records.length) paragraph(["Rótulo | Sit.Adicional | Vlr.Aberto", ...records]);
     paragraph(["Observação:"], true);
-    if (observation) paragraph(observation.split(/\r?\n/));
+    const specialText = special?.join("");
+    for (const text of observation.split(/\n[ \t]*\n+/).filter(Boolean)) {
+      if (text === specialText) {
+        const [prefix, company, connector, labels, suffix] = special;
+        const p = document.createElement("p");
+        const companyName = document.createElement("strong");
+        companyName.textContent = company;
+        const labelNames = document.createElement("strong");
+        labelNames.textContent = labels;
+        p.append(prefix, companyName, connector, labelNames, suffix);
+        body.append(p);
+      } else {
+        paragraph(text.split("\n"));
+      }
+    }
   }
 
   function init() {
@@ -4670,9 +4812,13 @@ CV.KnowledgeController={init:function(){
     const fields = [name, ...amountFields];
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
+    const pendingFile = $("#pos-pending-file");
+    const pendingStatus = $("#pos-pending-file-status");
     const manualPending = $("#pos-manual-pending");
     const add = $("#pos-add-pending");
     const note = $("#pos-note");
+    const allContacts = $("#pos-all-contacts");
+    const restoreNoteActions = $("#pos-restore-note-actions");
     const imageFile = $("#pos-image-file");
     const pasteArea = $("#pos-paste-image");
     const imageFeedback = $("#pos-image-status");
@@ -4701,6 +4847,12 @@ CV.KnowledgeController={init:function(){
     function render() {
       const draft = drafts[active];
       const cedente = name.value.trim();
+      const { text: suggestion, special } = CV.TrancheQprof.observation(cedente, draft.pivot);
+      const noteText = draft.note ?? (cedente ? suggestion : "");
+      if (note.value !== noteText) note.value = noteText;
+      restoreNoteActions.hidden = draft.note === null || !cedente;
+      pendingFile.disabled = !cedente;
+      const observation = [draft.allContacts ? allContactsSentence : "", noteText.trim()].filter(Boolean).join("\n\n");
       const [starting, taken, ceiling] = amountFields.map((input, index) => {
         const displayed = parseMoney(input.value);
         // Preserve the Excel difference when rounding the values for display.
@@ -4728,7 +4880,7 @@ CV.KnowledgeController={init:function(){
       previewStatus.hidden = !message;
       copyEmail.disabled = Boolean(message);
       if (cedente) renderEmail(body, {
-        cedente, starting, settled, taken, available, records, image: draft.image, observation: note.value.trim()
+        cedente, starting, settled, taken, available, records, image: draft.image, pivot: draft.pivot, observation, special
       });
       else body.replaceChildren();
     }
@@ -4743,11 +4895,13 @@ CV.KnowledgeController={init:function(){
     function showDraft() {
       const draft = drafts[active];
       fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
-      note.value = draft.note;
+      allContacts.checked = draft.allContacts;
       pending.replaceChildren();
       draft.pending.forEach(row => addPending(pending, ++nextPending, row));
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
+      pendingFile.value = "";
+      status(pendingStatus, draft.pendingStatus, draft.pendingError);
       select.value = String(active);
       codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
       copyCode.disabled = !draft.code;
@@ -4777,7 +4931,6 @@ CV.KnowledgeController={init:function(){
     function saveDraft() {
       const draft = drafts[active];
       draft.values = fields.map(input => input.value);
-      draft.note = note.value;
       draft.pending = pendingRows(pending);
     }
 
@@ -4877,18 +5030,53 @@ CV.KnowledgeController={init:function(){
 
       status(qprofStatus, "Lendo o CSV do QPROF…");
       try {
-        const { name, final } = await CV.TrancheQprof.read(source);
+        const { name, final, pivot } = await CV.TrancheQprof.read(source);
         if (request !== qprofUpload) return;
         saveDraft();
         trancheDraft = {
           ...makeDraft([name, "", inputValue.format(final), ""]),
           importedName: name,
-          tabLabel: name
+          tabLabel: name,
+          pivot,
+          pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
+            : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
         showImports(trancheDraft);
         status(qprofStatus, "Valor final preenchido. Informe o valor inicial e o valor limite.");
       } catch (error) {
         if (request === qprofUpload) status(qprofStatus, error.message, true);
+      }
+    });
+
+    pendingFile.addEventListener("change", async () => {
+      const source = pendingFile.files[0];
+      if (!source) return;
+      const draft = drafts[active];
+      const job = ++draft.pendingJob;
+      pendingFile.value = "";
+      function feedback(message, error = false) {
+        draft.pendingStatus = message;
+        draft.pendingError = error;
+        if (draft === drafts[active]) status(pendingStatus, message, error);
+      }
+      if (!/\.csv$/i.test(source.name)) {
+        feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
+        return;
+      }
+
+      feedback("Lendo o CSV de pendências…");
+      try {
+        const report = await CV.TrancheQprof.read(source, { requireDetails: true });
+        if (job !== draft.pendingJob) return;
+        const expected = draft.importedName || (draft === drafts[active] ? name.value : draft.values[0]) || "";
+        const [selected, fromFile] = [expected, report.name].map(company => CV.U.norm(company.trim()).replace(/\s+/g, " "));
+        if (selected !== fromFile) throw new Error("O cedente do CSV é diferente do selecionado. Confira o arquivo.");
+        draft.pivot = report.pivot;
+        feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
+          : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
+        if (draft === drafts[active]) render();
+      } catch (error) {
+        if (job === draft.pendingJob) feedback(error.message, true);
       }
     });
 
@@ -4953,6 +5141,7 @@ CV.KnowledgeController={init:function(){
       }
     });
     view.addEventListener("input", event => {
+      if (event.target === note) drafts[active].note = note.value;
       const index = amountFields.indexOf(event.target);
       if (index !== -1) {
         drafts[active].importedAmounts[index] = undefined;
@@ -4969,12 +5158,21 @@ CV.KnowledgeController={init:function(){
         render();
       }
     });
+    allContacts.addEventListener("change", () => {
+      drafts[active].allContacts = allContacts.checked;
+      render();
+    });
+    $("#pos-restore-note").addEventListener("click", () => {
+      drafts[active].note = null;
+      render();
+      note.focus();
+    });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
     copyEmail.addEventListener("click", async () => {
       if (copyEmail.disabled) return;
       const draft = drafts[active];
       const text = body.innerText;
-      if (!draft.image) {
+      if (!draft.image && !draft.pivot) {
         copy(text);
         return;
       }
@@ -4984,11 +5182,12 @@ CV.KnowledgeController={init:function(){
           "text/plain": new Blob([text], { type: "text/plain" })
         });
         await navigator.clipboard.write([item]);
-        if (draft === drafts[active]) copyStatus.textContent = "Corpo do e-mail copiado com a imagem.";
+        if (draft === drafts[active]) copyStatus.textContent = draft.image ? "Corpo do e-mail copiado com a imagem."
+          : "Corpo do e-mail copiado com a tabela.";
       } catch {
         if (draft !== drafts[active]) return;
         window.getSelection()?.selectAllChildren(body);
-        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a imagem.";
+        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a formatação.";
       }
     });
     showDraft();

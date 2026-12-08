@@ -1,6 +1,9 @@
 (function (CV) {
   "use strict";
 
+  const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });
+  const specialLabels = { 20: "rótulo 20 (comissárias)", 23: "rótulo 23 (Escrow)" };
+
   function* csvRows(source) {
     const cell = /("[^"]*(?:""[^"]*)*"|[^";\r\n]*)(;|\r\n|[\r\n]|$)/gy;
     let row = [];
@@ -27,7 +30,36 @@
     return negative ? -cents : cents;
   }
 
-  async function read(file) {
+  function normalized(value) {
+    return CV.U.norm(value.trim()).replace(/\s+/g, " ");
+  }
+
+  function sortLabels(rows, field) {
+    return Array.from(rows).sort((a, b) => {
+      const first = a[field];
+      const second = b[field];
+      return Number(!first) - Number(!second) || byName.compare(first, second);
+    });
+  }
+
+  function addCents(total, amount) {
+    const sum = total + amount;
+    if (!Number.isSafeInteger(sum)) throw new Error("O total de Vlr. Aberto é grande demais.");
+    return sum;
+  }
+
+  function addPending(groups, label, situation, cents) {
+    const key = normalized(label);
+    const situationKey = normalized(situation);
+    const group = groups.get(key) || { label, cents: 0, situations: new Map() };
+    const entry = group.situations.get(situationKey) || { name: situation, cents: 0 };
+    group.cents = addCents(group.cents, cents);
+    entry.cents = addCents(entry.cents, cents);
+    group.situations.set(situationKey, entry);
+    groups.set(key, group);
+  }
+
+  async function read(file, { requireDetails = false } = {}) {
     if (!file?.size) throw new Error("O CSV do QPROF está vazio.");
     if (file.size > 16 * 1024 * 1024) throw new Error("Selecione um CSV do QPROF com até 16 MB.");
     const bytes = await file.arrayBuffer();
@@ -39,12 +71,17 @@
     }
 
     const rows = csvRows(source);
-    const header = (rows.next().value || []).map(value => value.toLowerCase().replace(/[.\s]/g, ""));
-    const columns = ["cedente", "vlraberto"].map(label => header.indexOf(label));
-    const [cedenteColumn, openColumn] = columns;
-    if (columns.some(index => index < 0 || header.lastIndexOf(header[index]) !== index)) {
+    const header = (rows.next().value || []).map(value => normalized(value).replace(/[.\s]/g, ""));
+    const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
+      .map(label => {
+        const index = header.indexOf(label);
+        return index === header.lastIndexOf(label) ? index : -1;
+      });
+    if (cedenteColumn < 0 || openColumn < 0) {
       throw new Error("Use um CSV do QPROF com as colunas Cedente e Vlr. Aberto.");
     }
+    const groups = labelColumn >= 0 && situationColumn >= 0 ? new Map() : null;
+    if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
     let name = "";
     let total = 0;
@@ -59,12 +96,43 @@
       name = cedente;
       const cents = openCents(row[openColumn]);
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
-      total += cents;
-      if (!Number.isSafeInteger(total)) throw new Error("O total de Vlr. Aberto é grande demais.");
+      total = addCents(total, cents);
+      if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
     }
     if (!name) throw new Error("O CSV do QPROF está sem títulos.");
-    return { name, final: total / 100 };
+    const result = { name, final: total / 100 };
+    if (groups) {
+      result.pivot = {
+        totalCents: total,
+        groups: sortLabels(groups.values(), "label").map(group => ({
+          ...group, situations: sortLabels(group.situations.values(), "name")
+        }))
+      };
+    }
+    return result;
   }
 
-  CV.TrancheQprof = { read };
+  function observation(name, pivot) {
+    const groups = pivot?.groups || [];
+    const codes = groups.map(({ label }) => normalized(label).match(/^(?:rotulo\s+)?0*(20|23)(?=$|[\s:.-]|[–—])/)?.[1]);
+    const labels = Object.keys(specialLabels).filter(code => codes.includes(code)).map(code => specialLabels[code]);
+    const situations = new Set(groups.flatMap(group => group.situations.map(({ name }) => normalized(name))));
+    const paragraphs = [];
+    let special = null;
+    if (labels.length) {
+      const composition = codes.every(Boolean) ? " possui tranche composta integralmente por operações de "
+        : " possui tranche com operações de ";
+      special = ["O cedente ", name, composition, labels.join(" e "),
+        ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
+      paragraphs.push(special.join(""));
+    }
+    if (situations.has("nao atende")) paragraphs.push('Referente ao "Não Atende", foi solicitado ao cedente novos contatos.');
+    if (situations.has("retornar ao sacado")) {
+      paragraphs.push('Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.');
+    }
+    paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.", "Dúvidas permanecemos a disposição.");
+    return { text: paragraphs.join("\n\n"), special };
+  }
+
+  CV.TrancheQprof = { read, observation };
 })(window.CV);
