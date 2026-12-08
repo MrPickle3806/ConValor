@@ -427,9 +427,59 @@
     return (date - Date.UTC(1899, 11, 31)) / 86400000 + (isoDate >= "1900-03-01" ? 1 : 0);
   }
 
+  function tableLayout(columns, data) {
+    const context = window.OffscreenCanvas ? new window.OffscreenCanvas(1, 1).getContext("2d") : null;
+    if (context) context.font = '11pt "Aptos Display", Arial, sans-serif';
+    const digitWidth = context?.measureText("0").width || 1;
+    const measure = text => context ? context.measureText(text).width / digitWidth : Array.from(text).length;
+    const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const display = (value, index) => typeof value === "number" && columns[index].format === "currency"
+      ? currency.format(value) : String(value ?? "");
+    const padding = 3;
+    const widths = columns.map(({ title }) => Math.max(8, Math.ceil(measure(title) + padding)));
+    for (const values of data) {
+      values.forEach((value, index) => {
+        const text = display(value, index);
+        const longest = text.split(/\r\n?|\n/).reduce((max, line) => Math.max(max, measure(line)), 0);
+        const needed = Math.ceil(longest + padding);
+        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width);
+        widths[index] = Math.max(widths[index], width);
+      });
+    }
+
+    function height(values) {
+      let mostLines = 1;
+      values.forEach((value, index) => {
+        // Leave room for differences between the browser and the spreadsheet's font metrics.
+        const available = widths[index] - 2;
+        let lines = 0;
+        for (const line of display(value, index).split(/\r\n?|\n/)) {
+          let used = 0;
+          lines++;
+          for (const word of line.match(/\S+[ \t]*/g) || []) {
+            const wordWidth = measure(word.trimEnd());
+            if (used && used + wordWidth > available) {
+              lines++;
+              used = 0;
+            }
+            const extraLines = Math.max(0, Math.ceil(wordWidth / available) - 1);
+            lines += extraLines;
+            used += measure(word) - extraLines * available;
+          }
+        }
+        mostLines = Math.max(mostLines, lines);
+      });
+      return mostLines > 1 ? Math.min(409, mostLines * 16.5 + 3) : undefined;
+    }
+
+    return { widths, height };
+  }
+
   function writeTable(name, columns, data) {
     if (!window.fflate) throw new Error("O gerador de planilhas não carregou. Atualize o ConValor e tente novamente.");
-    const rows = [rowXml(1, columns.map(({ title }, index) => cell(columnName(index) + "1", title, tableStyles.header)))];
+    const { widths, height } = tableLayout(columns, data);
+    const titles = columns.map(({ title }) => title);
+    const rows = [rowXml(1, titles.map((title, index) => cell(columnName(index) + "1", title, tableStyles.header)), height(titles))];
     data.forEach((values, index) => {
       const line = index + 2;
       const cells = columns.map(({ format = "text" }, col) => {
@@ -437,9 +487,9 @@
         const date = format === "date" && value ? dateSerial(value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1")) : undefined;
         return cell(columnName(col) + line, date ?? value, tableStyles[format]);
       });
-      rows.push(rowXml(line, cells));
+      rows.push(rowXml(line, cells, height(values)));
     });
-    const xml = sheetXml(rows, columns.map(({ width }) => width));
+    const xml = sheetXml(rows, widths);
     return { bytes: packWorkbook([{ name, xml }]), mime: xlsxType };
   }
 
