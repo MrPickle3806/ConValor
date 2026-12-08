@@ -191,7 +191,7 @@
 
   <div class="card">
     <h2>Importar tranche</h2>
-    <p class="sub" id="pos-qprof-help">Importe o CSV do QPROF de um cedente. A soma de <strong>Vlr. Aberto</strong> preenche o valor final. O arquivo é lido neste navegador.</p>
+    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. O arquivo é lido neste navegador.</p>
     <div class="fld position-file">
       <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
       <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
@@ -228,6 +228,12 @@
         </button>
       </div>
     </div>
+    <div class="fld position-file">
+      <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
+      <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-help" disabled>
+      <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
+      <p class="position-status" id="pos-pending-file-status" role="status"></p>
+    </div>
     <div class="position-attachment">
       <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
         <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
@@ -236,7 +242,7 @@
       <div class="fld">
         <label for="pos-image-file">Selecionar imagem</label>
         <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
-        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB.</p>
+        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
       </div>
     </div>
     <p class="position-status" id="pos-image-status" role="status"></p>
@@ -248,9 +254,18 @@
       <div id="pos-pending"></div>
       <button class="btn sc" type="button" id="pos-add-pending">Adicionar pendência</button>
     </details>
-    <div class="fld position-note">
-      <label for="pos-note">Observação (opcional)</label>
-      <textarea id="pos-note" rows="3" maxlength="4000"></textarea>
+    <div class="position-note">
+      <div class="fld">
+        <label for="pos-note">Observação (opcional)</label>
+        <textarea id="pos-note" rows="6" maxlength="4000"></textarea>
+      </div>
+      <label class="chk position-note">
+        <input type="checkbox" id="pos-all-contacts">
+        <span>Incluir “100% dos contatos foram realizados por telefone, whatsapp e e-mail.”</span>
+      </label>
+      <div class="position-actions" id="pos-restore-note-actions" hidden>
+        <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
+      </div>
     </div>
   </div>
 
