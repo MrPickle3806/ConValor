@@ -1585,7 +1585,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
   <div class="card">
     <h2>Importar tranche</h2>
-    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. O arquivo é lido neste navegador.</p>
+    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. Se houver vários cedentes, informe o nome do grupo econômico. O arquivo é lido neste navegador.</p>
     <div class="fld position-file">
       <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
       <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
@@ -3764,7 +3764,7 @@ SOFTWARE.
     return { header, rows: records() };
   }
 
-  async function read(file, { requireDetails = false } = {}) {
+  async function read(file, { requireDetails = false, allowGroup = false } = {}) {
     const { header, rows } = await readCsv(file);
     const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
       .map(label => {
@@ -3777,20 +3777,22 @@ SOFTWARE.
     const groups = labelColumn >= 0 && situationColumn >= 0 ? new Map() : null;
     if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
-    let name = "";
+    const cedentes = new Map();
     let total = 0;
     for (const { row, line } of rows) {
       const cedente = row[cedenteColumn].trim();
       if (!cedente) throw new Error("Confira o cedente na linha " + line + " do CSV.");
-      if (name && cedente !== name) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
-      name = cedente;
+      const key = normalized(cedente);
+      if (!cedentes.has(key)) cedentes.set(key, cedente);
+      if (!allowGroup && cedentes.size > 1) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
       const cents = openCents(row[openColumn]);
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
       total = addCents(total, cents);
       if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
     }
-    if (!name) throw new Error("O CSV do QPROF está sem títulos.");
-    const result = { name, final: total / 100 };
+    if (!cedentes.size) throw new Error("O CSV do QPROF está sem títulos.");
+    const result = { name: cedentes.size === 1 ? cedentes.values().next().value : "", final: total / 100 };
+    if (cedentes.size > 1) result.groupCedentes = Array.from(cedentes.values());
     if (groups) {
       result.pivot = {
         totalCents: total,
@@ -3802,7 +3804,7 @@ SOFTWARE.
     return result;
   }
 
-  function observation(name, pivot) {
+  function observation(name, pivot, isGroup = false) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => labelCode(label));
     const onlySpecialLabels = codes.length > 0 && codes.every(code => Object.hasOwn(specialLabels, code));
@@ -3813,7 +3815,7 @@ SOFTWARE.
     if (labels.length) {
       const composition = onlySpecialLabels ? " possui tranche composta integralmente por operações de "
         : " possui tranche com operações de ";
-      special = ["O cedente ", name, composition, labels.join(" e "),
+      special = [isGroup ? "O grupo " : "O cedente ", name, composition, labels.join(" e "),
         ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
       paragraphs.push(special.join(""));
     }
@@ -4881,6 +4883,7 @@ CV.KnowledgeController={init:function(){
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
   const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
+  const groupLabel = "Grupo Eco Cedente";
 
   function parseMoney(raw) {
     let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
@@ -5046,7 +5049,7 @@ CV.KnowledgeController={init:function(){
     return table;
   }
 
-  function renderEmail(body, { cedente, starting, settled, taken, available, records, image, pivot, observation, special }) {
+  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, records, image, pivot, observation, special }) {
     body.replaceChildren();
     function paragraph(lines, bold = false) {
       const p = document.createElement("p");
@@ -5060,7 +5063,7 @@ CV.KnowledgeController={init:function(){
     }
     paragraph(["Olá, " + greeting() + "!"]);
     paragraph(["Segue posição da tranche:"], true);
-    paragraph(["Cedente: " + cedente]);
+    paragraph([nameLabel + ": " + cedente]);
     paragraph([
       "Valor inicial: " + displayMoney(starting),
       "Valor baixado: " + displayMoney(settled),
@@ -5152,7 +5155,9 @@ CV.KnowledgeController={init:function(){
     function render() {
       const draft = drafts[active];
       const cedente = name.value.trim();
-      const { text: suggestion, special } = CV.TrancheQprof.observation(cedente, draft.pivot);
+      const isGroup = Boolean(draft.groupCedentes);
+      const nameLabel = isGroup ? groupLabel : "Cedente";
+      const { text: suggestion, special } = CV.TrancheQprof.observation(cedente, draft.pivot, isGroup);
       const noteText = draft.note ?? (cedente ? suggestion : "");
       if (note.value !== noteText) note.value = noteText;
       restoreNoteActions.hidden = draft.note === null || !cedente;
@@ -5180,12 +5185,13 @@ CV.KnowledgeController={init:function(){
       } catch (error) {
         message = error.message;
       }
-      if (!cedente || !validNumbers) message = "Preencha o cedente e os valores para copiar o e-mail.";
+      if (!cedente || !validNumbers) message = isGroup ? "Preencha o nome do grupo e os valores para copiar o e-mail."
+        : "Preencha o cedente e os valores para copiar o e-mail.";
       previewStatus.textContent = message;
       previewStatus.hidden = !message;
       copyEmail.disabled = Boolean(message);
       if (cedente) renderEmail(body, {
-        cedente, starting, settled, taken, available, records, image: draft.image, pivot: draft.pivot, observation, special
+        cedente, nameLabel, starting, settled, taken, available, records, image: draft.image, pivot: draft.pivot, observation, special
       });
       else body.replaceChildren();
     }
@@ -5200,6 +5206,7 @@ CV.KnowledgeController={init:function(){
     function showDraft() {
       const draft = drafts[active];
       fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
+      name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
       allContacts.checked = draft.allContacts;
       pending.replaceChildren();
       draft.pending.forEach(row => addPending(pending, ++nextPending, row));
@@ -5265,7 +5272,7 @@ CV.KnowledgeController={init:function(){
         button.tabIndex = -1;
         button.textContent = sharedName && draft === trancheDraft ? draft.tabLabel + " · QPROF" : draft.tabLabel;
         buttons.append(button);
-        options.append(new Option(draft.importedName, index));
+        options.append(new Option(draft.groupCedentes ? draft.tabLabel : draft.importedName, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
@@ -5335,20 +5342,23 @@ CV.KnowledgeController={init:function(){
 
       status(qprofStatus, "Lendo o CSV do QPROF…");
       try {
-        const { name, final, pivot } = await CV.TrancheQprof.read(source);
+        const { name, final, pivot, groupCedentes } = await CV.TrancheQprof.read(source, { allowGroup: true });
         if (request !== qprofUpload) return;
         saveDraft();
         trancheDraft = {
           ...makeDraft([name, "", inputValue.format(final), ""]),
           importedName: name,
-          tabLabel: name,
+          tabLabel: groupCedentes ? groupLabel : name,
+          groupCedentes,
           pivot,
           pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
         showImports(trancheDraft);
-        status(qprofStatus, "Valor final preenchido. Informe o valor inicial e o valor limite.");
+        status(qprofStatus, groupCedentes
+          ? "Valores consolidados. Informe o nome do Grupo Eco Cedente, o valor inicial e o valor limite."
+          : "Valor final preenchido. Informe o valor inicial e o valor limite.");
       } catch (error) {
         if (request === qprofUpload) status(qprofStatus, error.message, true);
       }
@@ -5372,11 +5382,16 @@ CV.KnowledgeController={init:function(){
 
       feedback("Lendo o CSV de pendências…");
       try {
-        const report = await CV.TrancheQprof.read(source, { requireDetails: true });
+        const report = await CV.TrancheQprof.read(source, { requireDetails: true, allowGroup: Boolean(draft.groupCedentes) });
         if (job !== draft.pendingJob) return;
         const expected = draft.importedName || (draft === drafts[active] ? name.value : draft.values[0]) || "";
-        const [selected, fromFile] = [expected, report.name].map(company => CV.U.norm(company.trim()).replace(/\s+/g, " "));
-        if (selected !== fromFile) throw new Error("O cedente do CSV é diferente do selecionado. Confira o arquivo.");
+        const normalizeCompany = company => CV.U.norm(company.trim()).replace(/\s+/g, " ");
+        const selected = new Set((draft.groupCedentes || [expected]).map(normalizeCompany));
+        const fromFile = (report.groupCedentes || [report.name]).map(normalizeCompany);
+        if (selected.size !== fromFile.length || fromFile.some(company => !selected.has(company))) {
+          throw new Error(draft.groupCedentes ? "O CSV precisa conter os mesmos cedentes do grupo selecionado."
+            : "O cedente do CSV é diferente do selecionado. Confira o arquivo.");
+        }
         draft.pivot = report.pivot;
         draft.pendingFileName = source.name;
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
@@ -5448,10 +5463,16 @@ CV.KnowledgeController={init:function(){
       }
     });
     view.addEventListener("input", event => {
-      if (event.target === note) drafts[active].note = note.value;
+      const draft = drafts[active];
+      if (event.target === name && draft.groupCedentes) {
+        draft.tabLabel = name.value.trim() || groupLabel;
+        tabs.children[active].textContent = draft.tabLabel;
+        select.selectedOptions[0].textContent = draft.tabLabel;
+      }
+      if (event.target === note) draft.note = note.value;
       const index = amountFields.indexOf(event.target);
       if (index !== -1) {
-        drafts[active].importedAmounts[index] = undefined;
+        draft.importedAmounts[index] = undefined;
         groupAmountInput(event.target, event);
       }
       if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();

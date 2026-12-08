@@ -89,7 +89,7 @@
     return { header, rows: records() };
   }
 
-  async function read(file, { requireDetails = false } = {}) {
+  async function read(file, { requireDetails = false, allowGroup = false } = {}) {
     const { header, rows } = await readCsv(file);
     const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
       .map(label => {
@@ -102,20 +102,22 @@
     const groups = labelColumn >= 0 && situationColumn >= 0 ? new Map() : null;
     if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
-    let name = "";
+    const cedentes = new Map();
     let total = 0;
     for (const { row, line } of rows) {
       const cedente = row[cedenteColumn].trim();
       if (!cedente) throw new Error("Confira o cedente na linha " + line + " do CSV.");
-      if (name && cedente !== name) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
-      name = cedente;
+      const key = normalized(cedente);
+      if (!cedentes.has(key)) cedentes.set(key, cedente);
+      if (!allowGroup && cedentes.size > 1) throw new Error("O CSV contém mais de um cedente. Exporte uma tranche por vez.");
       const cents = openCents(row[openColumn]);
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
       total = addCents(total, cents);
       if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
     }
-    if (!name) throw new Error("O CSV do QPROF está sem títulos.");
-    const result = { name, final: total / 100 };
+    if (!cedentes.size) throw new Error("O CSV do QPROF está sem títulos.");
+    const result = { name: cedentes.size === 1 ? cedentes.values().next().value : "", final: total / 100 };
+    if (cedentes.size > 1) result.groupCedentes = Array.from(cedentes.values());
     if (groups) {
       result.pivot = {
         totalCents: total,
@@ -127,7 +129,7 @@
     return result;
   }
 
-  function observation(name, pivot) {
+  function observation(name, pivot, isGroup = false) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => labelCode(label));
     const onlySpecialLabels = codes.length > 0 && codes.every(code => Object.hasOwn(specialLabels, code));
@@ -138,7 +140,7 @@
     if (labels.length) {
       const composition = onlySpecialLabels ? " possui tranche composta integralmente por operações de "
         : " possui tranche com operações de ";
-      special = ["O cedente ", name, composition, labels.join(" e "),
+      special = [isGroup ? "O grupo " : "O cedente ", name, composition, labels.join(" e "),
         ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
       paragraphs.push(special.join(""));
     }

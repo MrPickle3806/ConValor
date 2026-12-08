@@ -43,6 +43,23 @@ function details(rows) {
   return new Blob([["Cedente;Rótulo;Sit. Adicional;Vlr. Aberto", ...rows].join("\n")]);
 }
 
+test("consolida cedentes do grupo sem atribuir a posição ao primeiro", async () => {
+  const { name, groupCedentes, final, pivot } = await read(details([
+    "Empresa Á;20 - Comissárias;Não Atende;20,25",
+    "EMPRESA A;20 - Comissárias;Não Atende;3,00",
+    "Empresa B;20 - Comissárias;Não Atende;10,25",
+    "Empresa B;23 - Escrow;Retornar ao sacado;6,50"
+  ]), { allowGroup: true });
+  assert.equal(name, "");
+  assert.deepEqual(Array.from(groupCedentes), ["Empresa Á", "Empresa B"]);
+  assert.equal(final, 40);
+  assert.equal(pivot.totalCents, 4000);
+  assert.equal(pivot.groups[0].situations[0].cents, 3350);
+  const note = observation("Grupo de exemplo", pivot, true).text;
+  assert.match(note, /^O grupo Grupo de exemplo possui tranche composta integralmente/);
+  assert.doesNotMatch(note, /Após novos contatos/);
+});
+
 test("agrupa as pendências por rótulo e situação e mantém a soma em centavos", async () => {
   const { pivot, final } = await read(details([
     "Exemplo;8 - Antecipação;Não Atende;25,10",
