@@ -7,12 +7,13 @@
   const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const rowFields = [["Rótulo", "label"], ["Sit.Adicional", "situation"], ["Vlr.Aberto (R$)", "amount"]];
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
+  const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
 
   function parseMoney(raw) {
     let value = raw.trim().replace(/[\u00a0\u202f ]/g, "").replace(/^(-?)R\$/i, "$1");
     if (/^-?(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,12}$/.test(value)) {
       value = value.replace(/\./g, "").replace(",", ".");
-    } else if (/^-?\d{1,3}(?:\.\d{3})+$/.test(value)) {
+    } else if (groupedInteger.test(value)) {
       value = value.replace(/\./g, "");
     } else if (!/^-?\d+(?:\.\d{1,12})?$/.test(value)) {
       return NaN;
@@ -23,6 +24,34 @@
 
   function formatMoney(amount) {
     return money.format(Object.is(amount, -0) ? 0 : amount).replace(/\u00a0/g, " ");
+  }
+
+  function groupAmountInput(input, event) {
+    if (event.isComposing) return;
+    const { value, selectionStart, selectionEnd, selectionDirection } = input;
+    let text = value;
+    if (event.data === "." && value[selectionStart - 1] === "." && !value.includes(",")) {
+      text = value.slice(0, selectionStart - 1) + "," + value.slice(selectionStart);
+    } else if (event.data === value && /^-?\d+\.\d{1,12}$/.test(value) && !groupedInteger.test(value)) {
+      text = value.replace(".", ",");
+    }
+    const parts = /^(-?)(\d*)(,\d*)?$/.exec(text.replaceAll(".", ""));
+    if (!parts) return;
+    const [, sign, whole, fraction = ""] = parts;
+    const grouped = sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + fraction;
+    if (grouped === value) return;
+
+    // Keep each end of the selection next to the same digit or decimal separator.
+    function caret(index) {
+      let characters = text.slice(0, index).replaceAll(".", "").length;
+      let offset = 0;
+      while (characters > 0) {
+        if (grouped[offset++] !== ".") characters--;
+      }
+      return text[index - 1] === "." && grouped[offset] === "." ? offset + 1 : offset;
+    }
+    input.value = grouped;
+    input.setSelectionRange(caret(selectionStart), caret(selectionEnd), selectionDirection);
   }
 
   function greeting() {
@@ -422,9 +451,23 @@
       add.focus();
       render();
     });
+    view.addEventListener("beforeinput", event => {
+      const input = event.target;
+      if (!amountFields.includes(input) || event.isComposing) return;
+      const { value, selectionStart: cursor, selectionEnd } = input;
+      if (cursor !== selectionEnd) return;
+      if (event.inputType === "deleteContentBackward" && value[cursor - 1] === ".") {
+        input.setSelectionRange(cursor - 2, cursor);
+      } else if (event.inputType === "deleteContentForward" && value[cursor] === ".") {
+        input.setSelectionRange(cursor, cursor + 2);
+      }
+    });
     view.addEventListener("input", event => {
       const index = amountFields.indexOf(event.target);
-      if (index !== -1) drafts[active].importedAmounts[index] = undefined;
+      if (index !== -1) {
+        drafts[active].importedAmounts[index] = undefined;
+        groupAmountInput(event.target, event);
+      }
       if (fields.includes(event.target) || event.target === note || pending.contains(event.target)) render();
     });
     view.addEventListener("change", event => {
