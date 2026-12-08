@@ -176,6 +176,29 @@
     </dl>
     <p class="spreadsheet-hint"><a href="#/posicao">Montar uma posição com a planilha preenchida</a></p>
   </div>
+  <div class="card" id="qprof-requests">
+    <h2>Solicitações do QPROF</h2>
+    <p class="sub" id="qprof-requests-help">Importe o CSV para baixar as planilhas de contatos e canhotos por cedente. O arquivo é processado neste navegador.</p>
+    <div class="fg spreadsheet-fields">
+      <div class="fld">
+        <label for="qprof-requests-file">Exportação do QPROF (.csv)</label>
+        <input id="qprof-requests-file" type="file" accept=".csv,text/csv" aria-describedby="qprof-requests-help">
+      </div>
+      <div class="fld">
+        <label for="qprof-requests-company">Cedente</label>
+        <select id="qprof-requests-company" disabled><option value="">Selecione um cedente</option></select>
+      </div>
+    </div>
+    <div class="spreadsheet-actions">
+      <button class="btn" type="button" data-qprof-request="contatos" disabled>
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar contatos
+      </button>
+      <button class="btn sc" type="button" data-qprof-request="canhotos" disabled>
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar canhotos
+      </button>
+    </div>
+    <p class="spreadsheet-status" id="qprof-requests-status" role="status"></p>
+  </div>
 </section>
 
 <section class="view" id="v-position" hidden>
@@ -459,6 +482,7 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/models/receipt-entries.js"></script>
 <script src="src/models/tranche-spreadsheet.js"></script>
 <script src="src/models/tranche-qprof.js"></script>
+<script src="src/models/qprof-requests.js"></script>
 <script src="src/views/common.js"></script>
 <script src="src/views/shell.js"></script>
 <script src="src/views/dashboard.js"></script>
