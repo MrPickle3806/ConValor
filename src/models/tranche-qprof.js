@@ -115,12 +115,13 @@
   function observation(name, pivot) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => normalized(label).match(/^(?:rotulo\s+)?0*(20|23)(?=$|[\s:.-]|[–—])/)?.[1]);
+    const onlySpecialLabels = codes.length > 0 && codes.every(Boolean);
     const labels = Object.keys(specialLabels).filter(code => codes.includes(code)).map(code => specialLabels[code]);
     const situations = new Set(groups.flatMap(group => group.situations.map(({ name }) => normalized(name))));
     const paragraphs = [];
     let special = null;
     if (labels.length) {
-      const composition = codes.every(Boolean) ? " possui tranche composta integralmente por operações de "
+      const composition = onlySpecialLabels ? " possui tranche composta integralmente por operações de "
         : " possui tranche com operações de ";
       special = ["O cedente ", name, composition, labels.join(" e "),
         ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
@@ -130,7 +131,8 @@
     if (situations.has("retornar ao sacado")) {
       paragraphs.push('Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.');
     }
-    paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.", "Dúvidas permanecemos a disposição.");
+    if (!onlySpecialLabels) paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.");
+    paragraphs.push("Dúvidas permanecemos a disposição.");
     return { text: paragraphs.join("\n\n"), special };
   }
 

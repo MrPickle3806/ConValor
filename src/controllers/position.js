@@ -115,7 +115,8 @@
   function makeDraft(values = []) {
     return {
       values, importedAmounts: [], note: null, allContacts: false, pending: [], pivot: null,
-      pendingJob: 0, pendingStatus: "", pendingError: false, image: "", imageJob: 0, imageStatus: "", imageError: false
+      pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
+      image: "", imageJob: 0, imageStatus: "", imageError: false
     };
   }
 
@@ -240,6 +241,7 @@
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
     const pendingFile = $("#pos-pending-file");
+    const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
     const manualPending = $("#pos-manual-pending");
     const add = $("#pos-add-pending");
@@ -269,6 +271,11 @@
     function status(element, message, failed = false) {
       element.textContent = message;
       element.classList.toggle("position-error", failed);
+    }
+
+    function renderPendingFile(draft) {
+      pendingFileName.textContent = draft.pendingFileName || "Nenhum arquivo escolhido";
+      status(pendingStatus, draft.pendingStatus, draft.pendingError);
     }
 
     function render() {
@@ -328,7 +335,7 @@
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       pendingFile.value = "";
-      status(pendingStatus, draft.pendingStatus, draft.pendingError);
+      renderPendingFile(draft);
       select.value = String(active);
       codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
       copyCode.disabled = !draft.code;
@@ -465,6 +472,7 @@
           importedName: name,
           tabLabel: name,
           pivot,
+          pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
@@ -484,7 +492,7 @@
       function feedback(message, error = false) {
         draft.pendingStatus = message;
         draft.pendingError = error;
-        if (draft === drafts[active]) status(pendingStatus, message, error);
+        if (draft === drafts[active]) renderPendingFile(draft);
       }
       if (!/\.csv$/i.test(source.name)) {
         feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
@@ -499,6 +507,7 @@
         const [selected, fromFile] = [expected, report.name].map(company => CV.U.norm(company.trim()).replace(/\s+/g, " "));
         if (selected !== fromFile) throw new Error("O cedente do CSV é diferente do selecionado. Confira o arquivo.");
         draft.pivot = report.pivot;
+        draft.pendingFileName = source.name;
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
           : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
         if (draft === drafts[active]) render();

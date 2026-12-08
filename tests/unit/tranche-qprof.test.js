@@ -60,7 +60,15 @@ test("agrupa as pendências por rótulo e situação e mantém a soma em centavo
   await assert.rejects(read(new Blob(["Cedente;Vlr. Aberto\nExemplo;1,00"]), { requireDetails: true }), /Rótulo e Sit\. Adicional/);
 });
 
-test("gera a observação por situação e usa 'integralmente' quando todos os rótulos são especiais", async () => {
+test("gera a observação por situação sem a frase de novos contatos quando a tranche é toda especial", async () => {
+  for (const label of ["20 - Comissárias", "23 - Escrow"]) {
+    const { name, pivot } = await read(details(["Exemplo;" + label + ";;5,00"]));
+    const note = observation(name, pivot).text;
+    assert.match(note, /tranche composta integralmente/);
+    assert.doesNotMatch(note, /Após novos contatos/);
+    assert.match(note, /\n\nDúvidas permanecemos a disposição\.$/);
+  }
+
   const { name, pivot } = await read(details([
     "Exemplo;Rótulo 20 - Comissárias;Não Atende;5,00",
     "Exemplo;23 — Escrow;Nao Atende;10,00",
@@ -71,13 +79,13 @@ test("gera a observação por situação e usa 'integralmente' quando todos os r
     "O cedente Exemplo possui tranche composta integralmente por operações de rótulo 20 (comissárias) e rótulo 23 (Escrow). Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos.",
     'Referente ao "Não Atende", foi solicitado ao cedente novos contatos.',
     'Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.',
-    "Após novos contatos, atualizaremos a posição da tranche.",
     "Dúvidas permanecemos a disposição."
   ]);
 
   const mixed = await read(details(["Exemplo;23 - Escrow;;8,00", "Exemplo;201 - Outro;;0,00"]));
   const note = observation(mixed.name, mixed.pivot).text;
   assert.match(note, /O cedente Exemplo possui tranche com operações de rótulo 23 \(Escrow\)/);
+  assert.match(note, /Após novos contatos, atualizaremos a posição da tranche\./);
   assert.doesNotMatch(note, /integralmente|rótulo 20 \(|Não Atende|Retornar ao sacado/);
 
   const regular = await read(details(["Exemplo;200 - Outro;Não Atendeu por telefone;0,00"]));

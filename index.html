@@ -1196,6 +1196,55 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   max-width: 520px;
 }
 
+.position-file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--bo);
+  border-radius: 9px;
+  background: var(--s2);
+}
+
+.position-file-picker:focus-within {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.position-file-picker:has(input:disabled) {
+  opacity: .65;
+}
+
+.position-file-button {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--bo);
+  border-radius: 4px;
+  background: var(--sf);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.position-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.position-file-picker input[type=file] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.position-file-picker input:disabled {
+  cursor: default;
+}
+
 .position-cedente-fields:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(110px, 28%, 160px);
@@ -1540,7 +1589,11 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
     </div>
     <div class="fld position-file">
       <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
-      <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-help" disabled>
+      <div class="position-file-picker">
+        <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+        <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
+        <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+      </div>
       <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
       <p class="position-status" id="pos-pending-file-status" role="status"></p>
     </div>
@@ -3672,12 +3725,13 @@ SOFTWARE.
   function observation(name, pivot) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => normalized(label).match(/^(?:rotulo\s+)?0*(20|23)(?=$|[\s:.-]|[–—])/)?.[1]);
+    const onlySpecialLabels = codes.length > 0 && codes.every(Boolean);
     const labels = Object.keys(specialLabels).filter(code => codes.includes(code)).map(code => specialLabels[code]);
     const situations = new Set(groups.flatMap(group => group.situations.map(({ name }) => normalized(name))));
     const paragraphs = [];
     let special = null;
     if (labels.length) {
-      const composition = codes.every(Boolean) ? " possui tranche composta integralmente por operações de "
+      const composition = onlySpecialLabels ? " possui tranche composta integralmente por operações de "
         : " possui tranche com operações de ";
       special = ["O cedente ", name, composition, labels.join(" e "),
         ". Os canhotos já foram solicitados, porém solicito apoio no acompanhamento e reforço da cobrança dos mesmos."];
@@ -3687,7 +3741,8 @@ SOFTWARE.
     if (situations.has("retornar ao sacado")) {
       paragraphs.push('Referente ao "Retornar ao sacado", o mesmo nos solicitou confirmação por e-mail, aguardamos o retorno.');
     }
-    paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.", "Dúvidas permanecemos a disposição.");
+    if (!onlySpecialLabels) paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.");
+    paragraphs.push("Dúvidas permanecemos a disposição.");
     return { text: paragraphs.join("\n\n"), special };
   }
 
@@ -4688,7 +4743,8 @@ CV.KnowledgeController={init:function(){
   function makeDraft(values = []) {
     return {
       values, importedAmounts: [], note: null, allContacts: false, pending: [], pivot: null,
-      pendingJob: 0, pendingStatus: "", pendingError: false, image: "", imageJob: 0, imageStatus: "", imageError: false
+      pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
+      image: "", imageJob: 0, imageStatus: "", imageError: false
     };
   }
 
@@ -4813,6 +4869,7 @@ CV.KnowledgeController={init:function(){
     const metrics = [$("#pos-settled"), $("#pos-taken"), $("#pos-available")];
     const pending = $("#pos-pending");
     const pendingFile = $("#pos-pending-file");
+    const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
     const manualPending = $("#pos-manual-pending");
     const add = $("#pos-add-pending");
@@ -4842,6 +4899,11 @@ CV.KnowledgeController={init:function(){
     function status(element, message, failed = false) {
       element.textContent = message;
       element.classList.toggle("position-error", failed);
+    }
+
+    function renderPendingFile(draft) {
+      pendingFileName.textContent = draft.pendingFileName || "Nenhum arquivo escolhido";
+      status(pendingStatus, draft.pendingStatus, draft.pendingError);
     }
 
     function render() {
@@ -4901,7 +4963,7 @@ CV.KnowledgeController={init:function(){
       manualPending.open = draft.pending.length > 0;
       imageFile.value = "";
       pendingFile.value = "";
-      status(pendingStatus, draft.pendingStatus, draft.pendingError);
+      renderPendingFile(draft);
       select.value = String(active);
       codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
       copyCode.disabled = !draft.code;
@@ -5038,6 +5100,7 @@ CV.KnowledgeController={init:function(){
           importedName: name,
           tabLabel: name,
           pivot,
+          pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
@@ -5057,7 +5120,7 @@ CV.KnowledgeController={init:function(){
       function feedback(message, error = false) {
         draft.pendingStatus = message;
         draft.pendingError = error;
-        if (draft === drafts[active]) status(pendingStatus, message, error);
+        if (draft === drafts[active]) renderPendingFile(draft);
       }
       if (!/\.csv$/i.test(source.name)) {
         feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
@@ -5072,6 +5135,7 @@ CV.KnowledgeController={init:function(){
         const [selected, fromFile] = [expected, report.name].map(company => CV.U.norm(company.trim()).replace(/\s+/g, " "));
         if (selected !== fromFile) throw new Error("O cedente do CSV é diferente do selecionado. Confira o arquivo.");
         draft.pivot = report.pivot;
+        draft.pendingFileName = source.name;
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
           : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
         if (draft === drafts[active]) render();
