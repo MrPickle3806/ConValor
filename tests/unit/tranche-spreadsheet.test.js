@@ -138,6 +138,10 @@ test("gera a lista de cedentes e importa somente baixas a partir dos saldos edit
     window.fflate = fflate;
     runInNewContext(source, { window, TextDecoder, DOMParser: window.DOMParser });
     const model = window.CV.TrancheSpreadsheet;
+    assert.deepEqual({ ...model.positionBalance(200, 135, 100) }, { difference: 65, available: 0 });
+    assert.equal(model.positionBalance(200, 100, 100).available, 0);
+    assert.equal(model.positionBalance(200, 75.25, 100).available, 24.75);
+    assert.ok(Number.isNaN(model.positionBalance(200, NaN, 100).available));
     const { bytes } = await model.generate(fixture([
       example(1, 100, 200), example(2, 100, 150), example(3, 100, 80),
       example(4, 100, 50), example(5, 100, 20)
@@ -149,6 +153,7 @@ test("gera a lista de cedentes e importa somente baixas a partir dos saldos edit
     assert.match(positions, /IF\(MAX\(&apos;Extrapolado&apos;!N2,0\)&gt;0,6,0\)/);
     assert.match(positions, /IF\(MAX\(&apos;Disponivel&apos;!N3,0\)&gt;0,6,0\)/);
     assert.match(positions, /MATCH\(6,\$G\$1:\$G\$6,1\)/);
+    assert.match(positions, /r="F2"[^>]*><f>IF\(\$H2=0,&quot;&quot;,MAX\(0,ROUND\(E2-C2,2\)\)\)<\/f>/);
     assert.equal((await model.readPositions(new Blob([bytes]))).length, 0);
 
     function setFinals(sheet, finals) {

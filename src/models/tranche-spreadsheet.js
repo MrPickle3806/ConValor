@@ -149,7 +149,7 @@
     }
     return {
       difference: round(initial - final, Math.max(Math.abs(initial), Math.abs(final))),
-      available: round(limit - final, Math.max(Math.abs(limit), Math.abs(final)))
+      available: Math.max(0, round(limit - final, Math.max(Math.abs(limit), Math.abs(final))))
     };
   }
 
@@ -343,7 +343,7 @@
         }, "");
         const cells = ["B", "L", "M", "N", "F"].map((column, col) =>
           cell(columnName(col) + line, "", col ? 15 : 0, 'IF(' + pick + '=0,"",' + byColumn(column) + ")"));
-        cells.push(cell("F" + line, "", 15, 'IF(' + pick + '=0,"",ROUND(E' + line + '-C' + line + ',2))'));
+        cells.push(cell("F" + line, "", 15, 'IF(' + pick + '=0,"",MAX(0,ROUND(E' + line + '-C' + line + ',2)))'));
         cells.push(cell("G" + line, line - 1, 0, rank), cell("H" + line, 0, 0, match));
         rows.push(rowXml(line, cells));
       }
