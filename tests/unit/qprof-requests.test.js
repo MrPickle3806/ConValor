@@ -68,14 +68,22 @@ test("exporta canhotos dos rótulos 15, 20, 23 e 26 com status, data e valor", a
   const book = model.generate(report, "canhotos");
   assert.equal(book.filename, "Solicitação atualizada de canhotos Árvore Azul.xlsx");
   const { rows: output, xml } = sheetFile(book);
-  assert.deepEqual(output[0], ["Rótulo", "Espécie", "Cedente", "Cod. Sacado", "Sacado", "Seu Número", "Aditivo", "Retorno NFe",
+  assert.deepEqual(output[0], ["Rótulo", "Espécie", "Cedente", "Cod. Sacado", "Sacado", "Seu Número", "Aditivo",
     "Venc. Orig.", "Vlr. Aberto", "Dias Entrega", "Status Confirmação"]);
   assert.deepEqual(output.slice(1).map(row => row[0]), labels);
-  assert.ok(output.slice(1).every(row => row[11] === "Aguardando cedente enviar canhoto"));
-  assert.deepEqual(output[1].slice(5, 10), ["00009", "00017", "Autorizada", "46364", "1234.56"]);
-  assert.match(xml, /r="J2" s="18"><v>1234\.56<\/v>/);
-  assert.match(xml, /r="K2" s="17"><v>-2<\/v>/);
-  assert.doesNotMatch(xml, /Manter fora da planilha|<f>/);
+  assert.ok(output.slice(1).every(row => row.at(-1) === "Aguardando cedente enviar canhoto"));
+  assert.deepEqual(output[1].slice(5, 9), ["00009", "00017", "46364", "1234.56"]);
+  assert.match(xml, /r="I2" s="18"><v>1234\.56<\/v>/);
+  assert.match(xml, /r="J2" s="17"><v>-2<\/v>/);
+  assert.doesNotMatch(xml, /Autorizada|Manter fora da planilha|<f>/);
+});
+
+test("importa o CSV mesmo quando a coluna Retorno NFe está ausente", async () => {
+  const retorno = header.indexOf("Retorno NFe");
+  const withoutRetorno = row => row.filter((_, index) => index !== retorno);
+  const [report] = await model.read(csv([withoutRetorno(record("15 - Especial"))], withoutRetorno(header)));
+  assert.equal(report.canhotos.length, 1);
+  assert.equal(report.contatos.length, 1);
 });
 
 test("explica CSV incompleto, vazio ou com cedente ausente", async () => {
@@ -109,7 +117,7 @@ test("dimensiona as colunas e amplia as linhas com texto quebrado nos dois relat
     const baseWidths = elements(base, sheet, "col", ["width"]);
     assert.ok(Number(widths[sacadoColumn][0]) > Number(baseWidths[sacadoColumn][0]));
     assert.equal(widths[sacadoColumn][0], "43");
-    if (kind === "canhotos") assert.ok(Number(widths[9][0]) > Number(baseWidths[9][0]));
+    if (kind === "canhotos") assert.ok(Number(widths[8][0]) > Number(baseWidths[8][0]));
     const rows = elements(bytes, sheet, "row", ["r", "ht", "customHeight"]);
     assert.deepEqual(rows[1], ["2", null, null]);
     assert.ok(Number(rows[2][1]) >= 49.5);
