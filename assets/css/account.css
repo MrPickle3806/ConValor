@@ -8,6 +8,12 @@
 .account-stack > p {
   margin: 0;
 }
+.account-password-change {
+  margin-top: 16px;
+}
+.account-password-change[hidden] {
+  display: none;
+}
 .account-actions,
 .account-toolbar,
 .account-photo {

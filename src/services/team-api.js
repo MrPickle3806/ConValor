@@ -1,6 +1,7 @@
 (function (CV) {
   "use strict";
 
+  const inviteLink = CV.InviteLink;
   const BUCKET = "profile-photos";
   const REQUEST_TIMEOUT_MS = 12000;
   const PHOTO_LIMIT = 3 * 1024 * 1024;
@@ -16,7 +17,8 @@
   let sessionStore;
   let pendingUser;
   let pendingKey;
-  let invitationToken;
+  let invitation;
+  let initialPassword;
   let profileRead;
   let profileVersion = 0;
   let authVersion = 0;
@@ -124,6 +126,7 @@
       email_not_confirmed: "Confirme seu e-mail antes de entrar.",
       weak_password: "Escolha uma senha que atenda aos requisitos do projeto.",
       same_password: "Escolha uma senha diferente da anterior.",
+      current_password_mismatch: "Senha atual incorreta.",
       over_email_send_rate_limit: "Aguarde um pouco antes de solicitar outro e-mail.",
       otp_expired: "O link expirou. Solicite um novo link para continuar."
     };
@@ -133,7 +136,12 @@
   function callbackInfo() {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
-    if (fragment.has("convite_convalor")) return { invitation: fragment.get("convite_convalor") };
+    if (fragment.has("convite_senha")) {
+      return { invitation: { token: fragment.get("convite_senha"), locked: true } };
+    }
+    if (fragment.has("convite_convalor")) {
+      return { invitation: { token: fragment.get("convite_convalor"), locked: false } };
+    }
     const fields = ["access_token", "error", "error_code", "error_description"];
     const matches = fields.some(field => fragment.has(field) || url.searchParams.has(field));
     if (!matches) return null;
@@ -141,14 +149,11 @@
     return { password: type === "invite" || type === "recovery" };
   }
 
-  function validInvitationToken(token) {
-    return typeof token === "string" && /^[A-Za-z0-9_-]{32,160}$/.test(token);
-  }
-
-  function loadInvitation(token) {
-    invitationToken = validInvitationToken(token) ? token : null;
+  function loadInvitation(next) {
+    const valid = next.locked ? inviteLink.validProtectedToken(next.token) : inviteLink.validToken(next.token);
+    invitation = valid ? next : null;
     finishCallback();
-    return invitationToken ? null : "Este link de convite é inválido.";
+    return invitation ? null : "Este link de convite é inválido.";
   }
 
   function finishCallback() {
@@ -221,6 +226,7 @@
     if (!ready || event === "INITIAL_SESSION") return;
     const version = ++authVersion;
     if (event === "SIGNED_OUT") {
+      initialPassword = undefined;
       setPending(null);
       void loadProfile(null);
       return;
@@ -314,7 +320,8 @@
   const api = {
     session: null,
     recoveryPending: false,
-    get invitationPending() { return !!invitationToken; },
+    get invitationPending() { return !!invitation; },
+    get invitationLocked() { return !!invitation?.locked; },
     lastError: null,
     configured: () => !!config && typeof window.supabase?.createClient === "function",
     start() {
@@ -345,28 +352,67 @@
       const { error } = await activeClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: api.redirectUrl() });
       if (error) throw authProblem(error, "Não foi possível solicitar a redefinição de senha.");
     },
-    async acceptInvitation() {
+    async acceptInvitation(password) {
       const activeClient = await requireClient();
-      if (!invitationToken) throw problem("Abra o link de convite para continuar.", 400);
-      const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: invitationToken });
+      const pending = invitation;
+      if (!pending) throw problem("Abra o link de convite para continuar.", 400);
+      const token = pending.locked ? await inviteLink.unlock(pending.token, password) : pending.token;
+      if (invitation !== pending) throw problem("Abra o link de convite para continuar.", 400);
+      const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: token });
       if (error) throw authProblem(error, "Não foi possível aceitar o convite. Confira o link ou solicite outro.");
       if (!data?.session) throw problem("O Supabase não retornou uma sessão para este convite.", 502);
-      invitationToken = null;
+      invitation = null;
+      initialPassword = pending.locked ? password : undefined;
       setPending(data.session.user.id);
       const session = await loadProfile(data.session);
       if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
     },
     dismissInvitation() {
-      invitationToken = null;
+      invitation = null;
       publish(api.session);
     },
     async setPassword(password) {
       const session = await checkedSession(true);
       if (!api.recoveryPending) throw problem("Abra o link de convite ou de redefinição antes de cadastrar a senha.", 400);
+      if (password === inviteLink.defaultPassword || password === initialPassword) {
+        throw problem("Escolha uma senha diferente da senha inicial.", 400);
+      }
       const { data, error } = await client.auth.updateUser({ password });
       if (error) throw authProblem(error, "Não foi possível cadastrar a senha.");
+      initialPassword = undefined;
       setPending(null);
       if (api.session?.user.id === session.user.id) publish({ ...api.session, user: data.user });
+    },
+    async changePassword(currentPassword, password) {
+      const session = await checkedSession();
+      if (!currentPassword) throw problem("Informe a senha atual.", 400);
+      if (password.length < 8) throw problem("Use pelo menos 8 caracteres na nova senha.", 400);
+      if (password === currentPassword) throw problem("Escolha uma senha diferente da atual.", 400);
+      if (password === inviteLink.defaultPassword) throw problem("Escolha uma senha diferente da senha inicial.", 400);
+      const { auth: confirmation } = window.supabase.createClient(config.origin, config.key, {
+        auth: {
+          storageKey: "convalor-password:" + window.crypto.randomUUID(),
+          persistSession: false, autoRefreshToken: false, detectSessionInUrl: false
+        },
+        global: { fetch: timedFetch }
+      });
+      const verified = await confirmation.signInWithPassword({ email: session.user.email, password: currentPassword });
+      if (verified.error) {
+        if (verified.error.code === "invalid_credentials") {
+          throw problem("Senha atual incorreta.", verified.error.status, verified.error.code);
+        }
+        throw authProblem(verified.error, "Não foi possível confirmar a senha atual.");
+      }
+      try {
+        if (verified.data?.user?.id !== session.user.id || (await checkedSession()).user.id !== session.user.id) {
+          throw problem("Sua sessão mudou. Entre novamente para alterar a senha.", 401);
+        }
+        const { data, error } = await client.auth.updateUser({ current_password: currentPassword, password });
+        if (error) throw authProblem(error, "Não foi possível alterar a senha.");
+        if (api.session?.user.id === session.user.id) publish({ ...api.session, user: data.user });
+      } finally {
+        void confirmation.signOut({ scope: "local" }).catch(() => {});
+      }
     },
     async reloadProfile() {
       const activeClient = await requireClient();
@@ -381,14 +427,20 @@
     rpc(name, body) {
       return api.request("rpc/" + name, { method: "POST", body });
     },
-    async invite(body) {
+    async invite(body, password = "") {
       await requireAdmin();
+      if (password && (!inviteLink.validPassword(password) || !window.crypto.subtle)) {
+        throw problem("Use uma senha inicial de 8 a 128 caracteres e abra o painel em um endereço seguro.", 400);
+      }
       const { data, error } = await client.functions.invoke("invite-member", { body });
       if (!error) {
         if (body.delivery !== "link") return data;
-        if (!validInvitationToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
+        if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
         const link = new URL(api.redirectUrl());
-        link.hash = new URLSearchParams({ convite_convalor: data.token_hash }).toString();
+        const params = password
+          ? { convite_senha: await inviteLink.protect(data.token_hash, password) }
+          : { convite_convalor: data.token_hash };
+        link.hash = new URLSearchParams(params).toString();
         return { display_name: data.display_name, url: link.href };
       }
       const response = error.context;
