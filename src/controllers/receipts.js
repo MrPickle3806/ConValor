@@ -168,7 +168,7 @@
 
     function openManagement() {
       if (!Entries.canManage()) {
-        panel.innerHTML = '<div class="card"><p>Relatório disponível para contas de gestor e administrador.</p>' +
+        panel.innerHTML = '<div class="card"><p>Relatório disponível para os perfis de Gestão e Administrador.</p>' +
           (Entries.profile() ? "" : '<a class="btn sc" href="#/conta">Abrir conta</a>') + "</div>";
         return;
       }

@@ -13,7 +13,7 @@ O servidor opcional de IA é iniciado com `npm run server` e usa `ANTHROPIC_API_
 
 ## Área compartilhada
 
-A grade de almoço recebe mudanças em tempo real. A equipe também consulta aniversários, registra férias e lança baixas, problemas e retornos da Sefaz na guia Canhotos ou no bloco de notas. O menu **Gestão** reúne o relatório de canhotos para gestores e administradores. As contas são criadas por convite. A configuração do Supabase e do primeiro administrador está em [supabase/README.md](supabase/README.md).
+A grade de almoço recebe mudanças em tempo real. A equipe também consulta aniversários, registra férias e lança baixas, problemas e retornos da Sefaz na guia Canhotos ou no bloco de notas. O menu **Gestão** reúne o relatório de canhotos para os perfis de Gestão e Administrador. As contas são criadas por convite. A configuração do Supabase e do primeiro administrador está em [supabase/README.md](supabase/README.md).
 
 Ao gerar o HTML para um projeto Supabase configurado, forneça `CONVALOR_SUPABASE_URL` e `CONVALOR_SUPABASE_PUBLISHABLE_KEY` ao build. Use a chave pública do projeto. O HTML gerado sem essa configuração exibe a instrução de ativação nas guias compartilhadas.
 

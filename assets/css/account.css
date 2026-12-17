@@ -25,6 +25,16 @@
 .account-actions {
   margin-top: 12px;
 }
+.account-member-actions {
+  margin-top: 16px;
+  border-top: 1px solid var(--bo);
+}
+.account-member-actions [hidden] {
+  display: none;
+}
+.account-delete {
+  color: var(--rd);
+}
 .account-toolbar {
   justify-content: space-between;
   margin-bottom: 8px;
