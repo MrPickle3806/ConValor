@@ -27,6 +27,8 @@ O projeto **ConValor**, na organização **Confirmação**, hospeda o banco comp
 
    Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. **Gerar link de convite** registra o perfil e cria um link que pode ser compartilhado em particular. A pessoa aceita o convite no painel e escolhe a senha. Para renovar um link pendente, informe o mesmo e-mail e o perfil de acesso definido no cadastro. **Enviar convite por e-mail** usa o serviço de envio do Supabase Auth e segue os limites desse serviço.
 
+   Marque **Usar senha inicial no convite por link** para abrir o convite com a senha definida no cadastro. O campo começa preenchido com `Mudar@123`. No primeiro acesso, a pessoa usa essa senha para abrir o link e o ConValor pede que ela escolha uma senha pessoal.
+
 5. Gere o painel com a URL e a chave **publishable** (ou a chave legada **anon**). `--publish` atualiza o `index.html` da raiz para o GitHub Pages.
 
    ```sh
@@ -37,6 +39,8 @@ O projeto **ConValor**, na organização **Confirmação**, hospeda o banco comp
    Mantenha a chave `service_role` no ambiente do servidor.
 
 ## Permissões e registros
+
+Em **Minha conta → Alterar senha**, informe a senha atual e a nova senha. O ConValor confirma a senha atual no Supabase Auth antes de salvar a nova.
 
 | Perfil | Permissões |
 | --- | --- |

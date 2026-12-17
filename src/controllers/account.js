@@ -102,7 +102,7 @@
     const mode = !api.configured() ? "off" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
     const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
-      session?.profile.role, api.lastError]);
+      session?.profile.role, api.invitationLocked, api.lastError]);
     if (!force && accountKey === key) return;
     accountKey = key;
 
@@ -114,11 +114,17 @@
 
     if (mode === "invite") {
       account.innerHTML = `<div class="card account-card"><h2>Convite para o ConValor</h2>
-        <p class="sub">Aceite o convite para definir sua senha.</p>
-        <form><div class="account-actions"><button type="submit" class="btn">Aceitar convite</button>
+        <p class="sub">${api.invitationLocked
+          ? "Informe a senha inicial que você recebeu e depois escolha sua senha pessoal."
+          : "Aceite o convite para definir sua senha."}</p>
+        <form class="account-stack">
+          ${api.invitationLocked ? `<div class="fld"><label for="account-initial-password">Senha inicial</label>
+            <input id="account-initial-password" name="initial_password" type="password"
+              autocomplete="off" maxlength="128" required></div>` : ""}
+          <div class="account-actions"><button type="submit" class="btn">Aceitar convite</button>
           <button type="button" class="btn sc" data-dismiss-invite>Voltar</button></div>${status}</form>
       </div>`;
-      bindForm($("form", account), () => api.acceptInvitation());
+      bindForm($("form", account), form => api.acceptInvitation(form.elements.initial_password?.value));
       $("[data-dismiss-invite]", account).onclick = () => api.dismissInvitation();
       return;
     }
@@ -129,9 +135,51 @@
       account.innerHTML = `<div class="card account-card">
         <h2>${esc(session.profile.display_name)}</h2>
         <p class="sub"><span>${esc(session.user.email)}</span> · ${esc(roles[session.profile.role])}</p>
-        <form><button type="submit" class="btn sc">Sair da conta</button>${status}</form>
+        <form data-sign-out>
+          <div class="account-actions">
+            <button type="submit" class="btn sc">Sair da conta</button>
+            <button type="button" class="btn sc" data-change-password aria-expanded="false"
+              aria-controls="account-change-password">Alterar senha</button>
+          </div>
+          ${status}
+        </form>
+        <form id="account-change-password" class="account-stack account-password-change" hidden>
+          <div class="fld"><label for="account-current-password">Senha atual</label>
+            <input id="account-current-password" name="current_password" type="password"
+              autocomplete="current-password" required></div>
+          <div class="fld"><label for="account-changed-password">Nova senha</label>
+            <input id="account-changed-password" name="password" type="password"
+              autocomplete="new-password" minlength="8" required></div>
+          <p class="mu">Use pelo menos 8 caracteres.</p>
+          <div class="account-actions">
+            <button type="submit" class="btn">Salvar senha</button>
+            <button type="button" class="btn sc" data-cancel-password>Cancelar</button>
+          </div>
+          ${status}
+        </form>
       </div>`;
-      bindForm($("form", account), () => api.signOut());
+      const signOut = $("[data-sign-out]", account);
+      const toggle = $("[data-change-password]", account);
+      const change = $("#account-change-password", account);
+      function showChange(open) {
+        change.reset();
+        setStatus(change, "");
+        change.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        (open ? change.elements.current_password : toggle).focus();
+      }
+      toggle.onclick = () => {
+        if (!change.hasAttribute("aria-busy")) showChange(change.hidden);
+      };
+      $("[data-cancel-password]", change).onclick = () => showChange(false);
+      bindForm(signOut, () => api.signOut());
+      bindForm(change, async form => {
+        const { current_password, password } = form.elements;
+        await api.changePassword(current_password.value, password.value);
+        if (!form.isConnected) return;
+        showChange(false);
+        setStatus(signOut, "Senha alterada.");
+      });
       return;
     }
 
@@ -389,6 +437,13 @@
         <div class="fld"><label for="invite-email">E-mail</label>
           <input id="invite-email" name="email" type="email" maxlength="254" required></div>
         ${profileFieldsHtml("invite-profile")}
+        <label class="chk"><input type="checkbox" name="use_initial_password"> Usar senha inicial no convite por link</label>
+        <div data-initial-password hidden>
+          <div class="fld"><label for="invite-initial-password">Senha inicial</label>
+            <input id="invite-initial-password" name="initial_password" type="text" autocomplete="off"
+              value="${esc(CV.InviteLink.defaultPassword)}" minlength="8" maxlength="128" required disabled></div>
+          <p class="mu">A pessoa abre o link com a senha inicial e escolhe a própria senha no primeiro acesso.</p>
+        </div>
         <div class="account-actions">
           <button type="submit" class="btn" value="link">Gerar link de convite</button>
           <button type="submit" class="btn sc" value="email">Enviar convite por e-mail</button>
@@ -430,6 +485,15 @@
   function bindInvitationForm(inviteForm, id) {
     const result = $("[data-invite-result]", inviteForm.parentElement);
     const link = $("#invite-link", result);
+    const { use_initial_password, initial_password } = inviteForm.elements;
+    const passwordFields = $("[data-initial-password]", inviteForm);
+    const sendEmail = $('button[value="email"]', inviteForm);
+    function syncInitialPassword() {
+      passwordFields.hidden = !use_initial_password.checked;
+      initial_password.disabled = !use_initial_password.checked;
+      sendEmail.disabled = use_initial_password.checked;
+    }
+    use_initial_password.onchange = syncInitialPassword;
     $("[data-copy-invite]", result).onclick = async () => {
       try {
         await navigator.clipboard.writeText(link.value);
@@ -443,14 +507,16 @@
 
     bindForm(inviteForm, async (form, submitter) => {
       const delivery = submitter?.value === "email" ? "email" : "link";
+      const password = delivery === "link" && use_initial_password.checked ? initial_password.value : "";
       const invitation = await api.invite({
         ...readProfile(form),
         email: form.elements.email.value.trim(),
         role: form.elements.role.value,
         delivery
-      });
+      }, password);
       if (id !== adminId || !form.isConnected) return;
       form.reset();
+      syncInitialPassword();
       result.hidden = delivery !== "link";
       link.value = invitation?.url || "";
       $("label", result).textContent = invitation?.display_name
