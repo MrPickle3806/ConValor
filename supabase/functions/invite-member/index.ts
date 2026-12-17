@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
-import { accountAction, completeAccess, manageAccess, validPassword } from "./account-access.ts";
+import { accountAction, completeAccess, manageAccess, releaseArchivedEmail, validPassword } from "./account-access.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,17 +88,38 @@ Deno.serve(async (request: Request) => {
   if (!invitation) return json({ error: "Confira o cadastro e a senha inicial, que deve ter de 8 caracteres a 72 bytes." }, 400);
 
   const target = { p_admin_id: identity.user.id, p_email: invitation.email };
-  const { data: reservation, error: reservationError } = await service.rpc("reserve_member_invite", {
+  const reserve = () => service.rpc("reserve_member_invite", {
     ...target,
     p_display_name: invitation.name,
     p_role: invitation.role,
     p_birthday_month: invitation.month,
     p_birthday_day: invitation.day,
   });
+  let attempt = await reserve();
+  if (attempt.error?.code === "23505") {
+    // Earlier versions only archived the profile. Resolve the old ID on the
+    // server, even when the administrator has confirmed reuse of the address.
+    const { data: archivedId, error } = await service.rpc("find_archived_member_for_invite", target);
+    if (error?.code === "42501") return json({ error: "Apenas administradores podem convidar pessoas." }, 403);
+    if (error) return json({ error: "Não foi possível verificar o cadastro anterior." }, 503);
+    if (archivedId) {
+      if (input.reuse_archived_email !== true) {
+        return json({ code: "archived_email", error: "Este e-mail pertence a um cadastro excluído." }, 409);
+      }
+      if (!await releaseArchivedEmail(service, archivedId)) {
+        return json({ error: "O login anterior ainda não foi encerrado. Tente novamente em instantes." }, 409);
+      }
+      attempt = await reserve();
+    }
+  }
+  const { data: reservation, error: reservationError } = attempt;
   const byLink = invitation.delivery === "link";
   let pendingId: string | undefined;
   if (reservationError?.code === "42501") return json({ error: "Apenas administradores podem convidar pessoas." }, 403);
   if (reservationError?.code === "23505") {
+    if (input.reuse_archived_email === true) {
+      return json({ error: "O cadastro mudou. Atualize a lista e confira se já existe um novo convite." }, 409);
+    }
     if (byLink) {
       const { data: pending, error } = await service.rpc("find_pending_member_invite", target);
       if (error?.code === "42501") return json({ error: "Apenas administradores podem convidar pessoas." }, 403);

@@ -49,7 +49,11 @@ Em **Minha conta → Alterar senha**, informe a senha atual e a nova senha. O Co
 | Equipe | Edita os próprios horários e férias, registra canhotos e consulta os próprios registros. |
 | Consulta | Consulta a grade, as férias, os aniversários e o histórico anterior de canhotos. |
 
-Em **Usuários e permissões**, **Excluir cadastro** encerra o acesso, retira a pessoa da lista e preserva o histórico operacional. **Resetar senha** suspende o acesso até a pessoa abrir o link individual, informar `Mudar@123` e salvar uma senha pessoal. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
+Em **Usuários e permissões**, **Excluir cadastro** arquiva o perfil e encerra o login com a exclusão lógica do Supabase Auth. A senha e os links antigos perdem a validade. O histórico operacional continua ligado ao identificador anterior. Um administrador pode convidar outra vez o mesmo e-mail em **Convidar pessoa**. A nova conta recebe outro identificador e o perfil escolhido no novo convite.
+
+Se uma exclusão anterior tiver deixado o e-mail reservado, o painel pede confirmação antes de encerrar o login antigo e gerar o novo convite. Contas apenas desativadas ou em redefinição de senha mantêm o e-mail reservado. Aplique a migração `find_archived_member_for_invite` antes de publicar a função `invite-member` e o painel.
+
+**Resetar senha** suspende o acesso até a pessoa abrir o link individual, informar `Mudar@123` e salvar uma senha pessoal. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
 
 Cada registro de baixa guarda o cedente, o valor em centavos, as NF-es opcionais, os problemas encontrados, os retornos da Sefaz selecionados, a pessoa que salvou e o horário do registro. Em **Gestão → Relatório de canhotos**, a lista de problemas mostra a proporção dos registros com cada problema. O gráfico mostra a participação de cada tipo sobre o total de marcações escolhido. Os totais por cedente reúnem nomes que diferem em maiúsculas ou espaços. O período segue o horário de São Paulo. O histórico anterior conserva as movimentações por canhoto e fica disponível para consulta na própria guia.
 
