@@ -462,7 +462,7 @@
     bindForm(form, async (_form, submitter) => {
       const action = submitter?.value;
       if (!action) return;
-      if (action === "archive" && !window.confirm(`Excluir o cadastro de ${profile.display_name}? O acesso será encerrado e o histórico será preservado.`)) return;
+      if (action === "archive" && !window.confirm(`Excluir o cadastro de ${profile.display_name}? A senha e os links antigos perderão a validade. O e-mail poderá ser usado em uma nova conta. O histórico ficará vinculado ao cadastro excluído.`)) return;
       if (action === "reset" && !window.confirm(`Resetar a senha de ${profile.display_name}? O acesso será suspenso até a pessoa definir uma nova senha pelo link individual.`)) return;
       const result = await api.manageMember(profile.id, action);
       if (!currentEditor()) return;
@@ -470,8 +470,18 @@
         selection = null;
         editor.hidden = true;
         editor.replaceChildren();
+        const invitation = $("[data-invite-result]", administration);
+        if (invitation?.dataset.invitedUser === profile.id) {
+          invitation.hidden = true;
+          delete invitation.dataset.invitedUser;
+          $("#invite-link", invitation).value = "";
+          setStatus($(".account-invite form", administration), "");
+        }
         await loadProfiles(page);
-        setStatus($(".account-profiles", administration), "Cadastro excluído.");
+        const pending = result.email_released !== true;
+        setStatus($(".account-profiles", administration), pending
+          ? "Cadastro excluído. A liberação do e-mail ficou pendente e poderá ser concluída no próximo convite."
+          : "Cadastro excluído. O e-mail já pode receber um novo convite.", pending);
         $("[data-refresh]", administration).focus();
         return;
       }
@@ -585,16 +595,31 @@
     bindForm(inviteForm, async (form, submitter) => {
       const delivery = submitter?.value === "email" ? "email" : "link";
       const password = delivery === "link" && use_initial_password.checked ? initial_password.value : "";
-      const invitation = await api.invite({
+      const details = {
         ...readProfile(form),
         email: form.elements.email.value.trim(),
         role: form.elements.role.value,
         delivery
-      }, password);
+      };
+      result.hidden = true;
+      delete result.dataset.invitedUser;
+      link.value = "";
+      let invitation;
+      try {
+        invitation = await api.invite(details, password);
+      } catch (error) {
+        if (error.status !== 409 || error.code !== "archived_email") throw error;
+        if (id !== adminId || !form.isConnected) return;
+        if (!window.confirm(`O e-mail ${details.email} está vinculado a um cadastro excluído. Invalidar a senha e os links antigos e criar uma nova conta? O histórico ficará no cadastro anterior.`)) {
+          return "Convite cancelado. O cadastro anterior continua excluído.";
+        }
+        invitation = await api.invite({ ...details, reuse_archived_email: true }, password);
+      }
       if (id !== adminId || !form.isConnected) return;
       form.reset();
       syncInitialPassword();
       result.hidden = delivery !== "link";
+      if (invitation?.user_id) result.dataset.invitedUser = invitation.user_id;
       link.value = invitation?.url || "";
       $("label", result).textContent = invitation?.display_name
         ? "Link de convite para " + invitation.display_name : "Link de convite";

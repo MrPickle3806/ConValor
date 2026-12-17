@@ -14,7 +14,7 @@ const otp = "proof_of_test_invitation_00000000000000000";
 const currentPassword = "Current-test-password";
 const newPassword = "Personal-test-password";
 
-async function account(t, { role = "member", hash = "", signedIn = true, action } = {}) {
+async function account(t, { role = "member", hash = "", signedIn = true, action, invite } = {}) {
   const { window } = new JSDOM(`<meta name="convalor-supabase-url" content="https://project.example.invalid">
     <meta name="convalor-supabase-key" content="sb_publishable_test">
     <section id="v-account"></section><section id="v-administration" hidden></section>`,
@@ -64,6 +64,7 @@ async function account(t, { role = "member", hash = "", signedIn = true, action 
         calls.invites.push({ name, body: options.body });
         if (options.body.action === "directory" && !action) return { data: { profiles: [] } };
         if (options.body.action && action) return { data: action(options.body) };
+        if (invite) return invite(options.body);
         return { data: { token_hash: otp, display_name: "Pessoa convidada" } };
       }
     } };
@@ -149,6 +150,84 @@ test("o convite por link usa a senha inicial só para abrir o convite", async t 
   assert.equal(invited.calls.updates[0].password, newPassword);
 });
 
+for (const delivery of ["email", "link"]) {
+  test(`o convite por ${delivery} só libera o e-mail legado após confirmação e mantém os dados escolhidos`, async t => {
+    const requests = [];
+    const admin = await account(t, { role: "admin", invite(body) {
+      requests.push(body);
+      if (body.reuse_archived_email) return { data: { token: "a".repeat(64) } };
+      return { error: { context: Response.json({ code: "archived_email", error: "Cadastro excluído." }, { status: 409 }) } };
+    } });
+    admin.window.CV.Bus.emit("route:administration");
+    const form = admin.find(".account-invite form");
+    form.elements.email.value = "reused@example.invalid";
+    form.elements.display_name.value = "Nova pessoa";
+    form.elements.role.value = "viewer";
+    if (delivery === "link") form.elements.use_initial_password.click();
+    const button = form.querySelector(`button[value="${delivery}"]`);
+    const feedback = form.querySelector("[role=status]");
+    admin.window.confirm = () => false;
+    form.requestSubmit(button);
+    await until(() => /Convite cancelado/.test(feedback.textContent));
+    assert.equal(requests.length, 1);
+    assert.equal(form.elements.email.value, "reused@example.invalid");
+    assert.equal(requests[0].reuse_archived_email, undefined);
+    admin.window.confirm = text => text.includes("reused@example.invalid");
+    form.requestSubmit(button);
+    await until(() => /Link de convite pronto|Convite enviado/.test(feedback.textContent));
+    assert.equal(requests.length, 3);
+    assert.equal(requests[2].role, "viewer");
+    assert.equal(requests[2].display_name, "Nova pessoa");
+    assert.equal(requests[2].delivery, delivery);
+    assert.equal(requests[2].initial_password, delivery === "link" ? "Mudar@123" : undefined);
+    assert.deepEqual({ ...requests[2] }, { ...requests[0], reuse_archived_email: true });
+    assert.equal(admin.find("[data-invite-result]").hidden, delivery !== "link");
+  });
+}
+
+test("um conflito comum de cadastro não sugere encerrar o login", async t => {
+  const admin = await account(t, { role: "admin", invite: () => ({
+    error: { context: Response.json({ error: "Conta em uso." }, { status: 409 }) }
+  }) });
+  let confirmations = 0;
+  admin.window.confirm = () => { confirmations++; return true; };
+  admin.window.CV.Bus.emit("route:administration");
+  const form = admin.find(".account-invite form");
+  form.elements.email.value = "active@example.invalid";
+  form.elements.display_name.value = "Ativo";
+  form.requestSubmit(form.querySelector('button[value="link"]'));
+  await until(() => /Conta em uso/.test(form.textContent));
+  assert.equal(confirmations, 0);
+  assert.equal(admin.calls.invites.filter(call => call.body.delivery).length, 1);
+});
+
+test("excluir um convite limpa o link antigo e avisa se o e-mail ainda precisa ser liberado", async t => {
+  const person = { id: "invited", display_name: "Convidada", role: "member", active: true };
+  let archived = false;
+  const admin = await account(t, { role: "admin",
+    invite: () => ({ data: { token: "d".repeat(64), user_id: person.id } }),
+    action(body) {
+      if (body.action === "directory") return { profiles: archived ? [] : [person] };
+      if (body.action === "status") return { invite_pending: true };
+      assert.equal(body.action, "archive");
+      archived = true;
+      return { archived: true, email_released: false };
+    }
+  });
+  admin.window.CV.Bus.emit("route:administration");
+  const form = admin.find(".account-invite form");
+  form.elements.email.value = "invited@example.invalid";
+  form.elements.display_name.value = person.display_name;
+  form.requestSubmit(form.querySelector('button[value="link"]'));
+  await until(() => admin.find("#invite-link").value && admin.find('[data-profile-id="invited"]'));
+  admin.find('[data-profile-id="invited"]').click();
+  admin.find('.account-member-actions button[value="archive"]').click();
+  await until(() => /liberação do e-mail ficou pendente/.test(admin.find(".account-profiles [role=status]").textContent));
+  assert.equal(admin.find("#invite-link").value, "");
+  assert.equal(admin.find("[data-invite-result]").hidden, true);
+  assert.equal(admin.find('[data-profile-id="invited"]'), null);
+});
+
 test("Gestão pode copiar o convite pendente e administrar o acesso de Equipe", async t => {
   const token = "8".repeat(64);
   const member = { id: "member", display_name: "Pessoa de Equipe", role: "member", active: true };
@@ -166,7 +245,7 @@ test("Gestão pode copiar o convite pendente e administrar o acesso de Equipe", 
     }
     if (body.action === "archive") {
       archived = true;
-      return { archived: true };
+      return { archived: true, email_released: true };
     }
     return { token, initial_password_required: true };
   } });
@@ -205,6 +284,6 @@ test("Gestão pode copiar o convite pendente e administrar o acesso de Equipe", 
   await until(() => /Redefinição iniciada/.test(management.find(".account-member-actions").textContent));
   assert.match(copy.textContent, /redefinição/);
   management.find('.account-member-actions button[value="archive"]').click();
-  await until(() => management.find(".account-profiles [role=status]").textContent === "Cadastro excluído.");
+  await until(() => /Cadastro excluído. O e-mail já pode/.test(management.find(".account-profiles [role=status]").textContent));
   assert.equal(management.find('[data-profile-id="member"]'), null);
 });

@@ -490,7 +490,7 @@
       const data = await invokeAccount({
         ...body, managed_link: true, initial_password: password || null
       });
-      if (data?.token) return { display_name: body.display_name, url: accessUrl(data) };
+      if (data?.token) return { user_id: data.user_id, display_name: body.display_name, url: accessUrl(data) };
       if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
       const link = new URL(api.redirectUrl());
       const params = password

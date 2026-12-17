@@ -21,12 +21,29 @@ function databaseProblem(error: { code?: string; message?: string }, respond: Re
   }, status || 503);
 }
 
+// The Auth row anchors the archived profile and all of its operational history.
+// Only use this after the database has confirmed the archive for this exact ID.
+export async function releaseArchivedEmail(service: SupabaseClient, archivedId: string) {
+  try {
+    const { error } = await service.auth.admin.deleteUser(archivedId, true);
+    return !error || error.code === "user_not_found";
+  } catch {
+    // Auth may be unavailable after the archive committed. Retry on a future invite.
+    return false;
+  }
+}
+
 export async function manageAccess(service: SupabaseClient, actor: string, user: string,
   action: string, password: string | null, respond: Respond) {
   const { data, error } = await service.rpc("manage_member_access", {
     p_actor_id: actor, p_user_id: user, p_action: action, p_initial_password: password
   });
-  return error ? databaseProblem(error, respond) : respond(data, 200);
+  if (error) return databaseProblem(error, respond);
+  if (action === "archive" && data?.archived === true) {
+    return respond({ archived: true, email_released: await releaseArchivedEmail(service, user) }, 200);
+  }
+  if (action === "copy") return respond({ ...data, user_id: user }, 200);
+  return respond(data, 200);
 }
 
 export async function accountAction(service: SupabaseClient, actor: string, input: Input, respond: Respond) {
