@@ -5,11 +5,11 @@
   const { $, esc } = CV.U;
   const roles = {
     admin: "Administrador",
-    manager: "Gestor",
+    manager: "Gestão",
     member: "Equipe",
     viewer: "Consulta"
   };
-  const profileFields = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at";
+  const profileFields = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at,password_reset_pending";
   const pageSize = 50;
   const photoTypes = ["image/jpeg", "image/png", "image/webp"];
   const status = '<p class="account-status" data-account-status role="status"></p>';
@@ -99,7 +99,7 @@
 
   function renderAccount(force = false) {
     const session = api.session;
-    const mode = !api.configured() ? "off" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
+    const mode = !api.configured() ? "off" : api.memberAccessPending ? "access" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
     const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
       session?.profile.role, api.invitationLocked, api.lastError]);
@@ -183,23 +183,30 @@
       return;
     }
 
-    if (mode === "password") {
+    if (mode === "password" || mode === "access") {
+      const managed = mode === "access";
       account.innerHTML = `<div class="card account-card"><h2>Definir senha</h2>
         <form class="account-stack">
+          ${managed && api.invitationLocked ? `<div class="fld"><label for="account-access-initial">Senha inicial</label>
+            <input id="account-access-initial" name="initial_password" type="password"
+              autocomplete="off" maxlength="72" required></div>` : ""}
           <div class="fld"><label for="account-new-password">Nova senha</label>
             <input id="account-new-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
           <div class="fld"><label for="account-confirm-password">Confirme a senha</label>
             <input id="account-confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
           <p class="mu">Use pelo menos 8 caracteres.</p>
-          <div class="account-actions"><button type="submit" class="btn">Salvar senha</button></div>
+          <div class="account-actions"><button type="submit" class="btn">Salvar senha</button>
+            ${managed ? '<button type="button" class="btn sc" data-dismiss-access>Voltar</button>' : ""}</div>
           ${status}
         </form></div>`;
       bindForm($("form", account), async (form) => {
         const data = new FormData(form);
         if (data.get("password") !== data.get("confirm")) throw new Error("As senhas devem ser iguais.");
-        await api.setPassword(data.get("password"));
+        if (managed) await api.completeMemberAccess(data.get("password"), data.get("initial_password"));
+        else await api.setPassword(data.get("password"));
         CV.Bus.emit("toast", "Senha definida.");
       });
+      if (managed) $("[data-dismiss-access]", account).onclick = () => api.dismissInvitation();
       setStatus(account, api.lastError || "", !!api.lastError);
       return;
     }
@@ -252,20 +259,17 @@
     if (!results) return;
     setStatus(results, "Carregando cadastros…");
     try {
-      const rows = await api.request(profileQuery({
-        order: "display_name.asc,id.asc",
-        limit: String(pageSize + 1),
-        offset: String(nextPage * pageSize)
-      }));
+      const rows = await api.memberDirectory(nextPage);
       if (request !== listRequest) return;
+      if (!rows.length && nextPage > 0) return loadProfiles(nextPage - 1, selectedId);
       page = nextPage;
       profiles = rows.slice(0, pageSize);
       const table = profiles.map((profile) => `<tr>
         <td><strong>${esc(profile.display_name)}</strong></td>
         <td>${esc(roles[profile.role])}</td>
-        <td>${profile.active ? "Ativo" : "Inativo"}</td>
+        <td>${profile.password_reset_pending ? "Redefinição pendente" : profile.active ? "Ativo" : "Inativo"}</td>
         <td><button type="button" class="btn sc" data-profile-id="${esc(profile.id)}"
-          aria-label="${adminId ? "Editar cadastro de " : "Editar aniversário de "}${esc(profile.display_name)}">Editar</button></td>
+          aria-label="Abrir cadastro de ${esc(profile.display_name)}">Abrir</button></td>
       </tr>`).join("");
       $(".account-profile-table", results).innerHTML = profiles.length ? `<div class="tw">
         <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Acesso</th>
@@ -289,7 +293,7 @@
     const actor = adminId;
     if (original.id !== actor) {
       changes.role = form.elements.role.value;
-      changes.active = form.elements.active.checked;
+      if (!original.password_reset_pending) changes.active = form.elements.active.checked;
     }
     const file = form.elements.photo.files[0];
     const remove = form.elements.remove_photo?.checked;
@@ -346,10 +350,10 @@
     editor.hidden = false;
     if (!adminId) {
       const actor = editorKey;
-      editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Aniversário de ${esc(profile.display_name)}</h2>
+      editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Cadastro de ${esc(profile.display_name)}</h2>
         <form>${birthdayFieldsHtml("edit-profile", profile)}
           <div class="account-actions">
-            <button type="submit" class="btn">Salvar aniversário</button>
+            <button type="submit" class="btn" ${profile.active ? "" : "disabled"}>Salvar aniversário</button>
             <button type="button" class="btn sc" data-close-profile>Fechar</button>
           </div>${status}
         </form>`;
@@ -365,6 +369,7 @@
         setStatus(editor, "Aniversário salvo.");
         await loadProfiles(page);
       });
+      bindMemberActions(editor, profile);
       bindCloseEditor(editor, profile.id);
       return;
     }
@@ -373,7 +378,7 @@
         ${profileFieldsHtml("edit-profile", profile)}
         <div class="account-stack">
           <label class="chk"><input type="checkbox" name="active" ${profile.active ? "checked" : ""}
-            ${profile.id === adminId ? "disabled" : ""}> Conta ativa</label>
+            ${profile.id === adminId || profile.password_reset_pending ? "disabled" : ""}> Conta ativa</label>
           <div class="account-photo">
             <div data-profile-photo class="account-avatar">${esc(profile.display_name.charAt(0).toUpperCase())}</div>
             <div class="fld"><label for="edit-profile-photo">Foto do perfil</label>
@@ -400,6 +405,7 @@
       }).catch(() => {});
     }
     bindForm($("form", editor), (form) => saveProfile(form, profile));
+    bindMemberActions(editor, profile);
     bindCloseEditor(editor, profile.id);
   }
 
@@ -411,6 +417,86 @@
         .find((button) => button.dataset.profileId === profileId)?.focus();
     };
     $("#account-editor-title", editor).focus();
+  }
+
+  async function copyLink(input) {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      return "Link copiado.";
+    } catch {
+      input.focus();
+      input.select();
+      return "O link está selecionado para você copiar.";
+    }
+  }
+
+  function bindMemberActions(editor, profile) {
+    const actor = api.session?.profile;
+    if (!actor || actor.id === profile.id ||
+      (actor.role !== "admin" && (actor.role !== "manager" || !["member", "viewer"].includes(profile.role)))) return;
+
+    editor.insertAdjacentHTML("beforeend", `<form class="account-member-actions">
+      <div class="account-actions">
+        <button type="submit" class="btn sc" value="copy" hidden>Copiar link</button>
+        <button type="submit" class="btn sc" value="reset" ${profile.active ? "" : "hidden"}>Resetar senha</button>
+        <button type="submit" class="btn sc account-delete" value="archive">Excluir cadastro</button>
+      </div>
+      <div class="account-invite-link" data-member-link hidden>
+        <div class="fld"><label for="member-access-link">Link de acesso</label>
+          <input id="member-access-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
+      </div>
+      ${status}
+    </form>`);
+    const form = $(".account-member-actions", editor);
+    const copy = $('button[value="copy"]', form);
+    const reset = $('button[value="reset"]', form);
+    const currentEditor = () => form.isConnected && selection === profile.id;
+    api.manageMember(profile.id, "status").then(state => {
+      if (!currentEditor() || form.hasAttribute("aria-busy")) return;
+      copy.hidden = !state.invite_pending && !state.reset_pending;
+      copy.textContent = state.reset_pending ? "Copiar link de redefinição" : "Copiar link de convite";
+    }).catch(error => {
+      if (currentEditor()) setStatus(form, error.message, true);
+    });
+
+    bindForm(form, async (_form, submitter) => {
+      const action = submitter?.value;
+      if (!action) return;
+      if (action === "archive" && !window.confirm(`Excluir o cadastro de ${profile.display_name}? O acesso será encerrado e o histórico será preservado.`)) return;
+      if (action === "reset" && !window.confirm(`Resetar a senha de ${profile.display_name}? O acesso será suspenso até a pessoa definir uma nova senha pelo link individual.`)) return;
+      const result = await api.manageMember(profile.id, action);
+      if (!currentEditor()) return;
+      if (action === "archive") {
+        selection = null;
+        editor.hidden = true;
+        editor.replaceChildren();
+        await loadProfiles(page);
+        setStatus($(".account-profiles", administration), "Cadastro excluído.");
+        $("[data-refresh]", administration).focus();
+        return;
+      }
+      const link = $("#member-access-link", form);
+      $("[data-member-link]", form).hidden = false;
+      link.value = result.url;
+      const message = await copyLink(link);
+      if (action === "reset") {
+        reset.hidden = true;
+        copy.hidden = false;
+        copy.textContent = "Copiar link de redefinição";
+        const active = $('input[name="active"]', editor);
+        if (active) {
+          active.checked = false;
+          active.disabled = true;
+        }
+        const saveBirthday = adminId ? null : $('form:not(.account-member-actions) button[type="submit"]', editor);
+        if (saveBirthday) saveBirthday.disabled = true;
+        await loadProfiles(page);
+        const updated = profiles.find(item => item.id === profile.id);
+        if (updated) Object.assign(profile, updated);
+        return "Redefinição iniciada. " + message;
+      }
+      return message;
+    });
   }
 
   function renderAdministration() {
@@ -426,7 +512,7 @@
     listRequest++;
     if (!id) {
       administration.innerHTML = '<div class="card"><h2>Administração</h2>' +
-        '<p class="sub">Entre com uma conta de gestor ou administrador para acessar os cadastros.</p>' +
+        '<p class="sub">Entre com um perfil de Gestão ou Administrador para acessar os cadastros.</p>' +
         '<a class="btn" href="#/conta">Ir para minha conta</a></div>';
       return;
     }
@@ -441,7 +527,7 @@
         <div data-initial-password hidden>
           <div class="fld"><label for="invite-initial-password">Senha inicial</label>
             <input id="invite-initial-password" name="initial_password" type="text" autocomplete="off"
-              value="${esc(CV.InviteLink.defaultPassword)}" minlength="8" maxlength="128" required disabled></div>
+              value="${esc(CV.InviteLink.defaultPassword)}" minlength="8" maxlength="72" required disabled></div>
           <p class="mu">A pessoa abre o link com a senha inicial e escolhe a própria senha no primeiro acesso.</p>
         </div>
         <div class="account-actions">
@@ -453,7 +539,7 @@
       <div class="account-invite-link" data-invite-result hidden>
         <div class="fld"><label for="invite-link">Link de convite</label>
           <input id="invite-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
-        <p class="mu">Compartilhe em particular com a pessoa convidada. O link só pode ser usado uma vez.</p>
+        <p class="mu">Compartilhe em particular. O link fica disponível até a pessoa definir a senha pessoal.</p>
         <div class="account-actions"><button type="button" class="btn sc" data-copy-invite>Copiar link</button></div>
       </div>
     </details>` : "") + `
@@ -494,16 +580,7 @@
       sendEmail.disabled = use_initial_password.checked;
     }
     use_initial_password.onchange = syncInitialPassword;
-    $("[data-copy-invite]", result).onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(link.value);
-        setStatus(inviteForm, "Link copiado.");
-      } catch {
-        link.focus();
-        link.select();
-        setStatus(inviteForm, "O link está selecionado para você copiar.");
-      }
-    };
+    $("[data-copy-invite]", result).onclick = async () => setStatus(inviteForm, await copyLink(link));
 
     bindForm(inviteForm, async (form, submitter) => {
       const delivery = submitter?.value === "email" ? "email" : "link";

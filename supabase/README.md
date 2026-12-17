@@ -25,7 +25,7 @@ O projeto **ConValor**, na organização **Confirmação**, hospeda o banco comp
    values ('ID_DA_CONTA', 'Nome do administrador', 'admin');
    ```
 
-   Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. **Gerar link de convite** registra o perfil e cria um link que pode ser compartilhado em particular. A pessoa aceita o convite no painel e escolhe a senha. Para renovar um link pendente, informe o mesmo e-mail e o perfil de acesso definido no cadastro. **Enviar convite por e-mail** usa o serviço de envio do Supabase Auth e segue os limites desse serviço.
+   Depois de entrar com essa conta, use **Acesso → Usuários e permissões** no ConValor para convidar a equipe. **Gerar link de convite** registra o perfil e cria um link que pode ser compartilhado em particular. Enquanto a senha pessoal estiver pendente, abra o cadastro e clique em **Copiar link de convite** para compartilhar de novo. O link perde a validade quando a senha pessoal é gravada. **Enviar convite por e-mail** usa o serviço de envio do Supabase Auth e segue os limites desse serviço.
 
    Marque **Usar senha inicial no convite por link** para abrir o convite com a senha definida no cadastro. O campo começa preenchido com `Mudar@123`. No primeiro acesso, a pessoa usa essa senha para abrir o link e o ConValor pede que ela escolha uma senha pessoal.
 
@@ -44,12 +44,12 @@ Em **Minha conta → Alterar senha**, informe a senha atual e a nova senha. O Co
 
 | Perfil | Permissões |
 | --- | --- |
-| Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, registra canhotos e consulta o relatório do Gestor. |
-| Gestor | Edita a grade e as férias da equipe, cadastra aniversários em Usuários e permissões, registra canhotos e consulta o relatório do Gestor. |
+| Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, registra canhotos e consulta o relatório de canhotos. |
+| Gestão | Exclui cadastros, redefine senhas e copia convites pendentes de Equipe e Consulta. Edita a grade e as férias da equipe, cadastra aniversários, registra canhotos e consulta o relatório de canhotos. |
 | Equipe | Edita os próprios horários e férias, registra canhotos e consulta os próprios registros. |
 | Consulta | Consulta a grade, as férias, os aniversários e o histórico anterior de canhotos. |
 
-Use a desativação de perfil para remover o acesso de quem saiu da equipe e preservar o histórico dos canhotos. A regra do banco vale para acessos diretos à API e assinaturas da grade. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
+Em **Usuários e permissões**, **Excluir cadastro** encerra o acesso, retira a pessoa da lista e preserva o histórico operacional. **Resetar senha** suspende o acesso até a pessoa abrir o link individual, informar `Mudar@123` e salvar uma senha pessoal. O armazenamento das fotos é privado e o painel usa links assinados temporários para exibi-las.
 
 Cada registro de baixa guarda o cedente, o valor em centavos, as NF-es opcionais, os problemas encontrados, os retornos da Sefaz selecionados, a pessoa que salvou e o horário do registro. Em **Gestão → Relatório de canhotos**, a lista de problemas mostra a proporção dos registros com cada problema. O gráfico mostra a participação de cada tipo sobre o total de marcações escolhido. Os totais por cedente reúnem nomes que diferem em maiúsculas ou espaços. O período segue o horário de São Paulo. O histórico anterior conserva as movimentações por canhoto e fica disponível para consulta na própria guia.
 

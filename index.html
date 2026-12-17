@@ -565,6 +565,16 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 .account-actions {
   margin-top: 12px;
 }
+.account-member-actions {
+  margin-top: 16px;
+  border-top: 1px solid var(--bo);
+}
+.account-member-actions [hidden] {
+  display: none;
+}
+.account-delete {
+  color: var(--rd);
+}
 .account-toolbar {
   justify-content: space-between;
   margin-bottom: 8px;
@@ -2729,6 +2739,7 @@ SOFTWARE.
   "use strict";
 
   const inviteLink = CV.InviteLink;
+  const memberAccessToken = /^[0-9a-f]{64}$/;
   const BUCKET = "profile-photos";
   const REQUEST_TIMEOUT_MS = 12000;
   const PHOTO_LIMIT = 3 * 1024 * 1024;
@@ -2863,6 +2874,11 @@ SOFTWARE.
   function callbackInfo() {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("acesso_convalor")) {
+      return { invitation: {
+        token: fragment.get("acesso_convalor"), locked: fragment.get("senha_inicial") === "1", managed: true
+      } };
+    }
     if (fragment.has("convite_senha")) {
       return { invitation: { token: fragment.get("convite_senha"), locked: true } };
     }
@@ -2877,7 +2893,8 @@ SOFTWARE.
   }
 
   function loadInvitation(next) {
-    const valid = next.locked ? inviteLink.validProtectedToken(next.token) : inviteLink.validToken(next.token);
+    const valid = next.managed ? memberAccessToken.test(next.token)
+      : next.locked ? inviteLink.validProtectedToken(next.token) : inviteLink.validToken(next.token);
     invitation = valid ? next : null;
     finishCallback();
     return invitation ? null : "Este link de convite é inválido.";
@@ -3044,11 +3061,32 @@ SOFTWARE.
     }
   }
 
+  async function invokeAccount(body) {
+    const { data, error } = await client.functions.invoke("invite-member", { body });
+    if (!error) return data;
+    const response = error.context;
+    const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
+    const status = response?.status;
+    const message = status >= 400 && status < 500 && typeof payload?.error === "string"
+      ? payload.error : "Não foi possível concluir a ação do cadastro. Tente novamente.";
+    throw problem(message, status, payload?.code);
+  }
+
+  function accessUrl(data) {
+    if (!memberAccessToken.test(data?.token)) throw problem("O link de acesso recebido é inválido.", 502);
+    const link = new URL(api.redirectUrl());
+    const params = new URLSearchParams({ acesso_convalor: data.token });
+    if (data.initial_password_required) params.set("senha_inicial", "1");
+    link.hash = params.toString();
+    return link.href;
+  }
+
   const api = {
     session: null,
     recoveryPending: false,
     get invitationPending() { return !!invitation; },
     get invitationLocked() { return !!invitation?.locked; },
+    get memberAccessPending() { return !!invitation?.managed; },
     lastError: null,
     configured: () => !!config && typeof window.supabase?.createClient === "function",
     start() {
@@ -3083,6 +3121,7 @@ SOFTWARE.
       const activeClient = await requireClient();
       const pending = invitation;
       if (!pending) throw problem("Abra o link de convite para continuar.", 400);
+      if (pending.managed) throw problem("Defina sua senha pessoal para concluir o acesso.", 400);
       const token = pending.locked ? await inviteLink.unlock(pending.token, password) : pending.token;
       if (invitation !== pending) throw problem("Abra o link de convite para continuar.", 400);
       const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: token });
@@ -3093,6 +3132,21 @@ SOFTWARE.
       setPending(data.session.user.id);
       const session = await loadProfile(data.session);
       if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
+    },
+    async completeMemberAccess(password, initial) {
+      await requireClient();
+      const pending = invitation;
+      if (!pending?.managed) throw problem("Abra o link de acesso para continuar.", 400);
+      const access = await invokeAccount({
+        action: "complete", token: pending.token, password, initial_password: initial
+      });
+      if (invitation !== pending) return;
+      invitation = null;
+      try {
+        await api.signIn(access.email, password);
+      } catch {
+        publish(null, "Senha definida. Entre com seu e-mail e sua nova senha.");
+      }
     },
     dismissInvitation() {
       invitation = null;
@@ -3154,29 +3208,33 @@ SOFTWARE.
     rpc(name, body) {
       return api.request("rpc/" + name, { method: "POST", body });
     },
+    async memberDirectory(page) {
+      await checkedSession();
+      const data = await invokeAccount({ action: "directory", page });
+      return data.profiles;
+    },
+    async manageMember(userId, action) {
+      await checkedSession();
+      const data = await invokeAccount({ action, user_id: userId });
+      return action === "copy" || action === "reset" ? { url: accessUrl(data) } : data;
+    },
     async invite(body, password = "") {
       await requireAdmin();
-      if (password && (!inviteLink.validPassword(password) || !window.crypto.subtle)) {
-        throw problem("Use uma senha inicial de 8 a 128 caracteres e abra o painel em um endereço seguro.", 400);
+      if (password && (password.length < 8 || new TextEncoder().encode(password).byteLength > 72)) {
+        throw problem("Use uma senha inicial com pelo menos 8 caracteres e até 72 bytes.", 400);
       }
-      const { data, error } = await client.functions.invoke("invite-member", { body });
-      if (!error) {
-        if (body.delivery !== "link") return data;
-        if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
-        const link = new URL(api.redirectUrl());
-        const params = password
-          ? { convite_senha: await inviteLink.protect(data.token_hash, password) }
-          : { convite_convalor: data.token_hash };
-        link.hash = new URLSearchParams(params).toString();
-        return { display_name: data.display_name, url: link.href };
-      }
-      const response = error.context;
-      const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
-      const status = response?.status;
-      const message = status >= 400 && status < 500 && typeof payload?.error === "string"
-        ? payload.error
-        : "Não foi possível concluir o convite. Tente novamente.";
-      throw problem(message, status, payload?.code);
+      if (body.delivery !== "link") return invokeAccount(body);
+      const data = await invokeAccount({
+        ...body, managed_link: true, initial_password: password || null
+      });
+      if (data?.token) return { display_name: body.display_name, url: accessUrl(data) };
+      if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
+      const link = new URL(api.redirectUrl());
+      const params = password
+        ? { convite_senha: await inviteLink.protect(data.token_hash, password) }
+        : { convite_convalor: data.token_hash };
+      link.hash = new URLSearchParams(params).toString();
+      return { display_name: data.display_name, url: link.href };
     },
     async uploadPhoto(profileId, file) {
       await requireAdmin();
@@ -6965,7 +7023,7 @@ CV.PrivacyController={build:build,init:function(){
 
     function openManagement() {
       if (!Entries.canManage()) {
-        panel.innerHTML = '<div class="card"><p>Relatório disponível para contas de gestor e administrador.</p>' +
+        panel.innerHTML = '<div class="card"><p>Relatório disponível para os perfis de Gestão e Administrador.</p>' +
           (Entries.profile() ? "" : '<a class="btn sc" href="#/conta">Abrir conta</a>') + "</div>";
         return;
       }
@@ -7198,11 +7256,11 @@ CV.PrivacyController={build:build,init:function(){
   const { $, esc } = CV.U;
   const roles = {
     admin: "Administrador",
-    manager: "Gestor",
+    manager: "Gestão",
     member: "Equipe",
     viewer: "Consulta"
   };
-  const profileFields = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at";
+  const profileFields = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at,password_reset_pending";
   const pageSize = 50;
   const photoTypes = ["image/jpeg", "image/png", "image/webp"];
   const status = '<p class="account-status" data-account-status role="status"></p>';
@@ -7292,7 +7350,7 @@ CV.PrivacyController={build:build,init:function(){
 
   function renderAccount(force = false) {
     const session = api.session;
-    const mode = !api.configured() ? "off" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
+    const mode = !api.configured() ? "off" : api.memberAccessPending ? "access" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
     const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
       session?.profile.role, api.invitationLocked, api.lastError]);
@@ -7376,23 +7434,30 @@ CV.PrivacyController={build:build,init:function(){
       return;
     }
 
-    if (mode === "password") {
+    if (mode === "password" || mode === "access") {
+      const managed = mode === "access";
       account.innerHTML = `<div class="card account-card"><h2>Definir senha</h2>
         <form class="account-stack">
+          ${managed && api.invitationLocked ? `<div class="fld"><label for="account-access-initial">Senha inicial</label>
+            <input id="account-access-initial" name="initial_password" type="password"
+              autocomplete="off" maxlength="72" required></div>` : ""}
           <div class="fld"><label for="account-new-password">Nova senha</label>
             <input id="account-new-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
           <div class="fld"><label for="account-confirm-password">Confirme a senha</label>
             <input id="account-confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
           <p class="mu">Use pelo menos 8 caracteres.</p>
-          <div class="account-actions"><button type="submit" class="btn">Salvar senha</button></div>
+          <div class="account-actions"><button type="submit" class="btn">Salvar senha</button>
+            ${managed ? '<button type="button" class="btn sc" data-dismiss-access>Voltar</button>' : ""}</div>
           ${status}
         </form></div>`;
       bindForm($("form", account), async (form) => {
         const data = new FormData(form);
         if (data.get("password") !== data.get("confirm")) throw new Error("As senhas devem ser iguais.");
-        await api.setPassword(data.get("password"));
+        if (managed) await api.completeMemberAccess(data.get("password"), data.get("initial_password"));
+        else await api.setPassword(data.get("password"));
         CV.Bus.emit("toast", "Senha definida.");
       });
+      if (managed) $("[data-dismiss-access]", account).onclick = () => api.dismissInvitation();
       setStatus(account, api.lastError || "", !!api.lastError);
       return;
     }
@@ -7445,20 +7510,17 @@ CV.PrivacyController={build:build,init:function(){
     if (!results) return;
     setStatus(results, "Carregando cadastros…");
     try {
-      const rows = await api.request(profileQuery({
-        order: "display_name.asc,id.asc",
-        limit: String(pageSize + 1),
-        offset: String(nextPage * pageSize)
-      }));
+      const rows = await api.memberDirectory(nextPage);
       if (request !== listRequest) return;
+      if (!rows.length && nextPage > 0) return loadProfiles(nextPage - 1, selectedId);
       page = nextPage;
       profiles = rows.slice(0, pageSize);
       const table = profiles.map((profile) => `<tr>
         <td><strong>${esc(profile.display_name)}</strong></td>
         <td>${esc(roles[profile.role])}</td>
-        <td>${profile.active ? "Ativo" : "Inativo"}</td>
+        <td>${profile.password_reset_pending ? "Redefinição pendente" : profile.active ? "Ativo" : "Inativo"}</td>
         <td><button type="button" class="btn sc" data-profile-id="${esc(profile.id)}"
-          aria-label="${adminId ? "Editar cadastro de " : "Editar aniversário de "}${esc(profile.display_name)}">Editar</button></td>
+          aria-label="Abrir cadastro de ${esc(profile.display_name)}">Abrir</button></td>
       </tr>`).join("");
       $(".account-profile-table", results).innerHTML = profiles.length ? `<div class="tw">
         <table><thead><tr><th scope="col">Pessoa</th><th scope="col">Acesso</th>
@@ -7482,7 +7544,7 @@ CV.PrivacyController={build:build,init:function(){
     const actor = adminId;
     if (original.id !== actor) {
       changes.role = form.elements.role.value;
-      changes.active = form.elements.active.checked;
+      if (!original.password_reset_pending) changes.active = form.elements.active.checked;
     }
     const file = form.elements.photo.files[0];
     const remove = form.elements.remove_photo?.checked;
@@ -7539,10 +7601,10 @@ CV.PrivacyController={build:build,init:function(){
     editor.hidden = false;
     if (!adminId) {
       const actor = editorKey;
-      editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Aniversário de ${esc(profile.display_name)}</h2>
+      editor.innerHTML = `<h2 id="account-editor-title" tabindex="-1">Cadastro de ${esc(profile.display_name)}</h2>
         <form>${birthdayFieldsHtml("edit-profile", profile)}
           <div class="account-actions">
-            <button type="submit" class="btn">Salvar aniversário</button>
+            <button type="submit" class="btn" ${profile.active ? "" : "disabled"}>Salvar aniversário</button>
             <button type="button" class="btn sc" data-close-profile>Fechar</button>
           </div>${status}
         </form>`;
@@ -7558,6 +7620,7 @@ CV.PrivacyController={build:build,init:function(){
         setStatus(editor, "Aniversário salvo.");
         await loadProfiles(page);
       });
+      bindMemberActions(editor, profile);
       bindCloseEditor(editor, profile.id);
       return;
     }
@@ -7566,7 +7629,7 @@ CV.PrivacyController={build:build,init:function(){
         ${profileFieldsHtml("edit-profile", profile)}
         <div class="account-stack">
           <label class="chk"><input type="checkbox" name="active" ${profile.active ? "checked" : ""}
-            ${profile.id === adminId ? "disabled" : ""}> Conta ativa</label>
+            ${profile.id === adminId || profile.password_reset_pending ? "disabled" : ""}> Conta ativa</label>
           <div class="account-photo">
             <div data-profile-photo class="account-avatar">${esc(profile.display_name.charAt(0).toUpperCase())}</div>
             <div class="fld"><label for="edit-profile-photo">Foto do perfil</label>
@@ -7593,6 +7656,7 @@ CV.PrivacyController={build:build,init:function(){
       }).catch(() => {});
     }
     bindForm($("form", editor), (form) => saveProfile(form, profile));
+    bindMemberActions(editor, profile);
     bindCloseEditor(editor, profile.id);
   }
 
@@ -7604,6 +7668,86 @@ CV.PrivacyController={build:build,init:function(){
         .find((button) => button.dataset.profileId === profileId)?.focus();
     };
     $("#account-editor-title", editor).focus();
+  }
+
+  async function copyLink(input) {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      return "Link copiado.";
+    } catch {
+      input.focus();
+      input.select();
+      return "O link está selecionado para você copiar.";
+    }
+  }
+
+  function bindMemberActions(editor, profile) {
+    const actor = api.session?.profile;
+    if (!actor || actor.id === profile.id ||
+      (actor.role !== "admin" && (actor.role !== "manager" || !["member", "viewer"].includes(profile.role)))) return;
+
+    editor.insertAdjacentHTML("beforeend", `<form class="account-member-actions">
+      <div class="account-actions">
+        <button type="submit" class="btn sc" value="copy" hidden>Copiar link</button>
+        <button type="submit" class="btn sc" value="reset" ${profile.active ? "" : "hidden"}>Resetar senha</button>
+        <button type="submit" class="btn sc account-delete" value="archive">Excluir cadastro</button>
+      </div>
+      <div class="account-invite-link" data-member-link hidden>
+        <div class="fld"><label for="member-access-link">Link de acesso</label>
+          <input id="member-access-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
+      </div>
+      ${status}
+    </form>`);
+    const form = $(".account-member-actions", editor);
+    const copy = $('button[value="copy"]', form);
+    const reset = $('button[value="reset"]', form);
+    const currentEditor = () => form.isConnected && selection === profile.id;
+    api.manageMember(profile.id, "status").then(state => {
+      if (!currentEditor() || form.hasAttribute("aria-busy")) return;
+      copy.hidden = !state.invite_pending && !state.reset_pending;
+      copy.textContent = state.reset_pending ? "Copiar link de redefinição" : "Copiar link de convite";
+    }).catch(error => {
+      if (currentEditor()) setStatus(form, error.message, true);
+    });
+
+    bindForm(form, async (_form, submitter) => {
+      const action = submitter?.value;
+      if (!action) return;
+      if (action === "archive" && !window.confirm(`Excluir o cadastro de ${profile.display_name}? O acesso será encerrado e o histórico será preservado.`)) return;
+      if (action === "reset" && !window.confirm(`Resetar a senha de ${profile.display_name}? O acesso será suspenso até a pessoa definir uma nova senha pelo link individual.`)) return;
+      const result = await api.manageMember(profile.id, action);
+      if (!currentEditor()) return;
+      if (action === "archive") {
+        selection = null;
+        editor.hidden = true;
+        editor.replaceChildren();
+        await loadProfiles(page);
+        setStatus($(".account-profiles", administration), "Cadastro excluído.");
+        $("[data-refresh]", administration).focus();
+        return;
+      }
+      const link = $("#member-access-link", form);
+      $("[data-member-link]", form).hidden = false;
+      link.value = result.url;
+      const message = await copyLink(link);
+      if (action === "reset") {
+        reset.hidden = true;
+        copy.hidden = false;
+        copy.textContent = "Copiar link de redefinição";
+        const active = $('input[name="active"]', editor);
+        if (active) {
+          active.checked = false;
+          active.disabled = true;
+        }
+        const saveBirthday = adminId ? null : $('form:not(.account-member-actions) button[type="submit"]', editor);
+        if (saveBirthday) saveBirthday.disabled = true;
+        await loadProfiles(page);
+        const updated = profiles.find(item => item.id === profile.id);
+        if (updated) Object.assign(profile, updated);
+        return "Redefinição iniciada. " + message;
+      }
+      return message;
+    });
   }
 
   function renderAdministration() {
@@ -7619,7 +7763,7 @@ CV.PrivacyController={build:build,init:function(){
     listRequest++;
     if (!id) {
       administration.innerHTML = '<div class="card"><h2>Administração</h2>' +
-        '<p class="sub">Entre com uma conta de gestor ou administrador para acessar os cadastros.</p>' +
+        '<p class="sub">Entre com um perfil de Gestão ou Administrador para acessar os cadastros.</p>' +
         '<a class="btn" href="#/conta">Ir para minha conta</a></div>';
       return;
     }
@@ -7634,7 +7778,7 @@ CV.PrivacyController={build:build,init:function(){
         <div data-initial-password hidden>
           <div class="fld"><label for="invite-initial-password">Senha inicial</label>
             <input id="invite-initial-password" name="initial_password" type="text" autocomplete="off"
-              value="${esc(CV.InviteLink.defaultPassword)}" minlength="8" maxlength="128" required disabled></div>
+              value="${esc(CV.InviteLink.defaultPassword)}" minlength="8" maxlength="72" required disabled></div>
           <p class="mu">A pessoa abre o link com a senha inicial e escolhe a própria senha no primeiro acesso.</p>
         </div>
         <div class="account-actions">
@@ -7646,7 +7790,7 @@ CV.PrivacyController={build:build,init:function(){
       <div class="account-invite-link" data-invite-result hidden>
         <div class="fld"><label for="invite-link">Link de convite</label>
           <input id="invite-link" type="text" readonly autocomplete="off" spellcheck="false"></div>
-        <p class="mu">Compartilhe em particular com a pessoa convidada. O link só pode ser usado uma vez.</p>
+        <p class="mu">Compartilhe em particular. O link fica disponível até a pessoa definir a senha pessoal.</p>
         <div class="account-actions"><button type="button" class="btn sc" data-copy-invite>Copiar link</button></div>
       </div>
     </details>` : "") + `
@@ -7687,16 +7831,7 @@ CV.PrivacyController={build:build,init:function(){
       sendEmail.disabled = use_initial_password.checked;
     }
     use_initial_password.onchange = syncInitialPassword;
-    $("[data-copy-invite]", result).onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(link.value);
-        setStatus(inviteForm, "Link copiado.");
-      } catch {
-        link.focus();
-        link.select();
-        setStatus(inviteForm, "O link está selecionado para você copiar.");
-      }
-    };
+    $("[data-copy-invite]", result).onclick = async () => setStatus(inviteForm, await copyLink(link));
 
     bindForm(inviteForm, async (form, submitter) => {
       const delivery = submitter?.value === "email" ? "email" : "link";

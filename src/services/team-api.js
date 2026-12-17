@@ -2,6 +2,7 @@
   "use strict";
 
   const inviteLink = CV.InviteLink;
+  const memberAccessToken = /^[0-9a-f]{64}$/;
   const BUCKET = "profile-photos";
   const REQUEST_TIMEOUT_MS = 12000;
   const PHOTO_LIMIT = 3 * 1024 * 1024;
@@ -136,6 +137,11 @@
   function callbackInfo() {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("acesso_convalor")) {
+      return { invitation: {
+        token: fragment.get("acesso_convalor"), locked: fragment.get("senha_inicial") === "1", managed: true
+      } };
+    }
     if (fragment.has("convite_senha")) {
       return { invitation: { token: fragment.get("convite_senha"), locked: true } };
     }
@@ -150,7 +156,8 @@
   }
 
   function loadInvitation(next) {
-    const valid = next.locked ? inviteLink.validProtectedToken(next.token) : inviteLink.validToken(next.token);
+    const valid = next.managed ? memberAccessToken.test(next.token)
+      : next.locked ? inviteLink.validProtectedToken(next.token) : inviteLink.validToken(next.token);
     invitation = valid ? next : null;
     finishCallback();
     return invitation ? null : "Este link de convite é inválido.";
@@ -317,11 +324,32 @@
     }
   }
 
+  async function invokeAccount(body) {
+    const { data, error } = await client.functions.invoke("invite-member", { body });
+    if (!error) return data;
+    const response = error.context;
+    const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
+    const status = response?.status;
+    const message = status >= 400 && status < 500 && typeof payload?.error === "string"
+      ? payload.error : "Não foi possível concluir a ação do cadastro. Tente novamente.";
+    throw problem(message, status, payload?.code);
+  }
+
+  function accessUrl(data) {
+    if (!memberAccessToken.test(data?.token)) throw problem("O link de acesso recebido é inválido.", 502);
+    const link = new URL(api.redirectUrl());
+    const params = new URLSearchParams({ acesso_convalor: data.token });
+    if (data.initial_password_required) params.set("senha_inicial", "1");
+    link.hash = params.toString();
+    return link.href;
+  }
+
   const api = {
     session: null,
     recoveryPending: false,
     get invitationPending() { return !!invitation; },
     get invitationLocked() { return !!invitation?.locked; },
+    get memberAccessPending() { return !!invitation?.managed; },
     lastError: null,
     configured: () => !!config && typeof window.supabase?.createClient === "function",
     start() {
@@ -356,6 +384,7 @@
       const activeClient = await requireClient();
       const pending = invitation;
       if (!pending) throw problem("Abra o link de convite para continuar.", 400);
+      if (pending.managed) throw problem("Defina sua senha pessoal para concluir o acesso.", 400);
       const token = pending.locked ? await inviteLink.unlock(pending.token, password) : pending.token;
       if (invitation !== pending) throw problem("Abra o link de convite para continuar.", 400);
       const { data, error } = await activeClient.auth.verifyOtp({ type: "invite", token_hash: token });
@@ -366,6 +395,21 @@
       setPending(data.session.user.id);
       const session = await loadProfile(data.session);
       if (!session) throw problem(api.lastError || "Não foi possível confirmar seu acesso.", 403);
+    },
+    async completeMemberAccess(password, initial) {
+      await requireClient();
+      const pending = invitation;
+      if (!pending?.managed) throw problem("Abra o link de acesso para continuar.", 400);
+      const access = await invokeAccount({
+        action: "complete", token: pending.token, password, initial_password: initial
+      });
+      if (invitation !== pending) return;
+      invitation = null;
+      try {
+        await api.signIn(access.email, password);
+      } catch {
+        publish(null, "Senha definida. Entre com seu e-mail e sua nova senha.");
+      }
     },
     dismissInvitation() {
       invitation = null;
@@ -427,29 +471,33 @@
     rpc(name, body) {
       return api.request("rpc/" + name, { method: "POST", body });
     },
+    async memberDirectory(page) {
+      await checkedSession();
+      const data = await invokeAccount({ action: "directory", page });
+      return data.profiles;
+    },
+    async manageMember(userId, action) {
+      await checkedSession();
+      const data = await invokeAccount({ action, user_id: userId });
+      return action === "copy" || action === "reset" ? { url: accessUrl(data) } : data;
+    },
     async invite(body, password = "") {
       await requireAdmin();
-      if (password && (!inviteLink.validPassword(password) || !window.crypto.subtle)) {
-        throw problem("Use uma senha inicial de 8 a 128 caracteres e abra o painel em um endereço seguro.", 400);
+      if (password && (password.length < 8 || new TextEncoder().encode(password).byteLength > 72)) {
+        throw problem("Use uma senha inicial com pelo menos 8 caracteres e até 72 bytes.", 400);
       }
-      const { data, error } = await client.functions.invoke("invite-member", { body });
-      if (!error) {
-        if (body.delivery !== "link") return data;
-        if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
-        const link = new URL(api.redirectUrl());
-        const params = password
-          ? { convite_senha: await inviteLink.protect(data.token_hash, password) }
-          : { convite_convalor: data.token_hash };
-        link.hash = new URLSearchParams(params).toString();
-        return { display_name: data.display_name, url: link.href };
-      }
-      const response = error.context;
-      const payload = typeof response?.json === "function" ? await response.json().catch(() => null) : null;
-      const status = response?.status;
-      const message = status >= 400 && status < 500 && typeof payload?.error === "string"
-        ? payload.error
-        : "Não foi possível concluir o convite. Tente novamente.";
-      throw problem(message, status, payload?.code);
+      if (body.delivery !== "link") return invokeAccount(body);
+      const data = await invokeAccount({
+        ...body, managed_link: true, initial_password: password || null
+      });
+      if (data?.token) return { display_name: body.display_name, url: accessUrl(data) };
+      if (!inviteLink.validToken(data?.token_hash)) throw problem("Não foi possível gerar um link de convite válido.", 502);
+      const link = new URL(api.redirectUrl());
+      const params = password
+        ? { convite_senha: await inviteLink.protect(data.token_hash, password) }
+        : { convite_convalor: data.token_hash };
+      link.hash = new URLSearchParams(params).toString();
+      return { display_name: data.display_name, url: link.href };
     },
     async uploadPhoto(profileId, file) {
       await requireAdmin();

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
+import { accountAction, completeAccess, manageAccess, validPassword } from "./account-access.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,6 +11,29 @@ function json(body: object, status: number) {
   return Response.json(body, { status, headers: { ...corsHeaders, "Cache-Control": "no-store" } });
 }
 
+async function readBody(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const buffer = new Uint8Array(4096);
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, length)));
+      if (length + value.byteLength > buffer.byteLength) {
+        await reader.cancel();
+        return null;
+      }
+      buffer.set(value, length);
+      length += value.byteLength;
+    }
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function readInvitation(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const body = input as Record<string, unknown>;
@@ -17,9 +41,12 @@ function readInvitation(input: unknown) {
   const name = typeof body.display_name === "string" ? body.display_name.trim() : "";
   const role = typeof body.role === "string" ? body.role : "";
   const delivery = body.delivery ?? "email";
+  const managedLink = body.managed_link === true && delivery === "link";
+  const initialPassword = managedLink ? body.initial_password ?? null : null;
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || !name || name.length > 100 || !["admin", "manager", "member", "viewer"].includes(role)
-    || (delivery !== "email" && delivery !== "link")) {
+    || (delivery !== "email" && delivery !== "link")
+    || (initialPassword !== null && !validPassword(initialPassword))) {
     return null;
   }
 
@@ -32,15 +59,17 @@ function readInvitation(input: unknown) {
       return null;
     }
   }
-  return { email, name, role, month, day, delivery };
+  return { email, name, role, month, day, delivery, managedLink, initialPassword };
 }
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "Método inválido." }, 405);
 
-  const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!token) return json({ error: "Entre para continuar." }, 401);
+  const input = await readBody(request);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return json({ error: "Confira os dados enviados." }, 400);
+  }
   const projectUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!projectUrl || !serviceKey) return json({ error: "Convites indisponíveis neste ambiente." }, 503);
@@ -48,11 +77,15 @@ Deno.serve(async (request: Request) => {
   const service = createClient(projectUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  if (input.action === "complete") return completeAccess(service, input, json);
+  const token = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) return json({ error: "Entre para continuar." }, 401);
   const { data: identity, error: identityError } = await service.auth.getUser(token);
   if (identityError || !identity.user) return json({ error: "Sua sessão é inválida ou expirou." }, 401);
+  if (input.action) return accountAction(service, identity.user.id, input, json);
 
-  const invitation = readInvitation(await request.json().catch(() => null));
-  if (!invitation) return json({ error: "Confira o nome, o e-mail, o nível de acesso e o aniversário." }, 400);
+  const invitation = readInvitation(input);
+  if (!invitation) return json({ error: "Confira o cadastro e a senha inicial, que deve ter de 8 caracteres a 72 bytes." }, 400);
 
   const target = { p_admin_id: identity.user.id, p_email: invitation.email };
   const { data: reservation, error: reservationError } = await service.rpc("reserve_member_invite", {
@@ -77,6 +110,10 @@ Deno.serve(async (request: Request) => {
     }
     if (!pendingId) return json({ error: "Já existe uma conta ou um convite para este e-mail." }, 409);
   } else if (reservationError || !reservation) return json({ error: "Não foi possível reservar o convite." }, 503);
+
+  if (pendingId && invitation.managedLink) {
+    return manageAccess(service, identity.user.id, pendingId, "copy", invitation.initialPassword, json);
+  }
 
   const redirectTo = Deno.env.get("CONVALOR_REDIRECT_URL") || undefined;
   const options = {
@@ -117,6 +154,9 @@ Deno.serve(async (request: Request) => {
     const { data: profile, error } = await service.from("profiles").select("display_name,active")
       .eq("id", result.user.id).single();
     if (error || !profile?.active) return json({ error: "Não foi possível confirmar o cadastro do convite." }, 502);
+    if (invitation.managedLink) {
+      return manageAccess(service, identity.user.id, result.user.id, "copy", invitation.initialPassword, json);
+    }
     return json({ display_name: profile.display_name, token_hash: token }, 201);
   }
 
