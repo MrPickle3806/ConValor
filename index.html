@@ -196,6 +196,28 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   color: var(--rd);
 }
 
+#birthday-self .fg {
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2fr);
+  max-width: 24rem;
+  gap: 12px;
+}
+
+#birthday-self :is(input, select) {
+  min-width: 0;
+}
+
+#v-birthdays button:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+@media (max-width: 360px) {
+  #birthday-self .team-actions button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}
+
 .team-birthday-greeting {
   display: grid;
   gap: 18px;
@@ -541,6 +563,33 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 .account-card {
   max-width: 440px;
 }
+[data-own-photo] {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--bo);
+}
+[data-own-photo] [hidden] {
+  display: none;
+}
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.account-identity .account-avatar {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  font-size: 22px;
+}
+.account-identity p {
+  margin: 0;
+  color: var(--mu);
+  font-size: 13px;
+}
+#account-photo-note {
+  margin: 10px 0 0;
+}
 .account-stack {
   display: grid;
   gap: 12px;
@@ -610,6 +659,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 }
 .account-avatar {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 56px;
   height: 56px;
   place-items: center;
@@ -2744,7 +2794,7 @@ SOFTWARE.
   const REQUEST_TIMEOUT_MS = 12000;
   const PHOTO_LIMIT = 3 * 1024 * 1024;
   const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-  const PROFILE_FIELDS = "id,display_name,role,birthday_month,birthday_day,photo_path,active";
+  const PROFILE_FIELDS = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at";
   const CALLBACK_FIELDS = [
     "access_token", "refresh_token", "token_type", "expires_in", "expires_at",
     "provider_token", "provider_refresh_token", "error", "error_code", "error_description", "type"
@@ -3061,6 +3111,13 @@ SOFTWARE.
     }
   }
 
+  async function requirePhotoAccess(profileId) {
+    const session = await checkedSession();
+    if (session.user.id !== profileId && api.session.profile.role !== "admin") {
+      throw problem("Você só pode alterar a própria foto.", 403);
+    }
+  }
+
   async function invokeAccount(body) {
     const { data, error } = await client.functions.invoke("invite-member", { body });
     if (!error) return data;
@@ -3236,10 +3293,45 @@ SOFTWARE.
       link.hash = new URLSearchParams(params).toString();
       return { display_name: data.display_name, url: link.href };
     },
+    async saveOwnPhoto(file, expectedUpdatedAt) {
+      const { user } = await checkedSession();
+      const profile = api.session.profile;
+      const conflict = () => problem("Seu cadastro mudou. Atualize os dados e tente novamente.", 409, "40001");
+      if (!expectedUpdatedAt || profile.updated_at !== expectedUpdatedAt) throw conflict();
+      const previous = profile.photo_path;
+      const path = file === null ? null : await api.uploadPhoto(user.id, file);
+      let updatedAt;
+      try {
+        const current = await checkedSession();
+        if (current.user.id !== user.id) throw problem("Sua sessão mudou. Entre novamente.", 401);
+        updatedAt = await rest("rpc/save_own_profile_photo", current.access_token, {
+          method: "POST", body: { p_photo_path: path, p_expected_updated_at: expectedUpdatedAt }
+        });
+        if (!updatedAt) throw conflict();
+      } catch (error) {
+        // A resposta pode se perder depois da gravação. Nunca remova a foto em uso.
+        if (path && api.session?.user.id === user.id) {
+          try {
+            const [saved] = await api.request("profiles?select=photo_path&id=eq." + encodeURIComponent(user.id));
+            if (saved && saved.photo_path !== path) await api.removePhoto(path);
+          } catch { /* Preserve o arquivo se o estado do perfil for incerto. */ }
+        }
+        throw error;
+      }
+      const saved = { photo_path: path, updated_at: updatedAt };
+      if (api.session?.user.id !== user.id) throw problem("Sua sessão mudou. Entre novamente.", 401);
+      Object.assign(api.session.profile, saved);
+      let cleanupFailed = false;
+      if (previous && previous !== path) {
+        try { await api.removePhoto(previous); }
+        catch { cleanupFailed = true; }
+      }
+      return { ...saved, cleanupFailed };
+    },
     async uploadPhoto(profileId, file) {
-      await requireAdmin();
-      const extension = PHOTO_TYPES[file?.type];
-      if (!extension || file.size < 1 || file.size > PHOTO_LIMIT) {
+      await requirePhotoAccess(profileId);
+      const extension = Object.hasOwn(PHOTO_TYPES, file?.type) && PHOTO_TYPES[file.type];
+      if (!extension || !Number.isInteger(file.size) || file.size < 1 || file.size > PHOTO_LIMIT) {
         throw problem("Selecione uma foto JPEG, PNG ou WebP de até 3 MB.", 400);
       }
       const path = profileId + "/" + window.crypto.randomUUID() + "." + extension;
@@ -3251,9 +3343,9 @@ SOFTWARE.
     },
     async removePhoto(path) {
       if (!path) return;
-      await requireAdmin();
-      const { error } = await client.storage.from(BUCKET).remove([path]);
-      if (error) throw problem("Não foi possível remover a foto.", Number(error.statusCode));
+      await requirePhotoAccess(path.split("/")[0]);
+      const { data, error } = await client.storage.from(BUCKET).remove([path]);
+      if (error || !data?.length) throw problem("Não foi possível remover a foto.", Number(error?.statusCode || 404));
     },
     async signedPhoto(path) {
       if (!path) return null;
@@ -6118,7 +6210,7 @@ CV.PrivacyController={build:build,init:function(){
   }
 
   function people(includeBirthdays = false) {
-    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path" : "";
+    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path,updated_at" : "";
     return list("profiles?select=id,display_name" + fields + "&active=eq.true&order=display_name.asc,id.asc");
   }
 
@@ -6361,19 +6453,127 @@ CV.PrivacyController={build:build,init:function(){
 
   function birthdaysShell() {
     const section = sections.birthdays;
-    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
+    section.innerHTML = '<div class="chips" role="tablist" aria-label="Aniversários">' +
+      '<button class="chip on" type="button" role="tab" id="birthday-calendar-tab" aria-selected="true" aria-controls="birthday-calendar">Calendário</button>' +
+      '<button class="chip" type="button" role="tab" id="birthday-self-tab" aria-selected="false" aria-controls="birthday-self" tabindex="-1" disabled>Meu aniversário</button></div>' +
+      '<div id="birthday-calendar" role="tabpanel" aria-labelledby="birthday-calendar-tab">' +
+      '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
       '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
       '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
       '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
       '<div class="card" data-birthday-days hidden></div>' +
-      '<div class="card team-birthday-greeting" data-birthday-greeting role="status" hidden></div>';
-    $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
+      '<div class="card team-birthday-greeting" data-birthday-greeting role="status" hidden></div></div>' +
+      '<div class="card" id="birthday-self" role="tabpanel" aria-labelledby="birthday-self-tab" hidden>' +
+      '<h2>Quando é o seu aniversário?</h2><p class="sub">A equipe verá o dia e o mês no calendário.</p>' +
+      '<form><div class="fg"><div class="fld"><label for="birthday-self-day">Dia</label>' +
+      '<input id="birthday-self-day" name="birthday_day" type="number" inputmode="numeric" min="1" max="31" required></div>' +
+      '<div class="fld"><label for="birthday-self-month">Mês</label><select id="birthday-self-month" name="birthday_month" required>' +
+      '<option value="">Selecione</option>' + months.map((name, month) =>
+        '<option value="' + (month + 1) + '">' + CV.U.cap(name) + '</option>').join("") +
+      '</select></div></div><div class="team-actions"><button class="btn" type="submit">Salvar aniversário</button>' +
+      '<button class="ib" type="button" data-birthday-cancel>Cancelar</button></div>' +
+      '<p class="team-status" data-team-status role="status" hidden></p></form></div>';
+    const form = $("#birthday-self form", section);
+    const tabs = $$('[role="tab"]', section);
+    tabs.forEach(tab => {
+      tab.onclick = () => {
+        if (tab.getAttribute("aria-selected") !== "true") showBirthdayTab(tab);
+      };
+      tab.onkeydown = event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find(item => item !== tab);
+        next.click();
+      };
+    });
+    form.onsubmit = event => {
+      event.preventDefault();
+      saveOwnBirthday(form);
+    };
+    $("[data-birthday-cancel]", section).onclick = () => showBirthdayTab(tabs[0]);
+    $("[data-birthday-refresh]", section).onclick = () => refreshBirthdays();
     $("[data-birthday-months]", section).onclick = event => {
       const button = event.target.closest("[data-month]");
       if (!button) return;
       birthdays.month = Number(button.dataset.month);
       renderBirthdayDays();
     };
+  }
+
+  function ownBirthday() {
+    const id = api.session?.user?.id;
+    return id && id === profile()?.id ? birthdays.people.find(person => person.id === id) : null;
+  }
+
+  function showBirthdayTab(tab, focus = true) {
+    const section = sections.birthdays;
+    const form = $("#birthday-self form", section);
+    if (tab.disabled || form.hasAttribute("aria-busy")) return;
+    for (const item of $$('[role="tab"]', section)) {
+      const selected = item === tab;
+      item.classList.toggle("on", selected);
+      item.setAttribute("aria-selected", String(selected));
+      item.tabIndex = selected ? 0 : -1;
+      $("#" + item.getAttribute("aria-controls"), section).hidden = !selected;
+    }
+    if (focus) tab.focus();
+    const person = ownBirthday();
+    form.elements.birthday_day.value = person?.birthday_day ?? "";
+    form.elements.birthday_month.value = person?.birthday_month ?? "";
+    status(form, "");
+  }
+
+  async function saveOwnBirthday(form) {
+    const person = ownBirthday();
+    if (!person?.updated_at || !form.isConnected || form.parentElement.hidden || form.hasAttribute("aria-busy")) return;
+    const day = Number(form.elements.birthday_day.value);
+    const month = Number(form.elements.birthday_month.value);
+    if (!Number.isInteger(month) || month < 1 || month > 12 ||
+      !Number.isInteger(day) || day < 1 || day > daysInMonth(2000, month - 1)) {
+      status(form, "Confira o dia e o mês do seu aniversário.", true);
+      form.elements.birthday_day.focus();
+      return;
+    }
+    const current = generation;
+    const version = profile().updated_at;
+    form.setAttribute("aria-busy", "true");
+    for (const control of form.elements) control.disabled = true;
+    status(form, "Salvando aniversário…");
+    let updatedAt;
+    try {
+      updatedAt = await api.rpc("save_profile_birthday", {
+        p_user_id: person.id, p_birthday_day: day, p_birthday_month: month, p_expected_updated_at: person.updated_at
+      });
+    } catch (_) {
+      if (current === generation) status(form, "Não foi possível salvar o aniversário. Tente novamente.", true);
+      return;
+    } finally {
+      form.removeAttribute("aria-busy");
+      for (const control of form.elements) control.disabled = false;
+    }
+    if (current !== generation || person !== ownBirthday()) return;
+    const section = sections.birthdays;
+    showBirthdayTab($("#birthday-calendar-tab", section), activeRoute === "birthdays");
+    if (!updatedAt) {
+      refreshBirthdays("Seu cadastro mudou em outra sessão. Confira a data atual em Meu aniversário e tente novamente.");
+      return;
+    }
+    const changes = { birthday_day: day, birthday_month: month, updated_at: updatedAt };
+    Object.assign(person, changes);
+    if (profile().updated_at === version) Object.assign(profile(), changes, { photo_path: person.photo_path });
+    birthdays.month = month - 1;
+    renderBirthdayCalendar(section);
+    status(section, "Aniversário salvo.");
+    if (activeRoute === "birthdays") {
+      const selectedMonth = $('[data-month][aria-pressed="true"]', section);
+      const selectedDay = $$(".team-day", section)[day - 1];
+      for (const item of [selectedMonth, selectedDay]) {
+        if (!item || item.classList.contains("team-leap-day")) continue;
+        const strip = item.parentElement;
+        const left = item.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+        strip.scrollLeft += left - (strip.clientWidth - item.offsetWidth) / 2;
+      }
+    }
   }
 
   function birthdaysForMonth(month) {
@@ -6449,8 +6649,12 @@ CV.PrivacyController={build:build,init:function(){
     loadPhotos(panel);
   }
 
-  async function refreshBirthdays() {
+  async function refreshBirthdays(conflictMessage = "") {
     const section = sections.birthdays;
+    if ($("#birthday-self form", section).hasAttribute("aria-busy")) return;
+    showBirthdayTab($("#birthday-calendar-tab", section), false);
+    const editor = $("#birthday-self-tab", section);
+    editor.disabled = true;
     const load = ++birthdays.load;
     const current = generation;
     try {
@@ -6458,23 +6662,28 @@ CV.PrivacyController={build:build,init:function(){
       if (current !== generation || load !== birthdays.load) return;
       birthdays.people = staff;
       birthdays.photos.clear();
-      $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
-      renderBirthdayGreeting(section);
-      const strip = $("[data-birthday-months]", section);
-      strip.innerHTML = months.map((name, month) => {
-        const matches = birthdaysForMonth(month);
-        const count = matches.length;
-        return '<button type="button" class="team-month" data-month="' + month +
-          '" aria-pressed="false" aria-label="' + name + ", " + count + (count === 1 ? " aniversário" : " aniversários") +
-          '"><span>' + CV.U.cap(name) + '</span><span class="team-month-photos">' +
-          matches.map(avatar).join("") + "</span></button>";
-      }).join("");
-      loadPhotos(strip);
-      renderBirthdayDays();
-      status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
+      editor.disabled = !ownBirthday()?.updated_at;
+      renderBirthdayCalendar(section);
+      status(section, conflictMessage || (staff.length ? "" : "Nenhuma pessoa cadastrada na equipe."), !!conflictMessage);
     } catch (_) {
       if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");
     }
+  }
+
+  function renderBirthdayCalendar(section) {
+    $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
+    renderBirthdayGreeting(section);
+    const strip = $("[data-birthday-months]", section);
+    strip.innerHTML = months.map((name, month) => {
+      const matches = birthdaysForMonth(month);
+      const count = matches.length;
+      return '<button type="button" class="team-month" data-month="' + month +
+        '" aria-pressed="false" aria-label="' + name + ", " + count + (count === 1 ? " aniversário" : " aniversários") +
+        '"><span>' + CV.U.cap(name) + '</span><span class="team-month-photos">' +
+        matches.map(avatar).join("") + "</span></button>";
+    }).join("");
+    loadPhotos(strip);
+    renderBirthdayDays();
   }
 
   function dateKey(year, month, day) {
@@ -7348,12 +7557,132 @@ CV.PrivacyController={build:build,init:function(){
     });
   }
 
+  function validPhoto(file) {
+    return photoTypes.includes(file.type) && file.size > 0 && file.size <= 3 * 1024 * 1024;
+  }
+
+  function bindOwnPhoto(profile) {
+    const form = $("[data-own-photo]", account);
+    const avatar = $(".account-avatar", form);
+    const input = form.elements.photo;
+    const choose = $("[data-choose-photo]", form);
+    const remove = $("[data-remove-photo]", form);
+    const save = $("[data-save-photo]", form);
+    const cancel = $("[data-cancel-photo]", form);
+    const current = () => form.isConnected && api.session?.user.id === profile.id;
+    const initials = profile.display_name.trim().split(/\s+/).slice(0, 2)
+      .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase("pt-BR");
+    let path = profile.photo_path;
+    let savedImage = null;
+    let draft = null;
+
+    function showSaved() {
+      draft = null;
+      input.value = "";
+      avatar.replaceChildren(savedImage || initials);
+      choose.textContent = path ? "Trocar foto" : "Adicionar foto";
+      choose.hidden = false;
+      remove.hidden = !path;
+      save.hidden = cancel.hidden = true;
+    }
+
+    async function loadSaved(original) {
+      try {
+        const url = await api.signedPhoto(original);
+        if (!url) throw new Error();
+        const image = new Image();
+        image.alt = "Minha foto de perfil";
+        image.referrerPolicy = "no-referrer";
+        image.src = url;
+        await image.decode();
+        if (!current() || original !== path) return;
+        savedImage = image;
+        if (!draft) avatar.replaceChildren(image);
+      } catch {
+        if (current() && original === path && !draft && !form.hasAttribute("aria-busy")) {
+          setStatus(form, "Não foi possível exibir sua foto atual.", true);
+        }
+      }
+    }
+
+    showSaved();
+    if (path) loadSaved(path);
+    choose.onclick = () => input.click();
+    cancel.onclick = () => {
+      showSaved();
+      setStatus(form, "");
+      choose.focus();
+    };
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file || !current()) return;
+      if (!validPhoto(file)) {
+        input.value = "";
+        setStatus(form, "Selecione uma foto JPEG, PNG ou WebP de até 3 MB.", true);
+        return;
+      }
+      choose.disabled = remove.disabled = true;
+      let url;
+      try {
+        url = URL.createObjectURL(file);
+        const image = new Image();
+        image.alt = "Prévia da nova foto";
+        image.src = url;
+        await image.decode();
+        if (!current()) return;
+        draft = { file, image };
+        avatar.replaceChildren(image);
+        choose.hidden = remove.hidden = true;
+        save.hidden = cancel.hidden = false;
+        setStatus(form, "Confira a prévia antes de salvar.");
+        save.focus();
+      } catch {
+        input.value = "";
+        setStatus(form, "Não foi possível abrir esta imagem. Escolha outra foto.", true);
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+        choose.disabled = remove.disabled = false;
+      }
+    };
+    bindForm(form, async (_form, button) => {
+      if (!current()) return;
+      const removing = button === remove;
+      if (removing) {
+        if (!path || draft || !window.confirm("Remover sua foto de perfil?")) return;
+      } else if (!draft) return;
+      let result;
+      try {
+        result = await api.saveOwnPhoto(removing ? null : draft.file, api.session.profile.updated_at);
+      } catch (error) {
+        if (!current() || error.status !== 409) throw error;
+        await api.reloadProfile();
+        if (api.session?.user.id !== profile.id) return;
+        if (current()) renderAccount(true);
+        const updated = $("[data-own-photo]", account);
+        if (updated) setStatus(updated, "Seu perfil mudou. Confira a foto atual e tente novamente.", true);
+        return;
+      }
+      if (!current()) return;
+      path = result.photo_path;
+      accountKey = viewKey("connected", api.session);
+      savedImage = draft?.image || null;
+      if (savedImage) savedImage.alt = "Minha foto de perfil";
+      showSaved();
+      const message = removing ? "Foto removida." : "Foto salva.";
+      return result.cleanupFailed ? message + " A foto anterior permanece no armazenamento." : message;
+    });
+  }
+
+  function viewKey(mode, session) {
+    return JSON.stringify([mode, session?.user.id, session?.profile.display_name,
+      session?.profile.role, session?.profile.photo_path, api.invitationLocked, api.lastError]);
+  }
+
   function renderAccount(force = false) {
     const session = api.session;
     const mode = !api.configured() ? "off" : api.memberAccessPending ? "access" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
-    const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
-      session?.profile.role, api.invitationLocked, api.lastError]);
+    const key = viewKey(mode, session);
     if (!force && accountKey === key) return;
     accountKey = key;
 
@@ -7384,8 +7713,23 @@ CV.PrivacyController={build:build,init:function(){
       resetMode = false;
       resetEmail = "";
       account.innerHTML = `<div class="card account-card">
-        <h2>${esc(session.profile.display_name)}</h2>
-        <p class="sub"><span>${esc(session.user.email)}</span> · ${esc(roles[session.profile.role])}</p>
+        <form data-own-photo aria-label="Foto do perfil">
+          <div class="account-identity">
+            <div class="account-avatar"></div>
+            <div><h2>${esc(session.profile.display_name)}</h2>
+              <p>${esc(session.user.email)}</p><p>${esc(roles[session.profile.role])}</p>
+            </div>
+          </div>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="Foto do perfil" hidden>
+          <div class="account-actions">
+            <button type="button" class="btn" data-choose-photo aria-describedby="account-photo-note">Adicionar foto</button>
+            <button type="submit" class="btn sc" data-remove-photo hidden>Remover foto</button>
+            <button type="submit" class="btn" data-save-photo hidden>Salvar foto</button>
+            <button type="button" class="btn sc" data-cancel-photo hidden>Cancelar</button>
+          </div>
+          <p id="account-photo-note" class="mu">JPEG, PNG ou WebP de até 3 MB. A equipe verá a foto em Aniversários.</p>
+          ${status}
+        </form>
         <form data-sign-out>
           <div class="account-actions">
             <button type="submit" class="btn sc">Sair da conta</button>
@@ -7409,6 +7753,7 @@ CV.PrivacyController={build:build,init:function(){
           ${status}
         </form>
       </div>`;
+      bindOwnPhoto(session.profile);
       const signOut = $("[data-sign-out]", account);
       const toggle = $("[data-change-password]", account);
       const change = $("#account-change-password", account);
@@ -7549,7 +7894,7 @@ CV.PrivacyController={build:build,init:function(){
     const file = form.elements.photo.files[0];
     const remove = form.elements.remove_photo?.checked;
     if (file && remove) throw new Error("Escolha uma ação para a foto.");
-    if (file && (!photoTypes.includes(file.type) || file.size > 3 * 1024 * 1024 || file.size === 0)) {
+    if (file && !validPhoto(file)) {
       throw new Error("Selecione um arquivo JPEG, PNG ou WebP de até 3 MB.");
     }
     if (file) changes.photo_path = await api.uploadPhoto(original.id, file);

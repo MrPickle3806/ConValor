@@ -14,7 +14,7 @@ const otp = "proof_of_test_invitation_00000000000000000";
 const currentPassword = "Current-test-password";
 const newPassword = "Personal-test-password";
 
-async function account(t, { role = "member", hash = "", signedIn = true, action, invite } = {}) {
+async function account(t, { role = "member", hash = "", signedIn = true, action, invite, storage } = {}) {
   const { window } = new JSDOM(`<meta name="convalor-supabase-url" content="https://project.example.invalid">
     <meta name="convalor-supabase-key" content="sb_publishable_test">
     <section id="v-account"></section><section id="v-administration" hidden></section>`,
@@ -59,7 +59,7 @@ async function account(t, { role = "member", hash = "", signedIn = true, action,
         calls.updates.push(attributes);
         return { data: { user } };
       }
-    }, functions: {
+    }, storage, functions: {
       async invoke(name, options) {
         calls.invites.push({ name, body: options.body });
         if (options.body.action === "directory" && !action) return { data: { profiles: [] } };
@@ -108,6 +108,180 @@ test("Minha conta confirma a senha atual no Auth antes de alterar a senha", asyn
   assert.equal(calls.signOuts[0].scope, "local");
   assert.equal(form.elements.current_password.value, "");
   assert.equal(form.hidden, true);
+});
+
+test("a API envia a foto na pasta da sessão e só limpa o arquivo anterior após salvar", async t => {
+  const operations = [];
+  const storage = { from(bucket) {
+    assert.equal(bucket, "profile-photos");
+    return {
+      async upload(path, _file, options) {
+        assert.equal(options.upsert, false);
+        operations.push(["upload", path]);
+        return {};
+      },
+      async remove([path]) {
+        operations.push(["remove", path]);
+        return { data: [{ name: path }] };
+      }
+    };
+  } };
+  const { window } = await account(t, { role: "viewer", storage });
+  const api = window.CV.TeamApi;
+  const profile = api.session.profile;
+  Object.assign(profile, { updated_at: "v1", photo_path: "person/old.jpg" });
+  window.fetch = async (url, options) => {
+    assert.match(url, /\/rpc\/save_own_profile_photo$/);
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(), ["p_expected_updated_at", "p_photo_path"]);
+    assert.equal(body.p_expected_updated_at, profile.updated_at);
+    operations.push(["save", body.p_photo_path]);
+    return Response.json(body.p_photo_path ? "v2" : "v3");
+  };
+  const file = new window.File(["png"], "personal-information.png", { type: "image/png" });
+  await assert.rejects(api.uploadPhoto("other", file), { status: 403 });
+  await assert.rejects(api.removePhoto("other/img.png"), { status: 403 });
+  await assert.rejects(api.saveOwnPhoto(file, "stale"), { status: 409 });
+  assert.equal(operations.length, 0);
+  const saved = await api.saveOwnPhoto(file, "v1");
+  assert.match(saved.photo_path, /^person\/[\da-f-]{36}\.png$/);
+  assert.equal(profile.photo_path, saved.photo_path);
+  assert.equal(profile.updated_at, "v2");
+  await api.saveOwnPhoto(null, "v2");
+  assert.equal(profile.photo_path, null);
+  assert.deepEqual(operations, [
+    ["upload", saved.photo_path], ["save", saved.photo_path], ["remove", "person/old.jpg"],
+    ["save", null], ["remove", saved.photo_path]
+  ]);
+});
+
+test("falha na resposta da foto preserva o arquivo em uso e limpa somente uploads descartados", async t => {
+  let path;
+  const removed = [];
+  const { window } = await account(t, { storage: { from: () => ({
+    async upload(newPath) { path = newPath; return {}; },
+    async remove([name]) { removed.push(name); return { data: [{ name }] }; }
+  }) } });
+  const api = window.CV.TeamApi;
+  api.session.profile.updated_at = "v1";
+  const file = new window.File(["png"], "photo.png", { type: "image/png" });
+  window.fetch = async (_url, options) => {
+    if (options.method === "POST") throw new Error("Sem conexão");
+    return Response.json([{ photo_path: path }]);
+  };
+  await assert.rejects(api.saveOwnPhoto(file, "v1"), { status: 503 });
+  assert.deepEqual(removed, []);
+  window.fetch = async (_url, options) => Response.json(options.method === "POST" ? null : [{ photo_path: "person/peer.png" }]);
+  await assert.rejects(api.saveOwnPhoto(file, "v1"), { status: 409 });
+  assert.deepEqual(removed, [path]);
+});
+
+function photoPicker({ window, find }) {
+  const api = window.CV.TeamApi;
+  const revoked = [];
+  window.URL.createObjectURL = file => "blob:" + file.name;
+  window.URL.revokeObjectURL = url => revoked.push(url);
+  window.HTMLImageElement.prototype.decode = async function () {
+    if (this.src === "blob:broken.png") throw new Error("Corrompido");
+  };
+  function select(name, type = "image/png", size = 16) {
+    const file = new window.File([new Uint8Array(size)], name, { type });
+    const input = find("[data-own-photo] input");
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    input.dispatchEvent(new window.Event("change"));
+    return file;
+  }
+  return { api, select, revoked, feedback: () => find("[data-own-photo] [role=status]").textContent };
+}
+
+test("Minha conta mostra a prévia, permite cancelar, salvar, trocar e remover a própria foto", async t => {
+  const page = await account(t);
+  const { find, window } = page;
+  const { api, select, revoked, feedback } = photoPicker(page);
+  const calls = [];
+  api.session.profile.updated_at = "v0";
+  api.saveOwnPhoto = async (file, version) => {
+    calls.push([file, version]);
+    const result = { photo_path: file ? "person/" + file.name : null, updated_at: "v" + calls.length };
+    Object.assign(api.session.profile, result);
+    return result;
+  };
+  assert.equal(find(".account-avatar").textContent, "PD");
+  assert.equal(find("[data-remove-photo]").hidden, true);
+  select("cancel.png");
+  await until(() => !find("[data-save-photo]").hidden);
+  assert.equal(find(".account-avatar img").alt, "Prévia da nova foto");
+  find("[data-cancel-photo]").click();
+  assert.equal(find(".account-avatar").textContent, "PD");
+  assert.equal(calls.length, 0);
+  for (const [name, type] of [["first.jpg", "image/jpeg"], ["second.webp", "image/webp"]]) {
+    const expected = api.session.profile.updated_at;
+    const file = select(name, type);
+    await until(() => !find("[data-save-photo]").hidden);
+    find("[data-save-photo]").click();
+    await until(() => feedback() === "Foto salva.");
+    assert.deepEqual(calls.at(-1), [file, expected]);
+    assert.equal(find("[data-choose-photo]").textContent, "Trocar foto");
+    assert.equal(find(".account-avatar img").src, "blob:" + name);
+  }
+  assert.deepEqual(revoked, ["blob:cancel.png", "blob:first.jpg", "blob:second.webp"]);
+  window.confirm = () => false;
+  find("[data-remove-photo]").click();
+  await until(() => !find("[data-own-photo]").hasAttribute("aria-busy"));
+  assert.equal(calls.length, 2);
+  window.confirm = () => true;
+  find("[data-remove-photo]").click();
+  await until(() => feedback() === "Foto removida.");
+  assert.deepEqual(calls[2], [null, "v2"]);
+  assert.equal(find(".account-avatar").textContent, "PD");
+  assert.equal(find("[data-remove-photo]").hidden, true);
+});
+
+test("a foto atual é preservada após arquivo inválido ou erro de gravação e o conflito recarrega o perfil", async t => {
+  const page = await account(t, { role: "viewer" });
+  const { window, find } = page;
+  const { api, select, feedback } = photoPicker(page);
+  api.signedPhoto = async path => "https://project.example.invalid/" + path;
+  api.session.profile.photo_path = "person/photo.jpg";
+  window.CV.Bus.emit("route:account");
+  await until(() => find(".account-avatar img"));
+  for (const [type, size] of [["image/svg+xml", 16], ["image/png", 0], ["image/jpeg", 3145729]]) {
+    select("invalid", type, size);
+    assert.match(feedback(), /3 MB/);
+    assert.equal(find("[data-save-photo]").hidden, true);
+  }
+  select("broken.png");
+  await until(() => /abrir esta imagem/.test(feedback()));
+  assert.match(find(".account-avatar img").src, /person\/photo.jpg$/);
+  select("new.png");
+  await until(() => !find("[data-save-photo]").hidden);
+  api.saveOwnPhoto = async () => { throw new Error("Falha ao salvar."); };
+  find("[data-save-photo]").click();
+  await until(() => feedback() === "Falha ao salvar.");
+  assert.equal(find("[data-save-photo]").hidden, false);
+  assert.equal(api.session.profile.photo_path, "person/photo.jpg");
+  api.saveOwnPhoto = async () => { throw Object.assign(new Error("Conflito"), { status: 409 }); };
+  api.reloadProfile = async () => { api.session.profile.photo_path = "person/newer.jpg"; };
+  find("[data-save-photo]").click();
+  await until(() => /Seu perfil mudou/.test(feedback()));
+  assert.match(find(".account-avatar img").src, /person\/newer.jpg$/);
+});
+
+test("uma troca de sessão impede que a foto ou a confirmação apareça na conta seguinte", async t => {
+  const page = await account(t);
+  const { window, find } = page;
+  const { api, select, feedback } = photoPicker(page);
+  const pending = Promise.withResolvers();
+  api.saveOwnPhoto = () => pending.promise;
+  select("file.png");
+  await until(() => !find("[data-save-photo]").hidden);
+  find("[data-save-photo]").click();
+  api.session = { user: { id: "second" }, profile: { id: "second", role: "member", display_name: "Outra pessoa" } };
+  window.CV.Bus.emit("team:session");
+  pending.resolve({ photo_path: "person/file.png" });
+  await pause(0);
+  assert.equal(find(".account-avatar").textContent, "OP");
+  assert.equal(feedback(), "");
 });
 
 test("o convite por link usa a senha inicial só para abrir o convite", async t => {

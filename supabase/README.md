@@ -42,6 +42,13 @@ O projeto **ConValor**, na organização **Confirmação**, hospeda o banco comp
 
 Em **Minha conta → Alterar senha**, informe a senha atual e a nova senha. O ConValor confirma a senha atual no Supabase Auth antes de salvar a nova.
 
+Todas as pessoas com conta ativa, inclusive de Consulta, podem atualizar os próprios dados de aniversário e foto.
+
+- Em **Aniversários → Meu aniversário**, escolha dia e mês e clique em **Salvar aniversário**. O calendário abre no mês salvo. O sistema não solicita o ano de nascimento.
+- Em **Minha conta → Adicionar foto**, selecione um JPEG, PNG ou WebP de até 3 MB, confira a prévia e clique em **Salvar foto**. A equipe verá essa foto no calendário. Use **Trocar foto** ou **Remover foto** para atualizá-la.
+
+Antes de publicar a interface, aplique a migração `self_service_profiles`. O banco confere a identidade da sessão e a versão do cadastro ao salvar. O armazenamento mantém as fotos em pastas individuais dentro do bucket privado `profile-photos`.
+
 | Perfil | Permissões |
 | --- | --- |
 | Administrador | Convida e administra perfis, aniversários e fotos. Edita a grade e as férias da equipe, registra canhotos e consulta o relatório de canhotos. |
