@@ -45,7 +45,9 @@ CV.App={start:function(){
  $("#ov").onclick=function(){S.closeMenu(true)};
  $("#sidebar").onclick=function(event){
   var link=event.target.closest("a[href]");
-  if($("#app").classList.contains("open")&&link&&link.hash===location.hash){
+  var reopenCalendar=link?.dataset.k==="birthdays"&&$("#birthday-calendar")?.hidden===false
+   &&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
+  if(link&&link.hash===location.hash&&($("#app").classList.contains("open")||reopenCalendar)){
    event.preventDefault();
    CV.Router.resolve();
   }
