@@ -342,6 +342,7 @@
     const section = sections.birthdays;
     const form = $("#birthday-self form", section);
     if (tab.disabled || form.hasAttribute("aria-busy")) return;
+    CV.BirthdayCelebration?.stop();
     for (const item of $$('[role="tab"]', section)) {
       const selected = item === tab;
       item.classList.toggle("on", selected);
@@ -388,7 +389,7 @@
     const section = sections.birthdays;
     showBirthdayTab($("#birthday-calendar-tab", section), activeRoute === "birthdays");
     if (!updatedAt) {
-      refreshBirthdays("Seu cadastro mudou em outra sessão. Confira a data atual em Meu aniversário e tente novamente.");
+      refreshBirthdays({ conflictMessage: "Seu cadastro mudou em outra sessão. Confira a data atual em Meu aniversário e tente novamente." });
       return;
     }
     const changes = { birthday_day: day, birthday_month: month, updated_at: updatedAt };
@@ -416,7 +417,7 @@
   function renderBirthdayGreeting(section) {
     const today = CV.U.today();
     const year = Number(today.slice(0, 4));
-    const todayNames = [];
+    const celebrating = [];
     let nextDate;
     let nextNames = [];
     for (const person of birthdays.people) {
@@ -427,7 +428,7 @@
 
       let occurrenceYear = year;
       let date = dateKey(occurrenceYear, month, day);
-      if (date === today) todayNames.push(person.display_name);
+      if (date === today) celebrating.push(person);
       while (date <= today || day > daysInMonth(occurrenceYear, month)) {
         date = dateKey(++occurrenceYear, month, day);
       }
@@ -440,14 +441,16 @@
 
     const panel = $("[data-birthday-greeting]", section);
     panel.hidden = false;
-    const wishes = todayNames.map(name =>
-      '<div class="team-birthday-wish"><p><strong>Feliz aniversário, ' + esc(name) +
-      '!</strong></p><p>Que seu dia seja lindo! 🎉</p></div>'
+    const wishes = celebrating.map(person =>
+      '<div class="team-birthday-wish">' + avatar(person) + '<div><p><strong>Feliz aniversário, ' + esc(person.display_name) +
+      '!</strong></p><p>Que seu dia seja lindo! 🎉</p></div></div>'
     ).join("");
     const next = nextDate
       ? '<p class="team-birthday-name">' + esc(nextNames.join(", ")) + '</p><p>' + calendarDate(nextDate) + '</p>'
       : '<p>Nenhum aniversário cadastrado.</p>';
     panel.innerHTML = wishes + '<div><h2>Próximo aniversariante:</h2>' + next + '</div>';
+    loadPhotos(panel);
+    return celebrating.length > 0;
   }
 
   function renderBirthdayDays() {
@@ -482,7 +485,7 @@
     loadPhotos(panel);
   }
 
-  async function refreshBirthdays(conflictMessage = "") {
+  async function refreshBirthdays({ onOpen = false, conflictMessage = "" } = {}) {
     const section = sections.birthdays;
     if ($("#birthday-self form", section).hasAttribute("aria-busy")) return;
     showBirthdayTab($("#birthday-calendar-tab", section), false);
@@ -490,22 +493,25 @@
     editor.disabled = true;
     const load = ++birthdays.load;
     const current = generation;
+    let birthdayToday;
     try {
       const staff = await people(true);
-      if (current !== generation || load !== birthdays.load) return;
+      if (current !== generation || load !== birthdays.load || activeRoute !== "birthdays") return;
       birthdays.people = staff;
       birthdays.photos.clear();
       editor.disabled = !ownBirthday()?.updated_at;
-      renderBirthdayCalendar(section);
+      birthdayToday = renderBirthdayCalendar(section);
       status(section, conflictMessage || (staff.length ? "" : "Nenhuma pessoa cadastrada na equipe."), !!conflictMessage);
     } catch (_) {
       if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");
+      return;
     }
+    if (onOpen && birthdayToday) CV.BirthdayCelebration?.play();
   }
 
   function renderBirthdayCalendar(section) {
     $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
-    renderBirthdayGreeting(section);
+    const birthdayToday = renderBirthdayGreeting(section);
     const strip = $("[data-birthday-months]", section);
     strip.innerHTML = months.map((name, month) => {
       const matches = birthdaysForMonth(month);
@@ -517,6 +523,7 @@
     }).join("");
     loadPhotos(strip);
     renderBirthdayDays();
+    return birthdayToday;
   }
 
   function dateKey(year, month, day) {
@@ -843,7 +850,7 @@
       }
       refreshLunch();
     } else if (activeRoute === "birthdays") {
-      refreshBirthdays();
+      refreshBirthdays({ onOpen: true });
     } else {
       refreshVacations();
     }
@@ -856,6 +863,7 @@
     sessionKey = key;
     generation++;
     stopLunch();
+    CV.BirthdayCelebration?.stop();
     lunch.rows.clear();
     birthdays.people = [];
     birthdays.photos.clear();
@@ -883,6 +891,7 @@
       Bus.on("team:session", sessionChanged);
       Bus.on("route", route => {
         if (activeRoute === "lunch" && route.key !== "lunch") stopLunch();
+        if (activeRoute === "birthdays" && route.key !== "birthdays") CV.BirthdayCelebration?.stop();
         activeRoute = route.key;
         openActive();
       });

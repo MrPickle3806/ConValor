@@ -124,3 +124,73 @@ test("o envio é único e a resposta de uma sessão anterior não altera a conta
   assert.equal(api.session.profile.updated_at, "v2");
   assert.doesNotMatch($("#birthday-calendar").textContent, /Aniversário salvo/);
 });
+
+test("só a abertura de Aniversários comemora a data de hoje, uma vez para toda a equipe", async t => {
+  const { window, me, $, api } = await setup(t);
+  const { CV } = window;
+  let plays = 0;
+  let active = false;
+  CV.BirthdayCelebration = {
+    play() { plays++; active = true; },
+    stop() { active = false; }
+  };
+  const navigate = key => CV.Bus.emit("route", { key });
+  CV.U.today = () => "2028-02-13";
+  navigate("birthdays");
+  await settle();
+  $('[data-month="1"]').click();
+  assert.equal(plays, 0);
+  assert.equal($(".team-birthday-wish"), null);
+
+  CV.U.today = () => "2028-02-14";
+  Object.assign(me, { birthday_month: 2, birthday_day: 14 });
+  navigate("dash");
+  navigate("birthdays");
+  await settle();
+  assert.equal(plays, 1);
+  assert.equal(active, true);
+  const wishes = window.document.querySelectorAll(".team-birthday-wish");
+  assert.equal(wishes.length, 2);
+  assert.match(wishes[0].textContent, /Feliz aniversário, Bia!/);
+  assert.match(wishes[1].textContent, /Feliz aniversário, Ana!/);
+  $('[data-month="5"]').click();
+  $("[data-birthday-refresh]").click();
+  await settle();
+  assert.equal(plays, 1);
+  navigate("dash");
+  navigate("birthdays");
+  await settle();
+  assert.equal(plays, 2);
+  assert.equal(active, true);
+  $("#birthday-self-tab").click();
+  assert.equal(active, false);
+  $("#birthday-calendar-tab").click();
+  assert.equal(plays, 2);
+  navigate("birthdays");
+  await settle();
+  assert.equal(plays, 3);
+  api.session = null;
+  CV.Bus.emit("team:session");
+  assert.equal(active, false);
+});
+
+test("uma resposta atrasada não comemora em outra guia nem substitui a abertura mais recente", async t => {
+  const { window, api, peer } = await setup(t);
+  const { CV } = window;
+  CV.U.today = () => "2028-02-14";
+  let plays = 0;
+  CV.BirthdayCelebration = { play() { plays++; }, stop() {} };
+  for (const reopen of [false, true]) {
+    const pending = Promise.withResolvers();
+    api.request = () => pending.promise;
+    CV.Bus.emit("route", { key: "birthdays" });
+    CV.Bus.emit("route", { key: "dash" });
+    if (reopen) {
+      api.request = async () => [];
+      CV.Bus.emit("route", { key: "birthdays" });
+    }
+    pending.resolve([peer]);
+    await settle();
+    assert.equal(plays, 0);
+  }
+});
