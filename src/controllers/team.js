@@ -43,7 +43,7 @@
   }
 
   function people(includeBirthdays = false) {
-    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path" : "";
+    const fields = includeBirthdays ? ",birthday_month,birthday_day,photo_path,updated_at" : "";
     return list("profiles?select=id,display_name" + fields + "&active=eq.true&order=display_name.asc,id.asc");
   }
 
@@ -286,19 +286,127 @@
 
   function birthdaysShell() {
     const section = sections.birthdays;
-    section.innerHTML = '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
+    section.innerHTML = '<div class="chips" role="tablist" aria-label="Aniversários">' +
+      '<button class="chip on" type="button" role="tab" id="birthday-calendar-tab" aria-selected="true" aria-controls="birthday-calendar">Calendário</button>' +
+      '<button class="chip" type="button" role="tab" id="birthday-self-tab" aria-selected="false" aria-controls="birthday-self" tabindex="-1" disabled>Meu aniversário</button></div>' +
+      '<div id="birthday-calendar" role="tabpanel" aria-labelledby="birthday-calendar-tab">' +
+      '<div class="card"><div class="team-toolbar"><h2 data-birthday-year></h2>' +
       '<button type="button" class="ib" data-birthday-refresh>Atualizar</button></div>' +
       '<p data-team-status class="team-status" role="status">Carregando aniversários…</p>' +
       '<div class="team-month-strip" data-birthday-months aria-label="Meses do ano"></div></div>' +
       '<div class="card" data-birthday-days hidden></div>' +
-      '<div class="card team-birthday-greeting" data-birthday-greeting role="status" hidden></div>';
-    $("[data-birthday-refresh]", section).onclick = refreshBirthdays;
+      '<div class="card team-birthday-greeting" data-birthday-greeting role="status" hidden></div></div>' +
+      '<div class="card" id="birthday-self" role="tabpanel" aria-labelledby="birthday-self-tab" hidden>' +
+      '<h2>Quando é o seu aniversário?</h2><p class="sub">A equipe verá o dia e o mês no calendário.</p>' +
+      '<form><div class="fg"><div class="fld"><label for="birthday-self-day">Dia</label>' +
+      '<input id="birthday-self-day" name="birthday_day" type="number" inputmode="numeric" min="1" max="31" required></div>' +
+      '<div class="fld"><label for="birthday-self-month">Mês</label><select id="birthday-self-month" name="birthday_month" required>' +
+      '<option value="">Selecione</option>' + months.map((name, month) =>
+        '<option value="' + (month + 1) + '">' + CV.U.cap(name) + '</option>').join("") +
+      '</select></div></div><div class="team-actions"><button class="btn" type="submit">Salvar aniversário</button>' +
+      '<button class="ib" type="button" data-birthday-cancel>Cancelar</button></div>' +
+      '<p class="team-status" data-team-status role="status" hidden></p></form></div>';
+    const form = $("#birthday-self form", section);
+    const tabs = $$('[role="tab"]', section);
+    tabs.forEach(tab => {
+      tab.onclick = () => {
+        if (tab.getAttribute("aria-selected") !== "true") showBirthdayTab(tab);
+      };
+      tab.onkeydown = event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find(item => item !== tab);
+        next.click();
+      };
+    });
+    form.onsubmit = event => {
+      event.preventDefault();
+      saveOwnBirthday(form);
+    };
+    $("[data-birthday-cancel]", section).onclick = () => showBirthdayTab(tabs[0]);
+    $("[data-birthday-refresh]", section).onclick = () => refreshBirthdays();
     $("[data-birthday-months]", section).onclick = event => {
       const button = event.target.closest("[data-month]");
       if (!button) return;
       birthdays.month = Number(button.dataset.month);
       renderBirthdayDays();
     };
+  }
+
+  function ownBirthday() {
+    const id = api.session?.user?.id;
+    return id && id === profile()?.id ? birthdays.people.find(person => person.id === id) : null;
+  }
+
+  function showBirthdayTab(tab, focus = true) {
+    const section = sections.birthdays;
+    const form = $("#birthday-self form", section);
+    if (tab.disabled || form.hasAttribute("aria-busy")) return;
+    for (const item of $$('[role="tab"]', section)) {
+      const selected = item === tab;
+      item.classList.toggle("on", selected);
+      item.setAttribute("aria-selected", String(selected));
+      item.tabIndex = selected ? 0 : -1;
+      $("#" + item.getAttribute("aria-controls"), section).hidden = !selected;
+    }
+    if (focus) tab.focus();
+    const person = ownBirthday();
+    form.elements.birthday_day.value = person?.birthday_day ?? "";
+    form.elements.birthday_month.value = person?.birthday_month ?? "";
+    status(form, "");
+  }
+
+  async function saveOwnBirthday(form) {
+    const person = ownBirthday();
+    if (!person?.updated_at || !form.isConnected || form.parentElement.hidden || form.hasAttribute("aria-busy")) return;
+    const day = Number(form.elements.birthday_day.value);
+    const month = Number(form.elements.birthday_month.value);
+    if (!Number.isInteger(month) || month < 1 || month > 12 ||
+      !Number.isInteger(day) || day < 1 || day > daysInMonth(2000, month - 1)) {
+      status(form, "Confira o dia e o mês do seu aniversário.", true);
+      form.elements.birthday_day.focus();
+      return;
+    }
+    const current = generation;
+    const version = profile().updated_at;
+    form.setAttribute("aria-busy", "true");
+    for (const control of form.elements) control.disabled = true;
+    status(form, "Salvando aniversário…");
+    let updatedAt;
+    try {
+      updatedAt = await api.rpc("save_profile_birthday", {
+        p_user_id: person.id, p_birthday_day: day, p_birthday_month: month, p_expected_updated_at: person.updated_at
+      });
+    } catch (_) {
+      if (current === generation) status(form, "Não foi possível salvar o aniversário. Tente novamente.", true);
+      return;
+    } finally {
+      form.removeAttribute("aria-busy");
+      for (const control of form.elements) control.disabled = false;
+    }
+    if (current !== generation || person !== ownBirthday()) return;
+    const section = sections.birthdays;
+    showBirthdayTab($("#birthday-calendar-tab", section), activeRoute === "birthdays");
+    if (!updatedAt) {
+      refreshBirthdays("Seu cadastro mudou em outra sessão. Confira a data atual em Meu aniversário e tente novamente.");
+      return;
+    }
+    const changes = { birthday_day: day, birthday_month: month, updated_at: updatedAt };
+    Object.assign(person, changes);
+    if (profile().updated_at === version) Object.assign(profile(), changes, { photo_path: person.photo_path });
+    birthdays.month = month - 1;
+    renderBirthdayCalendar(section);
+    status(section, "Aniversário salvo.");
+    if (activeRoute === "birthdays") {
+      const selectedMonth = $('[data-month][aria-pressed="true"]', section);
+      const selectedDay = $$(".team-day", section)[day - 1];
+      for (const item of [selectedMonth, selectedDay]) {
+        if (!item || item.classList.contains("team-leap-day")) continue;
+        const strip = item.parentElement;
+        const left = item.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+        strip.scrollLeft += left - (strip.clientWidth - item.offsetWidth) / 2;
+      }
+    }
   }
 
   function birthdaysForMonth(month) {
@@ -374,8 +482,12 @@
     loadPhotos(panel);
   }
 
-  async function refreshBirthdays() {
+  async function refreshBirthdays(conflictMessage = "") {
     const section = sections.birthdays;
+    if ($("#birthday-self form", section).hasAttribute("aria-busy")) return;
+    showBirthdayTab($("#birthday-calendar-tab", section), false);
+    const editor = $("#birthday-self-tab", section);
+    editor.disabled = true;
     const load = ++birthdays.load;
     const current = generation;
     try {
@@ -383,23 +495,28 @@
       if (current !== generation || load !== birthdays.load) return;
       birthdays.people = staff;
       birthdays.photos.clear();
-      $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
-      renderBirthdayGreeting(section);
-      const strip = $("[data-birthday-months]", section);
-      strip.innerHTML = months.map((name, month) => {
-        const matches = birthdaysForMonth(month);
-        const count = matches.length;
-        return '<button type="button" class="team-month" data-month="' + month +
-          '" aria-pressed="false" aria-label="' + name + ", " + count + (count === 1 ? " aniversário" : " aniversários") +
-          '"><span>' + CV.U.cap(name) + '</span><span class="team-month-photos">' +
-          matches.map(avatar).join("") + "</span></button>";
-      }).join("");
-      loadPhotos(strip);
-      renderBirthdayDays();
-      status(section, staff.length ? "" : "Nenhuma pessoa cadastrada na equipe.");
+      editor.disabled = !ownBirthday()?.updated_at;
+      renderBirthdayCalendar(section);
+      status(section, conflictMessage || (staff.length ? "" : "Nenhuma pessoa cadastrada na equipe."), !!conflictMessage);
     } catch (_) {
       if (current === generation && load === birthdays.load) loadFailed(section, "Falha ao carregar os aniversários.");
     }
+  }
+
+  function renderBirthdayCalendar(section) {
+    $("[data-birthday-year]", section).textContent = "Aniversários em " + new Date().getFullYear();
+    renderBirthdayGreeting(section);
+    const strip = $("[data-birthday-months]", section);
+    strip.innerHTML = months.map((name, month) => {
+      const matches = birthdaysForMonth(month);
+      const count = matches.length;
+      return '<button type="button" class="team-month" data-month="' + month +
+        '" aria-pressed="false" aria-label="' + name + ", " + count + (count === 1 ? " aniversário" : " aniversários") +
+        '"><span>' + CV.U.cap(name) + '</span><span class="team-month-photos">' +
+        matches.map(avatar).join("") + "</span></button>";
+    }).join("");
+    loadPhotos(strip);
+    renderBirthdayDays();
   }
 
   function dateKey(year, month, day) {

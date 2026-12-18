@@ -7,7 +7,7 @@
   const REQUEST_TIMEOUT_MS = 12000;
   const PHOTO_LIMIT = 3 * 1024 * 1024;
   const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-  const PROFILE_FIELDS = "id,display_name,role,birthday_month,birthday_day,photo_path,active";
+  const PROFILE_FIELDS = "id,display_name,role,birthday_month,birthday_day,photo_path,active,updated_at";
   const CALLBACK_FIELDS = [
     "access_token", "refresh_token", "token_type", "expires_in", "expires_at",
     "provider_token", "provider_refresh_token", "error", "error_code", "error_description", "type"
@@ -324,6 +324,13 @@
     }
   }
 
+  async function requirePhotoAccess(profileId) {
+    const session = await checkedSession();
+    if (session.user.id !== profileId && api.session.profile.role !== "admin") {
+      throw problem("Você só pode alterar a própria foto.", 403);
+    }
+  }
+
   async function invokeAccount(body) {
     const { data, error } = await client.functions.invoke("invite-member", { body });
     if (!error) return data;
@@ -499,10 +506,45 @@
       link.hash = new URLSearchParams(params).toString();
       return { display_name: data.display_name, url: link.href };
     },
+    async saveOwnPhoto(file, expectedUpdatedAt) {
+      const { user } = await checkedSession();
+      const profile = api.session.profile;
+      const conflict = () => problem("Seu cadastro mudou. Atualize os dados e tente novamente.", 409, "40001");
+      if (!expectedUpdatedAt || profile.updated_at !== expectedUpdatedAt) throw conflict();
+      const previous = profile.photo_path;
+      const path = file === null ? null : await api.uploadPhoto(user.id, file);
+      let updatedAt;
+      try {
+        const current = await checkedSession();
+        if (current.user.id !== user.id) throw problem("Sua sessão mudou. Entre novamente.", 401);
+        updatedAt = await rest("rpc/save_own_profile_photo", current.access_token, {
+          method: "POST", body: { p_photo_path: path, p_expected_updated_at: expectedUpdatedAt }
+        });
+        if (!updatedAt) throw conflict();
+      } catch (error) {
+        // A resposta pode se perder depois da gravação. Nunca remova a foto em uso.
+        if (path && api.session?.user.id === user.id) {
+          try {
+            const [saved] = await api.request("profiles?select=photo_path&id=eq." + encodeURIComponent(user.id));
+            if (saved && saved.photo_path !== path) await api.removePhoto(path);
+          } catch { /* Preserve o arquivo se o estado do perfil for incerto. */ }
+        }
+        throw error;
+      }
+      const saved = { photo_path: path, updated_at: updatedAt };
+      if (api.session?.user.id !== user.id) throw problem("Sua sessão mudou. Entre novamente.", 401);
+      Object.assign(api.session.profile, saved);
+      let cleanupFailed = false;
+      if (previous && previous !== path) {
+        try { await api.removePhoto(previous); }
+        catch { cleanupFailed = true; }
+      }
+      return { ...saved, cleanupFailed };
+    },
     async uploadPhoto(profileId, file) {
-      await requireAdmin();
-      const extension = PHOTO_TYPES[file?.type];
-      if (!extension || file.size < 1 || file.size > PHOTO_LIMIT) {
+      await requirePhotoAccess(profileId);
+      const extension = Object.hasOwn(PHOTO_TYPES, file?.type) && PHOTO_TYPES[file.type];
+      if (!extension || !Number.isInteger(file.size) || file.size < 1 || file.size > PHOTO_LIMIT) {
         throw problem("Selecione uma foto JPEG, PNG ou WebP de até 3 MB.", 400);
       }
       const path = profileId + "/" + window.crypto.randomUUID() + "." + extension;
@@ -514,9 +556,9 @@
     },
     async removePhoto(path) {
       if (!path) return;
-      await requireAdmin();
-      const { error } = await client.storage.from(BUCKET).remove([path]);
-      if (error) throw problem("Não foi possível remover a foto.", Number(error.statusCode));
+      await requirePhotoAccess(path.split("/")[0]);
+      const { data, error } = await client.storage.from(BUCKET).remove([path]);
+      if (error || !data?.length) throw problem("Não foi possível remover a foto.", Number(error?.statusCode || 404));
     },
     async signedPhoto(path) {
       if (!path) return null;

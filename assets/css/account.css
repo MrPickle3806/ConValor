@@ -1,6 +1,33 @@
 .account-card {
   max-width: 440px;
 }
+[data-own-photo] {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--bo);
+}
+[data-own-photo] [hidden] {
+  display: none;
+}
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.account-identity .account-avatar {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  font-size: 22px;
+}
+.account-identity p {
+  margin: 0;
+  color: var(--mu);
+  font-size: 13px;
+}
+#account-photo-note {
+  margin: 10px 0 0;
+}
 .account-stack {
   display: grid;
   gap: 12px;
@@ -70,6 +97,7 @@
 }
 .account-avatar {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 56px;
   height: 56px;
   place-items: center;

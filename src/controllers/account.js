@@ -97,12 +97,132 @@
     });
   }
 
+  function validPhoto(file) {
+    return photoTypes.includes(file.type) && file.size > 0 && file.size <= 3 * 1024 * 1024;
+  }
+
+  function bindOwnPhoto(profile) {
+    const form = $("[data-own-photo]", account);
+    const avatar = $(".account-avatar", form);
+    const input = form.elements.photo;
+    const choose = $("[data-choose-photo]", form);
+    const remove = $("[data-remove-photo]", form);
+    const save = $("[data-save-photo]", form);
+    const cancel = $("[data-cancel-photo]", form);
+    const current = () => form.isConnected && api.session?.user.id === profile.id;
+    const initials = profile.display_name.trim().split(/\s+/).slice(0, 2)
+      .map(part => Array.from(part)[0] || "").join("").toLocaleUpperCase("pt-BR");
+    let path = profile.photo_path;
+    let savedImage = null;
+    let draft = null;
+
+    function showSaved() {
+      draft = null;
+      input.value = "";
+      avatar.replaceChildren(savedImage || initials);
+      choose.textContent = path ? "Trocar foto" : "Adicionar foto";
+      choose.hidden = false;
+      remove.hidden = !path;
+      save.hidden = cancel.hidden = true;
+    }
+
+    async function loadSaved(original) {
+      try {
+        const url = await api.signedPhoto(original);
+        if (!url) throw new Error();
+        const image = new Image();
+        image.alt = "Minha foto de perfil";
+        image.referrerPolicy = "no-referrer";
+        image.src = url;
+        await image.decode();
+        if (!current() || original !== path) return;
+        savedImage = image;
+        if (!draft) avatar.replaceChildren(image);
+      } catch {
+        if (current() && original === path && !draft && !form.hasAttribute("aria-busy")) {
+          setStatus(form, "Não foi possível exibir sua foto atual.", true);
+        }
+      }
+    }
+
+    showSaved();
+    if (path) loadSaved(path);
+    choose.onclick = () => input.click();
+    cancel.onclick = () => {
+      showSaved();
+      setStatus(form, "");
+      choose.focus();
+    };
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file || !current()) return;
+      if (!validPhoto(file)) {
+        input.value = "";
+        setStatus(form, "Selecione uma foto JPEG, PNG ou WebP de até 3 MB.", true);
+        return;
+      }
+      choose.disabled = remove.disabled = true;
+      let url;
+      try {
+        url = URL.createObjectURL(file);
+        const image = new Image();
+        image.alt = "Prévia da nova foto";
+        image.src = url;
+        await image.decode();
+        if (!current()) return;
+        draft = { file, image };
+        avatar.replaceChildren(image);
+        choose.hidden = remove.hidden = true;
+        save.hidden = cancel.hidden = false;
+        setStatus(form, "Confira a prévia antes de salvar.");
+        save.focus();
+      } catch {
+        input.value = "";
+        setStatus(form, "Não foi possível abrir esta imagem. Escolha outra foto.", true);
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+        choose.disabled = remove.disabled = false;
+      }
+    };
+    bindForm(form, async (_form, button) => {
+      if (!current()) return;
+      const removing = button === remove;
+      if (removing) {
+        if (!path || draft || !window.confirm("Remover sua foto de perfil?")) return;
+      } else if (!draft) return;
+      let result;
+      try {
+        result = await api.saveOwnPhoto(removing ? null : draft.file, api.session.profile.updated_at);
+      } catch (error) {
+        if (!current() || error.status !== 409) throw error;
+        await api.reloadProfile();
+        if (api.session?.user.id !== profile.id) return;
+        if (current()) renderAccount(true);
+        const updated = $("[data-own-photo]", account);
+        if (updated) setStatus(updated, "Seu perfil mudou. Confira a foto atual e tente novamente.", true);
+        return;
+      }
+      if (!current()) return;
+      path = result.photo_path;
+      accountKey = viewKey("connected", api.session);
+      savedImage = draft?.image || null;
+      if (savedImage) savedImage.alt = "Minha foto de perfil";
+      showSaved();
+      const message = removing ? "Foto removida." : "Foto salva.";
+      return result.cleanupFailed ? message + " A foto anterior permanece no armazenamento." : message;
+    });
+  }
+
+  function viewKey(mode, session) {
+    return JSON.stringify([mode, session?.user.id, session?.profile.display_name,
+      session?.profile.role, session?.profile.photo_path, api.invitationLocked, api.lastError]);
+  }
+
   function renderAccount(force = false) {
     const session = api.session;
     const mode = !api.configured() ? "off" : api.memberAccessPending ? "access" : api.invitationPending ? "invite" : api.recoveryPending ? "password" :
       session ? "connected" : resetMode ? "reset" : "login";
-    const key = JSON.stringify([mode, session?.user.id, session?.profile.display_name,
-      session?.profile.role, api.invitationLocked, api.lastError]);
+    const key = viewKey(mode, session);
     if (!force && accountKey === key) return;
     accountKey = key;
 
@@ -133,8 +253,23 @@
       resetMode = false;
       resetEmail = "";
       account.innerHTML = `<div class="card account-card">
-        <h2>${esc(session.profile.display_name)}</h2>
-        <p class="sub"><span>${esc(session.user.email)}</span> · ${esc(roles[session.profile.role])}</p>
+        <form data-own-photo aria-label="Foto do perfil">
+          <div class="account-identity">
+            <div class="account-avatar"></div>
+            <div><h2>${esc(session.profile.display_name)}</h2>
+              <p>${esc(session.user.email)}</p><p>${esc(roles[session.profile.role])}</p>
+            </div>
+          </div>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-label="Foto do perfil" hidden>
+          <div class="account-actions">
+            <button type="button" class="btn" data-choose-photo aria-describedby="account-photo-note">Adicionar foto</button>
+            <button type="submit" class="btn sc" data-remove-photo hidden>Remover foto</button>
+            <button type="submit" class="btn" data-save-photo hidden>Salvar foto</button>
+            <button type="button" class="btn sc" data-cancel-photo hidden>Cancelar</button>
+          </div>
+          <p id="account-photo-note" class="mu">JPEG, PNG ou WebP de até 3 MB. A equipe verá a foto em Aniversários.</p>
+          ${status}
+        </form>
         <form data-sign-out>
           <div class="account-actions">
             <button type="submit" class="btn sc">Sair da conta</button>
@@ -158,6 +293,7 @@
           ${status}
         </form>
       </div>`;
+      bindOwnPhoto(session.profile);
       const signOut = $("[data-sign-out]", account);
       const toggle = $("[data-change-password]", account);
       const change = $("#account-change-password", account);
@@ -298,7 +434,7 @@
     const file = form.elements.photo.files[0];
     const remove = form.elements.remove_photo?.checked;
     if (file && remove) throw new Error("Escolha uma ação para a foto.");
-    if (file && (!photoTypes.includes(file.type) || file.size > 3 * 1024 * 1024 || file.size === 0)) {
+    if (file && !validPhoto(file)) {
       throw new Error("Selecione um arquivo JPEG, PNG ou WebP de até 3 MB.");
     }
     if (file) changes.photo_path = await api.uploadPhoto(original.id, file);

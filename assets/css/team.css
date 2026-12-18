@@ -34,6 +34,28 @@
   color: var(--rd);
 }
 
+#birthday-self .fg {
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2fr);
+  max-width: 24rem;
+  gap: 12px;
+}
+
+#birthday-self :is(input, select) {
+  min-width: 0;
+}
+
+#v-birthdays button:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+@media (max-width: 360px) {
+  #birthday-self .team-actions button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}
+
 .team-birthday-greeting {
   display: grid;
   gap: 18px;
