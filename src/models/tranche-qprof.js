@@ -3,6 +3,16 @@
 
   const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });
   const specialLabels = { 20: "rótulo 20 (comissárias)", 23: "rótulo 23 (Escrow)" };
+  const receiptLabels = new Set([15, 20, 23, 26]);
+  const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
+
+  function requiresReceipt(code) {
+    return receiptLabels.has(code);
+  }
+
+  function normalCall(code) {
+    return code !== null && !requiresReceipt(code);
+  }
 
   function* csvRows(source) {
     const cell = /("[^"]*(?:""[^"]*)*"|[^";\r\n]*)(;|\r\n|[\r\n]|$)/gy;
@@ -54,6 +64,8 @@
   }
 
   function addPending(groups, label, situation, cents) {
+    if (normalized(label) === "(vazio)") label = "";
+    if (normalized(situation) === "(vazio)") situation = "";
     const key = normalized(label);
     const situationKey = normalized(situation);
     const group = groups.get(key) || { label, cents: 0, situations: new Map() };
@@ -62,6 +74,26 @@
     entry.cents = addCents(entry.cents, cents);
     group.situations.set(situationKey, entry);
     groups.set(key, group);
+  }
+
+  function pivotTable(groups, totalCents) {
+    return {
+      totalCents,
+      groups: sortLabels(groups.values(), "label").map(group => ({
+        ...group, situations: sortLabels(group.situations.values(), "name")
+      }))
+    };
+  }
+
+  // As substituições pertencem às linhas originais, mesmo se o novo texto unir dois grupos.
+  function fillBlanks(pivot, edits) {
+    const groups = new Map();
+    for (const group of pivot.groups) {
+      for (const item of group.situations) {
+        addPending(groups, group.label || edits.get(group) || "", item.name || edits.get(item) || "", item.cents);
+      }
+    }
+    return pivotTable(groups, pivot.totalCents);
   }
 
   async function readCsv(file) {
@@ -103,6 +135,7 @@
     if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
     const cedentes = new Map();
+    let onlyNormal = labelColumn >= 0;
     let total = 0;
     for (const { row, line } of rows) {
       const cedente = row[cedenteColumn].trim();
@@ -114,22 +147,17 @@
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
       total = addCents(total, cents);
       if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
+      else if (onlyNormal) onlyNormal = normalCall(labelCode(row[labelColumn]));
     }
     if (!cedentes.size) throw new Error("O CSV do QPROF está sem títulos.");
     const result = { name: cedentes.size === 1 ? cedentes.values().next().value : "", final: total / 100 };
     if (cedentes.size > 1) result.groupCedentes = Array.from(cedentes.values());
-    if (groups) {
-      result.pivot = {
-        totalCents: total,
-        groups: sortLabels(groups.values(), "label").map(group => ({
-          ...group, situations: sortLabels(group.situations.values(), "name")
-        }))
-      };
-    }
+    if (groups) result.pivot = pivotTable(groups, total);
+    else if (onlyNormal) result.onlyNormal = true;
     return result;
   }
 
-  function observation(name, pivot, isGroup = false) {
+  function observation(name, pivot, isGroup = false, { note = null, onlyNormal = false } = {}) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => labelCode(label));
     const onlySpecialLabels = codes.length > 0 && codes.every(code => Object.hasOwn(specialLabels, code));
@@ -150,8 +178,13 @@
     }
     if (!onlySpecialLabels) paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.");
     paragraphs.push("Dúvidas permanecemos a disposição.");
-    return { text: paragraphs.join("\n\n"), special };
+    const editable = note ?? paragraphs.join("\n\n");
+    const includeContacts = pivot ? codes.length > 0 && codes.every(normalCall) : onlyNormal;
+    const text = includeContacts
+      ? [allContactsSentence, editable.replaceAll(allContactsSentence, "").trim()].filter(Boolean).join("\n\n")
+      : editable.trim();
+    return { text, editable, special };
   }
 
-  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode };
+  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode, requiresReceipt, fillBlanks };
 })(window.CV);

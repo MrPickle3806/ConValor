@@ -1,7 +1,6 @@
 (function (CV) {
   "use strict";
 
-  const retainedReceipts = new Set([15, 20, 23, 26]);
   const excludedContacts = new Set([20, 23, 26]);
   const byName = new Intl.Collator("pt-BR");
   const receiptStatus = "Aguardando cedente enviar canhoto";
@@ -52,7 +51,7 @@
         const fields = contacts.map(({ key }) => get(key));
         cedente.contatos.set(JSON.stringify(fields), fields);
       }
-      if (retainedReceipts.has(code)) {
+      if (CV.TrancheQprof.requiresReceipt(code)) {
         cedente.canhotos.push({ values: receipts.map(({ key }) => get(key)), line });
       }
       cedentes.set(name, cedente);
@@ -85,5 +84,5 @@
     return { ...book, filename: "Solicitação atualizada de " + kind + " " + name + ".xlsx" };
   }
 
-  CV.QprofRequests = { read, generate };
+  CV.QprofRequests = { read, generate, contactHeaders: contacts.map(column => column.title) };
 })(window.CV);

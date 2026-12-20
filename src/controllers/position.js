@@ -5,10 +5,8 @@
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
-  const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
   const groupLabel = "Grupo Eco Cedente";
 
   function parseMoney(raw) {
@@ -56,12 +54,6 @@
     input.setSelectionRange(caret(selectionStart), caret(selectionEnd), selectionDirection);
   }
 
-  function greeting() {
-    const currentHour = Number(hour.format(new Date()));
-    if (currentHour < 12) return "bom dia";
-    return currentHour < 18 ? "boa tarde" : "boa noite";
-  }
-
   async function readImage(file) {
     if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
       throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
@@ -82,9 +74,9 @@
     return url;
   }
 
-  function makeDraft(values = []) {
+  function makeDraft() {
     return {
-      values, importedAmounts: [], note: null, allContacts: false, pivot: null,
+      note: null, pivot: null,
       pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
       image: "", imageJob: 0, imageStatus: "", imageError: false
     };
@@ -98,8 +90,7 @@
       const location = names.get(name) > 1 ? " (" + tab + ", linha " + line + ")" : "";
       const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
       const importedAmounts = [initial, final, limit];
-      const draft = makeDraft([name, ...importedAmounts.map(value => inputValue.format(value))]);
-      return { ...draft, importedAmounts, code, tabLabel, importedName: name };
+      return { ...makeDraft(), importedAmounts, code, tabLabel, importedName: name };
     });
   }
 
@@ -108,23 +99,9 @@
   }
 
   function renderPivot({ groups, totalCents }) {
-    const table = document.createElement("table");
-    table.setAttribute("aria-label", "Tabela dinâmica das pendências na tranche");
-    table.style.cssText = "width:100%;max-width:760px;table-layout:fixed;border-collapse:collapse;margin:0 0 12px;font-size:13px;color:#132a3b";
-    const header = table.createTHead().insertRow();
-    function appendCell(row, value, scope = "") {
-      const cell = document.createElement(scope ? "th" : "td");
-      cell.textContent = value;
-      cell.style.cssText = "border:1px solid #81a9bd;padding:5px 8px;overflow-wrap:anywhere;text-transform:none;letter-spacing:normal;font-size:inherit;color:inherit";
-      cell.style.textAlign = row.cells.length ? "right" : "left";
-      if (scope) cell.scope = scope;
-      row.append(cell);
-      return cell;
-    }
-    ["Rótulos de Linha", "Soma de Vlr. Aberto", "% da tranche"].forEach((label, index) => {
-      appendCell(header, label, "col").style.width = ["52%", "30%", "18%"][index];
-    });
-    header.style.backgroundColor = "#59bddf";
+    const { tableWithHeaders, appendCell } = CV.EmailView;
+    const table = tableWithHeaders("Tabela dinâmica das pendências na tranche",
+      ["Rótulos de Linha", "Soma de Vlr. Aberto", "% da tranche"], [52, 30, 18]);
 
     function addRow(section, label, cents, scope = "") {
       const row = section.insertRow();
@@ -157,7 +134,7 @@
       if (bold) p.append(text);
       body.append(p);
     }
-    paragraph(["Olá, " + greeting() + "!"]);
+    paragraph(["Olá, " + CV.EmailView.greeting() + "!"]);
     paragraph(["Segue posição da tranche:"], true);
     paragraph([nameLabel + ": " + cedente]);
     paragraph([
@@ -212,7 +189,10 @@
     const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
     const note = $("#pos-note");
-    const allContacts = $("#pos-all-contacts");
+    const blanks = $("#pos-blanks");
+    const imageOption = $("#pos-image-option");
+    const modeTabs = CV.U.$$(".position-modes [role=tab]", view);
+    const output = $("#pos-output");
     const restoreNoteActions = $("#pos-restore-note-actions");
     const imageFile = $("#pos-image-file");
     const pasteArea = $("#pos-paste-image");
@@ -226,12 +206,16 @@
     const body = $("#pos-email");
     const copyEmail = $("#pos-copy-email");
     const copyStatus = $("#pos-copy-status");
-    let drafts = [makeDraft()];
+    let trancheDraft = makeDraft();
     let spreadsheetDrafts = [];
-    let trancheDraft = null;
+    let daily = false;
     let active = 0;
     let upload = 0;
     let qprofUpload = 0;
+
+    function currentDraft() {
+      return daily ? spreadsheetDrafts[active] : trancheDraft;
+    }
 
     function status(element, message, failed = false) {
       element.textContent = message;
@@ -243,26 +227,53 @@
       status(pendingStatus, draft.pendingStatus, draft.pendingError);
     }
 
+    function renderBlanks(draft) {
+      const source = draft.sourcePivot;
+      blanks.replaceChildren();
+      function addField(item, description) {
+        const field = document.createElement("div");
+        field.className = "fld";
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.id = "pos-blank-" + blanks.childElementCount;
+        input.placeholder = "(vazio)";
+        input.value = draft.edits.get(item) || "";
+        label.htmlFor = input.id;
+        label.textContent = description + " · " + formatMoney(item.cents / 100);
+        input.addEventListener("input", () => {
+          draft.edits.set(item, input.value.trim());
+          draft.pivot = CV.TrancheQprof.fillBlanks(source, draft.edits);
+          render();
+        });
+        field.append(label, input);
+        blanks.append(field);
+      }
+      for (const group of source?.groups || []) {
+        if (!group.label) addField(group, "Rótulo (vazio)");
+        for (const item of group.situations) {
+          if (!item.name) addField(item, "Sit. adicional (vazio) · " + (group.label || "Sem rótulo"));
+        }
+      }
+      blanks.hidden = !blanks.childElementCount;
+    }
+
     function render() {
-      const draft = drafts[active];
-      const cedente = name.value.trim();
+      const draft = currentDraft();
+      if (!draft) return;
+      const cedente = daily ? draft.importedName : name.value.trim();
       const isGroup = Boolean(draft.groupCedentes);
       const nameLabel = isGroup ? groupLabel : "Cedente";
-      const { text: suggestion, special } = CV.TrancheQprof.observation(cedente, draft.pivot, isGroup);
-      const noteText = draft.note ?? (cedente ? suggestion : "");
+      const { text: observation, editable, special } = CV.TrancheQprof.observation(cedente, draft.pivot, isGroup, draft);
+      const noteText = cedente || draft.note !== null ? editable : "";
       if (note.value !== noteText) note.value = noteText;
       restoreNoteActions.hidden = draft.note === null || !cedente;
       pendingFile.disabled = !cedente;
-      const observation = [draft.allContacts ? allContactsSentence : "", noteText.trim()].filter(Boolean).join("\n\n");
-      const [starting, taken, ceiling] = amountFields.map((input, index) => {
-        const displayed = parseMoney(input.value);
-        // Preserve the Excel difference when rounding the values for display.
-        return Number.isFinite(displayed) ? draft.importedAmounts[index] ?? displayed : displayed;
-      });
+      // Na posição diária, use os números originais do Excel sem arredondamentos intermediários.
+      const [starting, taken, ceiling] = daily ? draft.importedAmounts : amountFields.map(input => parseMoney(input.value));
       const validNumbers = [starting, taken, ceiling].every(Number.isFinite);
       const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
       const settled = Math.max(0, difference);
-      [settled, taken, available].forEach((value, index) => {
+      if (!daily) [settled, taken, available].forEach((value, index) => {
         metrics[index].textContent = displayMoney(value);
       });
 
@@ -282,30 +293,37 @@
     }
 
     function renderImageFeedback() {
-      const draft = drafts[active];
+      const draft = currentDraft();
       imageFeedback.textContent = draft.imageStatus;
       imageFeedback.classList.toggle("position-error", draft.imageError);
       imageActions.hidden = !draft.image;
     }
 
     function showDraft() {
-      const draft = drafts[active];
-      fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
-      name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
-      allContacts.checked = draft.allContacts;
-      imageFile.value = "";
-      pendingFile.value = "";
-      renderPendingFile(draft);
-      select.value = String(active);
-      codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
-      copyCode.disabled = !draft.code;
-      const previous = tabs.querySelector('[aria-selected="true"]');
-      if (previous) {
-        previous.setAttribute("aria-selected", "false");
-        previous.tabIndex = -1;
+      const draft = currentDraft();
+      $("#pos-await-import").hidden = Boolean(draft);
+      $("#pos-pivot-controls").hidden = $("#pos-email-card").hidden = !draft;
+      tabs.hidden = chooser.hidden = !daily || !draft;
+      imageFile.value = pendingFile.value = "";
+      if (!draft) {
+        subject.value = note.value = "";
+        body.replaceChildren();
+        blanks.replaceChildren();
+        return;
       }
-      const tab = tabs.children[active];
-      if (tab) {
+      imageOption.open = Boolean(draft.image || draft.imageError);
+      renderPendingFile(draft);
+      renderBlanks(draft);
+      if (daily) {
+        select.value = String(active);
+        codeField.textContent = draft.code || "—";
+        copyCode.disabled = !draft.code;
+        const previous = tabs.querySelector('[aria-selected="true"]');
+        if (previous) {
+          previous.setAttribute("aria-selected", "false");
+          previous.tabIndex = -1;
+        }
+        const tab = tabs.children[active];
         tab.setAttribute("aria-selected", "true");
         tab.tabIndex = 0;
         panel.setAttribute("aria-labelledby", tab.id);
@@ -322,26 +340,49 @@
       render();
     }
 
-    function saveDraft() {
-      const draft = drafts[active];
-      draft.values = fields.map(input => input.value);
+    function showMode(selected) {
+      daily = selected.id === "pos-daily-tab";
+      for (const tab of modeTabs) {
+        const on = tab === selected;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        const section = document.getElementById(tab.getAttribute("aria-controls"));
+        section.hidden = !on;
+        if (on) section.append(output);
+      }
+      showDraft();
     }
 
+    for (const tab of modeTabs) {
+      tab.addEventListener("click", () => {
+        if (tab.getAttribute("aria-selected") === "true") return;
+        showMode(tab);
+        history.replaceState(null, "", daily ? "#/posicao?modo=diaria" : "#/posicao");
+      });
+      tab.addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? modeTabs[0] : event.key === "End" ? modeTabs[1] : modeTabs.find(item => item !== tab);
+        next.click();
+        next.focus();
+      });
+    }
+    CV.Bus.on("route:position", route => {
+      showMode(modeTabs[route.params.get("modo") === "diaria" ? 1 : 0]);
+    });
+
     function activate(index) {
-      if (index === active || !drafts[index]) return;
-      saveDraft();
+      if (!daily || index === active || !spreadsheetDrafts[index]) return;
       active = index;
       showDraft();
     }
 
-    function showImports(selected) {
-      const imported = trancheDraft ? [...spreadsheetDrafts, trancheDraft] : spreadsheetDrafts;
-      drafts = imported.length ? imported : [makeDraft()];
-      active = Math.max(0, imported.indexOf(selected));
+    function setDailyPositions(records) {
+      spreadsheetDrafts = importedDrafts(records);
+      active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      const sharedName = trancheDraft && spreadsheetDrafts.some(draft => draft.importedName === trancheDraft.importedName);
-      imported.forEach((draft, index) => {
+      spreadsheetDrafts.forEach((draft, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -351,18 +392,17 @@
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = sharedName && draft === trancheDraft ? draft.tabLabel + " · QPROF" : draft.tabLabel;
+        button.textContent = draft.tabLabel;
         buttons.append(button);
-        options.append(new Option(draft.groupCedentes ? draft.tabLabel : draft.importedName, index));
+        options.append(new Option(draft.tabLabel, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
-      tabs.hidden = chooser.hidden = !imported.length;
-      showDraft();
+      if (daily) showDraft();
     }
 
     async function attachImage(file) {
-      const draft = drafts[active];
+      const draft = currentDraft();
       const job = ++draft.imageJob;
       draft.imageStatus = "Lendo a imagem…";
       draft.imageError = false;
@@ -377,7 +417,7 @@
         draft.imageStatus = error.message;
         draft.imageError = true;
       }
-      if (draft !== drafts[active]) return;
+      if (draft !== currentDraft()) return;
       renderImageFeedback();
       render();
     }
@@ -385,6 +425,7 @@
     file.addEventListener("change", async () => {
       const request = ++upload;
       const source = file.files[0];
+      setDailyPositions([]);
       if (!source) {
         status(importStatus, "");
         return;
@@ -398,9 +439,7 @@
       try {
         const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
-        saveDraft();
-        spreadsheetDrafts = importedDrafts(records);
-        showImports(spreadsheetDrafts[0] || trancheDraft);
+        setDailyPositions(records);
         if (!records.length) {
           status(importStatus, "Nenhum cedente com diferença positiva na planilha.");
           return;
@@ -423,20 +462,22 @@
 
       status(qprofStatus, "Lendo o CSV do QPROF…");
       try {
-        const { name, final, pivot, groupCedentes } = await CV.TrancheQprof.read(source, { allowGroup: true });
+        const report = await CV.TrancheQprof.read(source, { allowGroup: true });
         if (request !== qprofUpload) return;
-        saveDraft();
+        const { final, pivot, groupCedentes, onlyNormal } = report;
+        $("#pos-qprof-file-name").textContent = source.name;
         trancheDraft = {
-          ...makeDraft([name, "", inputValue.format(final), ""]),
-          importedName: name,
-          tabLabel: groupCedentes ? groupLabel : name,
-          groupCedentes,
-          pivot,
+          ...makeDraft(), importedName: report.name, groupCedentes, onlyNormal,
+          pivot, sourcePivot: pivot, edits: new Map(),
           pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
-        showImports(trancheDraft);
+        name.labels[0].textContent = groupCedentes ? groupLabel : "Cedente";
+        name.value = report.name;
+        amountFields[0].value = amountFields[2].value = "";
+        amountFields[1].value = inputValue.format(final);
+        if (!daily) showDraft();
         status(qprofStatus, groupCedentes
           ? "Valores consolidados. Informe o nome do Grupo Eco Cedente, o valor inicial e o valor limite."
           : "Valor final preenchido. Informe o valor inicial e o valor limite.");
@@ -448,13 +489,13 @@
     pendingFile.addEventListener("change", async () => {
       const source = pendingFile.files[0];
       if (!source) return;
-      const draft = drafts[active];
+      const draft = currentDraft();
       const job = ++draft.pendingJob;
       pendingFile.value = "";
       function feedback(message, error = false) {
         draft.pendingStatus = message;
         draft.pendingError = error;
-        if (draft === drafts[active]) renderPendingFile(draft);
+        if (draft === currentDraft()) renderPendingFile(draft);
       }
       if (!/\.csv$/i.test(source.name)) {
         feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
@@ -465,7 +506,7 @@
       try {
         const report = await CV.TrancheQprof.read(source, { requireDetails: true, allowGroup: Boolean(draft.groupCedentes) });
         if (job !== draft.pendingJob) return;
-        const expected = draft.importedName || (draft === drafts[active] ? name.value : draft.values[0]) || "";
+        const expected = draft.importedName || name.value;
         const normalizeCompany = company => CV.U.norm(company.trim()).replace(/\s+/g, " ");
         const selected = new Set((draft.groupCedentes || [expected]).map(normalizeCompany));
         const fromFile = (report.groupCedentes || [report.name]).map(normalizeCompany);
@@ -473,11 +514,15 @@
           throw new Error(draft.groupCedentes ? "O CSV precisa conter os mesmos cedentes do grupo selecionado."
             : "O cedente do CSV é diferente do selecionado. Confira o arquivo.");
         }
-        draft.pivot = report.pivot;
+        draft.pivot = draft.sourcePivot = report.pivot;
+        draft.edits = new Map();
         draft.pendingFileName = source.name;
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
           : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
-        if (draft === drafts[active]) render();
+        if (draft === currentDraft()) {
+          renderBlanks(draft);
+          render();
+        }
       } catch (error) {
         if (job === draft.pendingJob) feedback(error.message, true);
       }
@@ -485,7 +530,7 @@
 
     select.addEventListener("change", () => activate(Number(select.value)));
     copyCode.addEventListener("click", () => {
-      const { code } = drafts[active];
+      const { code } = currentDraft();
       if (code) copy(code);
     });
     tabs.addEventListener("click", event => {
@@ -495,7 +540,7 @@
     tabs.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const last = drafts.length - 1;
+      const last = spreadsheetDrafts.length - 1;
       let index = event.key === "Home" ? 0 : last;
       if (event.key === "ArrowLeft") index = active ? active - 1 : last;
       if (event.key === "ArrowRight") index = active === last ? 0 : active + 1;
@@ -515,7 +560,7 @@
       attachImage(image);
     });
     $("#pos-remove-image").addEventListener("click", () => {
-      const draft = drafts[active];
+      const draft = currentDraft();
       draft.imageJob++;
       draft.image = "";
       draft.imageStatus = "Imagem removida.";
@@ -536,18 +581,9 @@
       }
     });
     view.addEventListener("input", event => {
-      const draft = drafts[active];
-      if (event.target === name && draft.groupCedentes) {
-        draft.tabLabel = name.value.trim() || groupLabel;
-        tabs.children[active].textContent = draft.tabLabel;
-        select.selectedOptions[0].textContent = draft.tabLabel;
-      }
-      if (event.target === note) draft.note = note.value;
-      const index = amountFields.indexOf(event.target);
-      if (index !== -1) {
-        draft.importedAmounts[index] = undefined;
-        groupAmountInput(event.target, event);
-      }
+      const draft = currentDraft();
+      if (event.target === note && draft) draft.note = note.value;
+      if (amountFields.includes(event.target)) groupAmountInput(event.target, event);
       if (fields.includes(event.target) || event.target === note) render();
     });
     view.addEventListener("change", event => {
@@ -559,39 +595,16 @@
         render();
       }
     });
-    allContacts.addEventListener("change", () => {
-      drafts[active].allContacts = allContacts.checked;
-      render();
-    });
     $("#pos-restore-note").addEventListener("click", () => {
-      drafts[active].note = null;
+      currentDraft().note = null;
       render();
       note.focus();
     });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
-    copyEmail.addEventListener("click", async () => {
-      if (copyEmail.disabled) return;
-      const draft = drafts[active];
-      const text = body.innerText;
-      if (!draft.image && !draft.pivot) {
-        copy(text);
-        return;
-      }
-      try {
-        const item = new ClipboardItem({
-          "text/html": new Blob([body.innerHTML], { type: "text/html" }),
-          "text/plain": new Blob([text], { type: "text/plain" })
-        });
-        await navigator.clipboard.write([item]);
-        if (draft === drafts[active]) copyStatus.textContent = draft.image ? "Corpo do e-mail copiado com a imagem."
-          : "Corpo do e-mail copiado com a tabela.";
-      } catch {
-        if (draft !== drafts[active]) return;
-        window.getSelection()?.selectAllChildren(body);
-        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a formatação.";
-      }
+    copyEmail.addEventListener("click", () => {
+      if (!copyEmail.disabled) CV.EmailView.copyBody(body, copyStatus);
     });
-    showDraft();
+    showMode(modeTabs[0]);
   }
 
   CV.PositionController = { init };

@@ -107,5 +107,38 @@ test("gera a observação por situação sem a frase de novos contatos quando a 
 
   const regular = await read(details(["Exemplo;200 - Outro;Não Atendeu por telefone;0,00"]));
   assert.equal(observation(regular.name, regular.pivot).text,
+    "100% dos contatos foram realizados por telefone, whatsapp e e-mail.\n\n" +
     "Após novos contatos, atualizaremos a posição da tranche.\n\nDúvidas permanecemos a disposição.");
+});
+
+test("confirma 100% apenas quando todos os rótulos são de ligação, inclusive após edição da observação", async () => {
+  const phrase = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
+  const editable = "Texto editado.";
+  for (const label of ["15", "020 - Especial", "Rótulo 23", "26", "", "(vazio)", "Sem código", "8", "14 - Intercompany", "200"]) {
+    const report = await read(details(["Exemplo;8 - Normal;Não Atende;9,00", "Exemplo;" + label + ";;1,00"]));
+    const { text } = observation(report.name, report.pivot, false, { note: editable });
+    assert.equal(text, ["8", "14 - Intercompany", "200"].includes(label) ? phrase + "\n\n" + editable : editable, label);
+  }
+  const normal = await read(new Blob(["Cedente;Vlr. Aberto;Rótulo\nExemplo;10;8"]));
+  assert.equal(observation(normal.name, normal.pivot, false, normal).text.split("\n")[0], phrase);
+  assert.doesNotMatch(observation("Sem CSV").text, /100%/);
+  const mixed = await read(new Blob(["Cedente;Vlr. Aberto;Rótulo\nExemplo;10;8\nExemplo;1;23"]));
+  assert.doesNotMatch(observation(mixed.name, mixed.pivot, false, mixed).text, /100%/);
+});
+
+test("corrigir os vazios combina grupos iguais sem perder centavos nem alterar a tabela de origem", async () => {
+  const { pivot } = await read(details([
+    "Exemplo;8;Não Atende;0,01", "Exemplo;8;(vazio);0,02", "Exemplo;(VAZIO);;0,04"
+  ]));
+  const [regular, blank] = pivot.groups;
+  const edits = new Map([[blank, "8"], [blank.situations[0], "Não Atende"], [regular.situations[1], "Não Atende"]]);
+  const edited = window.CV.TrancheQprof.fillBlanks(pivot, edits);
+  assert.equal(edited.totalCents, 7);
+  assert.equal(edited.groups.length, 1);
+  assert.equal(edited.groups[0].situations.length, 1);
+  assert.equal(edited.groups[0].situations[0].cents, 7);
+  assert.match(observation("Exemplo", edited).text, /^100%/);
+  assert.equal(blank.label, "");
+  assert.equal(regular.situations[1].name, "");
+  assert.doesNotMatch(observation("Exemplo", pivot).text, /100%/);
 });
