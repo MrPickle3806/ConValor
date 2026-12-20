@@ -17,6 +17,11 @@
     const select = $("#qprof-requests-company", card);
     const status = $("#qprof-requests-status", card);
     const buttons = $$("[data-qprof-request]", card);
+    const preview = $("#contact-preview");
+    const subject = $("#contact-subject");
+    const body = $("#contact-email");
+    const attachment = $("#contact-attachment");
+    const copyStatus = $("#contact-copy-status");
     const format = new Intl.NumberFormat("pt-BR");
     const lineCount = count => format.format(count) + (count === 1 ? " linha" : " linhas");
     let reports = [];
@@ -27,7 +32,16 @@
       status.classList.toggle("spreadsheet-error", error);
     }
 
+    function clearPreview() {
+      preview.hidden = true;
+      subject.value = "";
+      body.replaceChildren();
+      attachment.hidden = true;
+      attachment.textContent = copyStatus.textContent = "";
+    }
+
     function showSelection() {
+      clearPreview();
       const report = reports[select.value];
       for (const button of buttons) button.disabled = !report?.[button.dataset.qprofRequest].length;
       feedback(report ? lineCount(report.contatos.length) + " de contatos e " +
@@ -56,25 +70,44 @@
         select.disabled = false;
         if (reports.length === 1) select.value = "0";
         showSelection();
-        if (reports.length > 1) feedback(format.format(reports.length) + " cedentes encontrados. Selecione um para baixar as planilhas.");
+        if (reports.length > 1) feedback(format.format(reports.length) + " cedentes encontrados. Selecione um para continuar.");
       } catch (error) {
         if (current === request) feedback(error.message || "Não foi possível ler o CSV do QPROF.", true);
       }
     });
 
+    function downloadReport(kind) {
+      const report = reports[select.value];
+      if (!report?.[kind].length) return;
+      try {
+        const { filename, mime, bytes } = CV.QprofRequests.generate(report, kind);
+        download(filename, mime, bytes);
+        feedback("Planilha de " + kind + " pronta. Confira os downloads do navegador.");
+        if (kind === "contatos" && !body.querySelector("table")) {
+          attachment.textContent = "Mais de 10 contatos. Anexe ao e-mail o arquivo “" + filename + "”.";
+          attachment.hidden = false;
+        }
+      } catch (error) {
+        feedback(error.message || "Não foi possível gerar a planilha.", true);
+      }
+    }
+
     select.addEventListener("change", showSelection);
+    $("#contact-copy-subject").addEventListener("click", () => CV.U.copy(subject.value));
+    $("#contact-copy-email").addEventListener("click", () => CV.EmailView.copyBody(body, copyStatus));
+    $("#contact-download").addEventListener("click", () => downloadReport("contatos"));
     for (const button of buttons) {
       button.addEventListener("click", () => {
         const report = reports[select.value];
         const kind = button.dataset.qprofRequest;
         if (!report?.[kind].length) return;
-        try {
-          const { filename, mime, bytes } = CV.QprofRequests.generate(report, kind);
-          download(filename, mime, bytes);
-          feedback("Planilha de " + kind + " pronta. Confira os downloads do navegador.");
-        } catch (error) {
-          feedback(error.message || "Não foi possível gerar a planilha.", true);
-        }
+        clearPreview();
+        if (kind === "canhotos") return downloadReport(kind);
+        subject.value = "Solicitação atualizada de contatos - " + report.name;
+        const inline = CV.EmailView.contactRequest(body, report.contatos);
+        preview.hidden = false;
+        if (inline) feedback("A prévia inclui a tabela de contatos. Você também pode baixar a planilha.");
+        else downloadReport(kind);
       });
     }
   }

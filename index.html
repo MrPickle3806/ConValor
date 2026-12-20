@@ -1119,11 +1119,11 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   align-items: start;
 }
 
-.spreadsheet-fields input[type=file] {
+:is(.spreadsheet-fields, .position-source) .fld > input[type=file] {
   padding: 4px;
 }
 
-.spreadsheet-fields input[type=file]::file-selector-button {
+:is(.spreadsheet-fields, .position-source) .fld > input[type=file]::file-selector-button {
   border: 0;
   color: var(--tx);
   background: var(--sf);
@@ -1229,6 +1229,29 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   .spreadsheet-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.contact-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+#contact-attachment {
+  overflow-wrap: anywhere;
+}
+
+.contact-table {
+  overflow-x: auto;
+  margin-bottom: 1.5em;
+}
+
+.contact-table table {
+  margin-bottom: 0 !important;
+  min-width: 640px;
 }
 
 </style>
@@ -1459,6 +1482,138 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
   margin-bottom: 12px;
 }
 
+.position-modes {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: var(--sf);
+  border: 1px solid var(--bo);
+  border-radius: 12px;
+}
+
+.position-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--mu);
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.position-modes button:not([aria-selected="true"]):hover {
+  background: var(--s2);
+  color: var(--pr);
+}
+
+.position-modes [aria-selected="true"] {
+  color: var(--sf);
+  background: var(--pr);
+}
+
+.position-modes button:focus-visible,
+.position-image-option summary:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.position-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.position-source .position-file,
+.position-source .position-status {
+  margin: 0;
+}
+
+.position-source .position-status {
+  grid-column: 1 / -1;
+}
+
+.position-source .sub,
+#pos-await-import {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mu);
+}
+
+#pos-pending-file-help {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.position-image-option {
+  margin-block: 6px;
+}
+
+.position-image-option summary {
+  width: fit-content;
+  padding-block: 6px;
+  cursor: pointer;
+  color: var(--pr);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.position-blanks:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 14px 0;
+  border-block: 1px solid var(--bo);
+}
+
+.position-blanks label,
+.position-status {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .position-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .position-source .position-file {
+    max-width: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .position-modes {
+    width: 100%;
+  }
+
+  .position-modes button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+
+  .position-modes .i {
+    display: none;
+  }
+
+  #pos-output .position-actions button,
+  #contact-preview .position-actions button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}
+
 </style>
 <style>
 .kb-search {
@@ -1656,6 +1811,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
 <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
 <symbol id="note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6"/></symbol>
 <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
 </defs></svg>
@@ -1784,50 +1940,9 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 </section>
 
 <section class="view" id="v-spreadsheets" hidden>
-  <div class="card">
-    <h2>Tranche tomada</h2>
-    <p class="sub">Converta as exportações do Metabase em relatórios com as tranches extrapoladas, em atenção e disponíveis.</p>
-    <form id="tranche-spreadsheet-form">
-      <div class="fg spreadsheet-fields">
-        <div class="fld">
-          <label for="tranche-spreadsheet-file">Arquivos do Metabase (.xlsx)</label>
-          <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" multiple required>
-          <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">Selecione até 12 arquivos. O processamento é feito neste navegador.</p>
-        </div>
-        <div class="fld" id="tranche-spreadsheet-single">
-          <label for="tranche-spreadsheet-date">Data do relatório</label>
-          <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
-          <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
-        </div>
-      </div>
-      <fieldset class="spreadsheet-batch" id="tranche-spreadsheet-batch" hidden>
-        <legend>Relatório de vários arquivos</legend>
-        <div class="fld">
-          <label for="tranche-spreadsheet-mode">Formato de saída</label>
-          <select id="tranche-spreadsheet-mode" disabled>
-            <option value="consolidated">Consolidar em uma planilha (.xlsx)</option>
-            <option value="separate">Baixar planilhas separadas em um .zip</option>
-          </select>
-        </div>
-        <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
-        <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
-      </fieldset>
-      <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
-      <button class="btn" type="submit">
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
-      </button>
-    </form>
-    <p class="spreadsheet-status" id="tranche-spreadsheet-status" role="status"></p>
-    <dl class="spreadsheet-counts" id="tranche-spreadsheet-counts" aria-label="Tranches por situação" hidden>
-      <div><dt>Extrapoladas</dt><dd data-count="extrapolated"></dd></div>
-      <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
-      <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
-    </dl>
-    <p class="spreadsheet-hint"><a href="#/posicao">Montar uma posição com a planilha preenchida</a></p>
-  </div>
   <div class="card" id="qprof-requests">
-    <h2>Solicitações do QPROF</h2>
-    <p class="sub" id="qprof-requests-help">Importe o CSV para baixar as planilhas de contatos e canhotos por cedente. O arquivo é processado neste navegador.</p>
+    <h2>Solicitações de Contato/Canhoto</h2>
+    <p class="sub" id="qprof-requests-help">Importe o CSV do Qprof e escolha um cedente para solicitar contatos ou baixar os canhotos. Os dados ficam neste navegador.</p>
     <div class="fg spreadsheet-fields">
       <div class="fld">
         <label for="qprof-requests-file">Exportação do QPROF (.csv)</label>
@@ -1840,7 +1955,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
     </div>
     <div class="spreadsheet-actions">
       <button class="btn" type="button" data-qprof-request="contatos" disabled>
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Contatos
+        <svg class="i" aria-hidden="true"><use href="#mail"/></svg>Sol.Contato
       </button>
       <button class="btn sc" type="button" data-qprof-request="canhotos" disabled>
         <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Canhotos
@@ -1848,117 +1963,200 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
     </div>
     <p class="spreadsheet-status" id="qprof-requests-status" role="status"></p>
   </div>
+  <div class="card" id="contact-preview" hidden>
+    <div class="contact-heading">
+      <h2>Prévia do e-mail</h2>
+      <button class="ib" type="button" id="contact-download">
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar planilha de contatos
+      </button>
+    </div>
+    <p class="sub" id="contact-attachment" hidden></p>
+    <div class="fld">
+      <label for="contact-subject">Assunto do e-mail</label>
+      <input id="contact-subject" readonly>
+    </div>
+    <div class="position-note">
+      <h3 class="position-body-label" id="contact-email-label">Corpo do e-mail</h3>
+      <div class="position-email" id="contact-email" role="region" aria-labelledby="contact-email-label"></div>
+    </div>
+    <div class="position-actions">
+      <button class="btn sc" type="button" id="contact-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+      <button class="btn" type="button" id="contact-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+    </div>
+    <p class="position-status" id="contact-copy-status" role="status"></p>
+  </div>
 </section>
 
 <section class="view" id="v-position" hidden>
-  <div class="card">
-    <h2>Importar Tranche Tomada</h2>
-    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe a planilha salva. A prévia inclui os cedentes com diferença positiva, listados na aba <strong>Cedentes para posição</strong>. A planilha e as imagens são processadas neste navegador.</p>
-    <div class="fld position-file">
-      <label for="pos-file">Planilha preenchida (.xlsx)</label>
-      <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
-    </div>
-    <p class="position-status" id="pos-import-status" role="status"></p>
+  <div class="position-modes" role="tablist" aria-label="Tipo de posição">
+    <button type="button" role="tab" id="pos-tranche-tab" aria-controls="pos-tranche" aria-selected="true">
+      <svg class="i" aria-hidden="true"><use href="#note"/></svg>Posição de Tranche
+    </button>
+    <button type="button" role="tab" id="pos-daily-tab" aria-controls="pos-daily" aria-selected="false" tabindex="-1">
+      <svg class="i" aria-hidden="true"><use href="#cal"/></svg>Posição Diária
+    </button>
   </div>
-
-  <div class="card">
-    <h2>Importar tranche</h2>
-    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. Se houver vários cedentes, informe o nome do grupo econômico. O arquivo é lido neste navegador.</p>
-    <div class="fld position-file">
-      <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
-      <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
-    </div>
-    <p class="position-status" id="pos-qprof-status" role="status"></p>
-  </div>
-
-  <div class="card">
-    <h2>Posição da tranche</h2>
-    <div class="fg position-fields">
-      <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
-      <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-      <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-      <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-    </div>
-    <dl class="position-values" aria-label="Valores calculados">
-      <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
-      <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
-      <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
-    </dl>
-  </div>
-
-  <div class="card">
-    <h2>Pendências na tranche</h2>
-    <div class="position-cedente-fields" id="pos-choose" hidden>
-      <div class="fld">
-        <label for="pos-cedente-select">Cedente da imagem</label>
-        <select id="pos-cedente-select"></select>
+  <div id="pos-tranche" role="tabpanel" aria-labelledby="pos-tranche-tab">
+    <div class="card position-source">
+      <div>
+        <h2>Importar tranche do Qprof</h2>
+        <p class="sub" id="pos-qprof-help">O CSV preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela. Para vários cedentes, informe o nome do grupo econômico.</p>
       </div>
-      <div class="fld">
-        <label for="pos-copy-code">COD.CEDENTE</label>
-        <button class="btn sc position-code" id="pos-copy-code" type="button" title="Copiar código do cedente" aria-label="Copiar código do cedente" aria-describedby="pos-cedente-code" disabled>
-          <span id="pos-cedente-code"></span><svg class="i" aria-hidden="true"><use href="#copy"/></svg>
+      <div class="fld position-file">
+        <label for="pos-qprof-file">Exportação do Qprof (.csv)</label>
+        <div class="position-file-picker">
+          <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+          <span class="position-file-name" id="pos-qprof-file-name">Nenhum arquivo escolhido</span>
+          <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-file-name pos-qprof-help">
+        </div>
+      </div>
+      <p class="position-status" id="pos-qprof-status" role="status"></p>
+    </div>
+    <div class="card">
+      <h2>Informações da tranche</h2>
+      <div class="fg position-fields">
+        <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
+        <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+        <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+        <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      </div>
+      <dl class="position-values" aria-label="Valores calculados">
+        <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
+        <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
+        <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div id="pos-daily" role="tabpanel" aria-labelledby="pos-daily-tab" hidden>
+    <div class="card">
+      <h2>Tranche Tomada</h2>
+      <p class="sub">Converta as exportações do Metabase em relatórios com as tranches extrapoladas, em atenção e disponíveis.</p>
+      <form id="tranche-spreadsheet-form">
+        <div class="fg spreadsheet-fields">
+          <div class="fld">
+            <label for="tranche-spreadsheet-file">Arquivos do Metabase (.xlsx)</label>
+            <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" multiple required>
+            <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">Selecione até 12 arquivos. O processamento é feito neste navegador.</p>
+          </div>
+          <div class="fld" id="tranche-spreadsheet-single">
+            <label for="tranche-spreadsheet-date">Data do relatório</label>
+            <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
+            <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
+          </div>
+        </div>
+        <fieldset class="spreadsheet-batch" id="tranche-spreadsheet-batch" hidden>
+          <legend>Relatório de vários arquivos</legend>
+          <div class="fld">
+            <label for="tranche-spreadsheet-mode">Formato de saída</label>
+            <select id="tranche-spreadsheet-mode" disabled>
+              <option value="consolidated">Consolidar em uma planilha (.xlsx)</option>
+              <option value="separate">Baixar planilhas separadas em um .zip</option>
+            </select>
+          </div>
+          <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
+          <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
+        </fieldset>
+        <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
+        <button class="btn" type="submit">
+          <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
         </button>
-      </div>
+      </form>
+      <p class="spreadsheet-status" id="tranche-spreadsheet-status" role="status"></p>
+      <dl class="spreadsheet-counts" id="tranche-spreadsheet-counts" aria-label="Tranches por situação" hidden>
+        <div><dt>Extrapoladas</dt><dd data-count="extrapolated"></dd></div>
+        <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
+        <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
+      </dl>
     </div>
-    <div class="fld position-file">
-      <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
-      <div class="position-file-picker">
-        <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
-        <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
-        <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+    <div class="card position-source">
+      <div>
+        <h2>Importar Tranche Tomada</h2>
+        <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> na planilha gerada em <strong>Tranche Tomada</strong>, salve e importe aqui para criar as posições para a equipe comercial. Só entram os cedentes com diferença positiva.</p>
       </div>
-      <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
-      <p class="position-status" id="pos-pending-file-status" role="status"></p>
-    </div>
-    <div class="position-attachment">
-      <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
-        <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
-        <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+      <div class="fld position-file">
+        <label for="pos-file">Planilha preenchida (.xlsx)</label>
+        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
       </div>
-      <div class="fld">
-        <label for="pos-image-file">Selecionar imagem</label>
-        <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
-        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
-      </div>
-    </div>
-    <p class="position-status" id="pos-image-status" role="status"></p>
-    <div class="position-actions" id="pos-image-actions" hidden>
-      <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
-    </div>
-    <div class="position-note">
-      <div class="fld">
-        <label for="pos-note">Observação (opcional)</label>
-        <textarea id="pos-note" rows="6" maxlength="4000"></textarea>
-      </div>
-      <label class="chk position-note">
-        <input type="checkbox" id="pos-all-contacts">
-        <span>Incluir “100% dos contatos foram realizados por telefone, whatsapp e e-mail.”</span>
-      </label>
-      <div class="position-actions" id="pos-restore-note-actions" hidden>
-        <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
-      </div>
+      <p class="position-status" id="pos-import-status" role="status"></p>
     </div>
   </div>
-
-  <div class="card">
-    <h2>Prévia do e-mail</h2>
-    <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
-    <div class="position-preview" id="pos-preview-panel">
-      <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
-      <div id="pos-preview" hidden>
-        <div class="fld">
-          <label for="pos-subject">Assunto do e-mail</label>
-          <input id="pos-subject" readonly>
+  <div id="pos-output">
+    <div class="card">
+      <h2>Montar tabela dinâmica</h2>
+      <p class="sub" id="pos-await-import" hidden>Importe a planilha preenchida para selecionar um cedente e montar a tabela.</p>
+      <div id="pos-pivot-controls">
+        <div class="position-cedente-fields" id="pos-choose" hidden>
+          <div class="fld">
+            <label for="pos-cedente-select">Cedente</label>
+            <select id="pos-cedente-select"></select>
+          </div>
+          <div class="fld">
+            <label for="pos-copy-code">COD.CEDENTE</label>
+            <button class="btn sc position-code" id="pos-copy-code" type="button" title="Copiar código do cedente" aria-label="Copiar código do cedente" aria-describedby="pos-cedente-code" disabled>
+              <span id="pos-cedente-code"></span><svg class="i" aria-hidden="true"><use href="#copy"/></svg>
+            </button>
+          </div>
         </div>
+        <div class="fld position-file">
+          <label for="pos-pending-file">CSV de pendências do Qprof (.csv)</label>
+          <div class="position-file-picker">
+            <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+            <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
+            <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+          </div>
+          <p class="sub" id="pos-pending-file-help">Use o CSV detalhado com Rótulo, Sit. Adicional e Vlr. Aberto.</p>
+          <p class="position-status" id="pos-pending-file-status" role="status"></p>
+        </div>
+        <div class="position-blanks" id="pos-blanks" hidden></div>
+        <details class="position-image-option" id="pos-image-option">
+          <summary>Usar imagem no lugar da tabela</summary>
+          <div class="position-attachment">
+            <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
+              <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
+              <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+            </div>
+            <div class="fld">
+              <label for="pos-image-file">Selecionar imagem</label>
+              <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
+              <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
+            </div>
+          </div>
+          <p class="position-status" id="pos-image-status" role="status"></p>
+          <div class="position-actions" id="pos-image-actions" hidden>
+            <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
+          </div>
+        </details>
         <div class="position-note">
-          <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
-          <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+          <div class="fld">
+            <label for="pos-note">Observação (opcional)</label>
+            <textarea id="pos-note" rows="4" maxlength="4000"></textarea>
+          </div>
+          <div class="position-actions" id="pos-restore-note-actions" hidden>
+            <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
+          </div>
         </div>
-        <div class="position-actions">
-          <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
-          <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+      </div>
+    </div>
+    <div class="card" id="pos-email-card">
+      <h2>Prévia do e-mail</h2>
+      <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
+      <div class="position-preview" id="pos-preview-panel">
+        <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+        <div id="pos-preview" hidden>
+          <div class="fld">
+            <label for="pos-subject">Assunto do e-mail</label>
+            <input id="pos-subject" readonly>
+          </div>
+          <div class="position-note">
+            <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
+            <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+          </div>
+          <div class="position-actions">
+            <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+            <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+          </div>
+          <p class="position-status" id="pos-copy-status" role="status"></p>
         </div>
-        <p class="position-status" id="pos-copy-status" role="status"></p>
       </div>
     </div>
   </div>
@@ -4098,6 +4296,16 @@ SOFTWARE.
 
   const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });
   const specialLabels = { 20: "rótulo 20 (comissárias)", 23: "rótulo 23 (Escrow)" };
+  const receiptLabels = new Set([15, 20, 23, 26]);
+  const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
+
+  function requiresReceipt(code) {
+    return receiptLabels.has(code);
+  }
+
+  function normalCall(code) {
+    return code !== null && !requiresReceipt(code);
+  }
 
   function* csvRows(source) {
     const cell = /("[^"]*(?:""[^"]*)*"|[^";\r\n]*)(;|\r\n|[\r\n]|$)/gy;
@@ -4149,6 +4357,8 @@ SOFTWARE.
   }
 
   function addPending(groups, label, situation, cents) {
+    if (normalized(label) === "(vazio)") label = "";
+    if (normalized(situation) === "(vazio)") situation = "";
     const key = normalized(label);
     const situationKey = normalized(situation);
     const group = groups.get(key) || { label, cents: 0, situations: new Map() };
@@ -4157,6 +4367,26 @@ SOFTWARE.
     entry.cents = addCents(entry.cents, cents);
     group.situations.set(situationKey, entry);
     groups.set(key, group);
+  }
+
+  function pivotTable(groups, totalCents) {
+    return {
+      totalCents,
+      groups: sortLabels(groups.values(), "label").map(group => ({
+        ...group, situations: sortLabels(group.situations.values(), "name")
+      }))
+    };
+  }
+
+  // As substituições pertencem às linhas originais, mesmo se o novo texto unir dois grupos.
+  function fillBlanks(pivot, edits) {
+    const groups = new Map();
+    for (const group of pivot.groups) {
+      for (const item of group.situations) {
+        addPending(groups, group.label || edits.get(group) || "", item.name || edits.get(item) || "", item.cents);
+      }
+    }
+    return pivotTable(groups, pivot.totalCents);
   }
 
   async function readCsv(file) {
@@ -4198,6 +4428,7 @@ SOFTWARE.
     if (!groups && requireDetails) throw new Error("Use um CSV do QPROF com as colunas Rótulo e Sit. Adicional.");
 
     const cedentes = new Map();
+    let onlyNormal = labelColumn >= 0;
     let total = 0;
     for (const { row, line } of rows) {
       const cedente = row[cedenteColumn].trim();
@@ -4209,22 +4440,17 @@ SOFTWARE.
       if (!Number.isSafeInteger(cents)) throw new Error("Confira Vlr. Aberto na linha " + line + " do CSV.");
       total = addCents(total, cents);
       if (groups) addPending(groups, row[labelColumn].trim(), row[situationColumn].trim(), cents);
+      else if (onlyNormal) onlyNormal = normalCall(labelCode(row[labelColumn]));
     }
     if (!cedentes.size) throw new Error("O CSV do QPROF está sem títulos.");
     const result = { name: cedentes.size === 1 ? cedentes.values().next().value : "", final: total / 100 };
     if (cedentes.size > 1) result.groupCedentes = Array.from(cedentes.values());
-    if (groups) {
-      result.pivot = {
-        totalCents: total,
-        groups: sortLabels(groups.values(), "label").map(group => ({
-          ...group, situations: sortLabels(group.situations.values(), "name")
-        }))
-      };
-    }
+    if (groups) result.pivot = pivotTable(groups, total);
+    else if (onlyNormal) result.onlyNormal = true;
     return result;
   }
 
-  function observation(name, pivot, isGroup = false) {
+  function observation(name, pivot, isGroup = false, { note = null, onlyNormal = false } = {}) {
     const groups = pivot?.groups || [];
     const codes = groups.map(({ label }) => labelCode(label));
     const onlySpecialLabels = codes.length > 0 && codes.every(code => Object.hasOwn(specialLabels, code));
@@ -4245,10 +4471,15 @@ SOFTWARE.
     }
     if (!onlySpecialLabels) paragraphs.push("Após novos contatos, atualizaremos a posição da tranche.");
     paragraphs.push("Dúvidas permanecemos a disposição.");
-    return { text: paragraphs.join("\n\n"), special };
+    const editable = note ?? paragraphs.join("\n\n");
+    const includeContacts = pivot ? codes.length > 0 && codes.every(normalCall) : onlyNormal;
+    const text = includeContacts
+      ? [allContactsSentence, editable.replaceAll(allContactsSentence, "").trim()].filter(Boolean).join("\n\n")
+      : editable.trim();
+    return { text, editable, special };
   }
 
-  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode };
+  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode, requiresReceipt, fillBlanks };
 })(window.CV);
 
 </script>
@@ -4256,7 +4487,6 @@ SOFTWARE.
 (function (CV) {
   "use strict";
 
-  const retainedReceipts = new Set([15, 20, 23, 26]);
   const excludedContacts = new Set([20, 23, 26]);
   const byName = new Intl.Collator("pt-BR");
   const receiptStatus = "Aguardando cedente enviar canhoto";
@@ -4307,7 +4537,7 @@ SOFTWARE.
         const fields = contacts.map(({ key }) => get(key));
         cedente.contatos.set(JSON.stringify(fields), fields);
       }
-      if (retainedReceipts.has(code)) {
+      if (CV.TrancheQprof.requiresReceipt(code)) {
         cedente.canhotos.push({ values: receipts.map(({ key }) => get(key)), line });
       }
       cedentes.set(name, cedente);
@@ -4340,7 +4570,7 @@ SOFTWARE.
     return { ...book, filename: "Solicitação atualizada de " + kind + " " + name + ".xlsx" };
   }
 
-  CV.QprofRequests = { read, generate };
+  CV.QprofRequests = { read, generate, contactHeaders: contacts.map(column => column.title) };
 })(window.CV);
 
 </script>
@@ -4353,6 +4583,117 @@ CV.Common={
  RSB:{late:["rd","Vencido"],today:["wn","Hoje"],pend:["in","Pendente"],done:["ok","Concluído"]},
  empty:function(t){return'<div class="em">'+U.esc(t)+"</div>"}
 };})(window.CV);
+
+</script>
+<script>
+(function (CV) {
+  "use strict";
+
+  const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
+
+  function greeting(date = new Date(), evening = true) {
+    const currentHour = Number(hour.format(date));
+    if (currentHour < 12) return "bom dia";
+    return evening && currentHour >= 18 ? "boa noite" : "boa tarde";
+  }
+
+  // O estilo vai junto do HTML copiado para o cliente de e-mail.
+  function tableWithHeaders(label, headers, widths) {
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", label);
+    table.style.cssText = "width:100%;max-width:760px;table-layout:fixed;border-collapse:collapse;margin:0 0 12px;font-size:13px;color:#132a3b";
+    const header = table.createTHead().insertRow();
+    header.style.backgroundColor = "#59bddf";
+    headers.forEach((title, index) => {
+      const cell = appendCell(header, title, "col");
+      cell.style.width = widths[index] + "%";
+    });
+    return table;
+  }
+
+  function appendCell(row, value, scope = "") {
+    const cell = document.createElement(scope ? "th" : "td");
+    cell.textContent = value;
+    cell.style.cssText = "border:1px solid #81a9bd;padding:5px 8px;overflow-wrap:anywhere;text-transform:none;letter-spacing:normal;font-size:inherit;color:inherit";
+    cell.style.textAlign = row.cells.length ? "right" : "left";
+    if (scope) cell.scope = scope;
+    row.append(cell);
+    return cell;
+  }
+
+  function contactRequest(body, rows, date = new Date()) {
+    const inline = rows.length <= 10;
+    const reference = inline ? "relação abaixo em anexo" : "print em anexo";
+    const intro = document.createElement("p");
+    intro.style.margin = "0 0 1.5em";
+    intro.append(
+      "Prezados, " + greeting(date, false) + "! Tudo bem?", document.createElement("br"),
+      "Esperamos que estejam bem. Durante as tratativas de confirmação, notamos que alguns dos telefones cadastrados parecem estar incorretos ou desatualizados, conforme " + reference + ".",
+      document.createElement("br"),
+      "Para que possamos dar continuidade às validações e apoiar o processo de baixa das tranches, poderiam, por gentileza, nos enviar os telefones e contatos atualizados dos respectivos sacados?"
+    );
+    body.replaceChildren(intro);
+    if (inline) {
+      const table = tableWithHeaders("Contatos dos sacados", CV.QprofRequests.contactHeaders, [15, 34, 17, 17, 17]);
+      table.style.margin = "0 0 1.5em";
+      for (const cell of table.tHead.rows[0].cells) cell.style.textAlign = "center";
+      const section = table.createTBody();
+      for (const values of rows) {
+        const row = section.insertRow();
+        row.style.backgroundColor = row.rowIndex % 2 ? "#fff" : "#eff8fc";
+        values.forEach((value, index) => {
+          const cell = appendCell(row, value);
+          cell.style.textAlign = index === 1 ? "left" : "center";
+        });
+      }
+      const scroll = document.createElement("div");
+      scroll.className = "contact-table";
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", "Tabela de contatos dos sacados");
+      scroll.append(table);
+      body.append(scroll);
+    }
+    const closing = document.createElement("p");
+    closing.style.margin = "0";
+    closing.textContent = "Agradecemos desde já pela parceria e pela atenção de sempre. Ficamos à disposição para qualquer dúvida!";
+    body.append(closing);
+    return inline;
+  }
+
+  async function copyBody(body, status) {
+    const first = body.firstChild;
+    const blocks = Array.from(body.children, block => block.querySelector("table") || block);
+    const content = blocks.map(block => {
+      if (block.tagName === "TABLE") {
+        return Array.from(block.rows, row => Array.from(row.cells, cell => cell.textContent).join("\t")).join("\n");
+      }
+      if (block.tagName === "IMG") return block.alt;
+      return Array.from(block.childNodes, node => node.nodeName === "BR" ? "\n" : node.textContent).join("");
+    }).join("\n\n");
+    const image = body.querySelector("img");
+    const table = body.querySelector("table");
+    if (!image && !table) {
+      CV.U.copy(content);
+      return;
+    }
+    try {
+      const item = new ClipboardItem({
+        "text/html": new Blob(blocks.map(block => block.outerHTML), { type: "text/html" }),
+        "text/plain": new Blob([content], { type: "text/plain" })
+      });
+      await navigator.clipboard.write([item]);
+      if (first === body.firstChild) status.textContent = image ? "Corpo do e-mail copiado com a imagem."
+        : "Corpo do e-mail copiado com a tabela.";
+    } catch {
+      if (first !== body.firstChild || body.closest("[hidden]")) return;
+      window.getSelection()?.selectAllChildren(body);
+      status.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a formatação.";
+    }
+  }
+
+  CV.EmailView = { greeting, tableWithHeaders, appendCell, contactRequest, copyBody };
+})(window.CV);
 
 </script>
 <script>
@@ -5624,6 +5965,11 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     const select = $("#qprof-requests-company", card);
     const status = $("#qprof-requests-status", card);
     const buttons = $$("[data-qprof-request]", card);
+    const preview = $("#contact-preview");
+    const subject = $("#contact-subject");
+    const body = $("#contact-email");
+    const attachment = $("#contact-attachment");
+    const copyStatus = $("#contact-copy-status");
     const format = new Intl.NumberFormat("pt-BR");
     const lineCount = count => format.format(count) + (count === 1 ? " linha" : " linhas");
     let reports = [];
@@ -5634,7 +5980,16 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       status.classList.toggle("spreadsheet-error", error);
     }
 
+    function clearPreview() {
+      preview.hidden = true;
+      subject.value = "";
+      body.replaceChildren();
+      attachment.hidden = true;
+      attachment.textContent = copyStatus.textContent = "";
+    }
+
     function showSelection() {
+      clearPreview();
       const report = reports[select.value];
       for (const button of buttons) button.disabled = !report?.[button.dataset.qprofRequest].length;
       feedback(report ? lineCount(report.contatos.length) + " de contatos e " +
@@ -5663,25 +6018,44 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
         select.disabled = false;
         if (reports.length === 1) select.value = "0";
         showSelection();
-        if (reports.length > 1) feedback(format.format(reports.length) + " cedentes encontrados. Selecione um para baixar as planilhas.");
+        if (reports.length > 1) feedback(format.format(reports.length) + " cedentes encontrados. Selecione um para continuar.");
       } catch (error) {
         if (current === request) feedback(error.message || "Não foi possível ler o CSV do QPROF.", true);
       }
     });
 
+    function downloadReport(kind) {
+      const report = reports[select.value];
+      if (!report?.[kind].length) return;
+      try {
+        const { filename, mime, bytes } = CV.QprofRequests.generate(report, kind);
+        download(filename, mime, bytes);
+        feedback("Planilha de " + kind + " pronta. Confira os downloads do navegador.");
+        if (kind === "contatos" && !body.querySelector("table")) {
+          attachment.textContent = "Mais de 10 contatos. Anexe ao e-mail o arquivo “" + filename + "”.";
+          attachment.hidden = false;
+        }
+      } catch (error) {
+        feedback(error.message || "Não foi possível gerar a planilha.", true);
+      }
+    }
+
     select.addEventListener("change", showSelection);
+    $("#contact-copy-subject").addEventListener("click", () => CV.U.copy(subject.value));
+    $("#contact-copy-email").addEventListener("click", () => CV.EmailView.copyBody(body, copyStatus));
+    $("#contact-download").addEventListener("click", () => downloadReport("contatos"));
     for (const button of buttons) {
       button.addEventListener("click", () => {
         const report = reports[select.value];
         const kind = button.dataset.qprofRequest;
         if (!report?.[kind].length) return;
-        try {
-          const { filename, mime, bytes } = CV.QprofRequests.generate(report, kind);
-          download(filename, mime, bytes);
-          feedback("Planilha de " + kind + " pronta. Confira os downloads do navegador.");
-        } catch (error) {
-          feedback(error.message || "Não foi possível gerar a planilha.", true);
-        }
+        clearPreview();
+        if (kind === "canhotos") return downloadReport(kind);
+        subject.value = "Solicitação atualizada de contatos - " + report.name;
+        const inline = CV.EmailView.contactRequest(body, report.contatos);
+        preview.hidden = false;
+        if (inline) feedback("A prévia inclui a tabela de contatos. Você também pode baixar a planilha.");
+        else downloadReport(kind);
       });
     }
   }
@@ -5807,10 +6181,8 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
   const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
   const inputValue = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const hour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" });
   const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
   const groupedInteger = /^-?\d{1,3}(?:\.\d{3})+$/;
-  const allContactsSentence = "100% dos contatos foram realizados por telefone, whatsapp e e-mail.";
   const groupLabel = "Grupo Eco Cedente";
 
   function parseMoney(raw) {
@@ -5858,12 +6230,6 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     input.setSelectionRange(caret(selectionStart), caret(selectionEnd), selectionDirection);
   }
 
-  function greeting() {
-    const currentHour = Number(hour.format(new Date()));
-    if (currentHour < 12) return "bom dia";
-    return currentHour < 18 ? "boa tarde" : "boa noite";
-  }
-
   async function readImage(file) {
     if (!file || !imageTypes.has(file.type) || !file.size || file.size > 8 * 1024 * 1024) {
       throw new Error("Selecione uma imagem PNG, JPG ou WebP de até 8 MB.");
@@ -5884,9 +6250,9 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     return url;
   }
 
-  function makeDraft(values = []) {
+  function makeDraft() {
     return {
-      values, importedAmounts: [], note: null, allContacts: false, pivot: null,
+      note: null, pivot: null,
       pendingJob: 0, pendingFileName: "", pendingStatus: "", pendingError: false,
       image: "", imageJob: 0, imageStatus: "", imageError: false
     };
@@ -5900,8 +6266,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       const location = names.get(name) > 1 ? " (" + tab + ", linha " + line + ")" : "";
       const tabLabel = name + (location && name !== code ? " · " + code : "") + location;
       const importedAmounts = [initial, final, limit];
-      const draft = makeDraft([name, ...importedAmounts.map(value => inputValue.format(value))]);
-      return { ...draft, importedAmounts, code, tabLabel, importedName: name };
+      return { ...makeDraft(), importedAmounts, code, tabLabel, importedName: name };
     });
   }
 
@@ -5910,23 +6275,9 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
   }
 
   function renderPivot({ groups, totalCents }) {
-    const table = document.createElement("table");
-    table.setAttribute("aria-label", "Tabela dinâmica das pendências na tranche");
-    table.style.cssText = "width:100%;max-width:760px;table-layout:fixed;border-collapse:collapse;margin:0 0 12px;font-size:13px;color:#132a3b";
-    const header = table.createTHead().insertRow();
-    function appendCell(row, value, scope = "") {
-      const cell = document.createElement(scope ? "th" : "td");
-      cell.textContent = value;
-      cell.style.cssText = "border:1px solid #81a9bd;padding:5px 8px;overflow-wrap:anywhere;text-transform:none;letter-spacing:normal;font-size:inherit;color:inherit";
-      cell.style.textAlign = row.cells.length ? "right" : "left";
-      if (scope) cell.scope = scope;
-      row.append(cell);
-      return cell;
-    }
-    ["Rótulos de Linha", "Soma de Vlr. Aberto", "% da tranche"].forEach((label, index) => {
-      appendCell(header, label, "col").style.width = ["52%", "30%", "18%"][index];
-    });
-    header.style.backgroundColor = "#59bddf";
+    const { tableWithHeaders, appendCell } = CV.EmailView;
+    const table = tableWithHeaders("Tabela dinâmica das pendências na tranche",
+      ["Rótulos de Linha", "Soma de Vlr. Aberto", "% da tranche"], [52, 30, 18]);
 
     function addRow(section, label, cents, scope = "") {
       const row = section.insertRow();
@@ -5959,7 +6310,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       if (bold) p.append(text);
       body.append(p);
     }
-    paragraph(["Olá, " + greeting() + "!"]);
+    paragraph(["Olá, " + CV.EmailView.greeting() + "!"]);
     paragraph(["Segue posição da tranche:"], true);
     paragraph([nameLabel + ": " + cedente]);
     paragraph([
@@ -6014,7 +6365,10 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     const pendingFileName = $("#pos-pending-file-name");
     const pendingStatus = $("#pos-pending-file-status");
     const note = $("#pos-note");
-    const allContacts = $("#pos-all-contacts");
+    const blanks = $("#pos-blanks");
+    const imageOption = $("#pos-image-option");
+    const modeTabs = CV.U.$$(".position-modes [role=tab]", view);
+    const output = $("#pos-output");
     const restoreNoteActions = $("#pos-restore-note-actions");
     const imageFile = $("#pos-image-file");
     const pasteArea = $("#pos-paste-image");
@@ -6028,12 +6382,16 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     const body = $("#pos-email");
     const copyEmail = $("#pos-copy-email");
     const copyStatus = $("#pos-copy-status");
-    let drafts = [makeDraft()];
+    let trancheDraft = makeDraft();
     let spreadsheetDrafts = [];
-    let trancheDraft = null;
+    let daily = false;
     let active = 0;
     let upload = 0;
     let qprofUpload = 0;
+
+    function currentDraft() {
+      return daily ? spreadsheetDrafts[active] : trancheDraft;
+    }
 
     function status(element, message, failed = false) {
       element.textContent = message;
@@ -6045,26 +6403,53 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       status(pendingStatus, draft.pendingStatus, draft.pendingError);
     }
 
+    function renderBlanks(draft) {
+      const source = draft.sourcePivot;
+      blanks.replaceChildren();
+      function addField(item, description) {
+        const field = document.createElement("div");
+        field.className = "fld";
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.id = "pos-blank-" + blanks.childElementCount;
+        input.placeholder = "(vazio)";
+        input.value = draft.edits.get(item) || "";
+        label.htmlFor = input.id;
+        label.textContent = description + " · " + formatMoney(item.cents / 100);
+        input.addEventListener("input", () => {
+          draft.edits.set(item, input.value.trim());
+          draft.pivot = CV.TrancheQprof.fillBlanks(source, draft.edits);
+          render();
+        });
+        field.append(label, input);
+        blanks.append(field);
+      }
+      for (const group of source?.groups || []) {
+        if (!group.label) addField(group, "Rótulo (vazio)");
+        for (const item of group.situations) {
+          if (!item.name) addField(item, "Sit. adicional (vazio) · " + (group.label || "Sem rótulo"));
+        }
+      }
+      blanks.hidden = !blanks.childElementCount;
+    }
+
     function render() {
-      const draft = drafts[active];
-      const cedente = name.value.trim();
+      const draft = currentDraft();
+      if (!draft) return;
+      const cedente = daily ? draft.importedName : name.value.trim();
       const isGroup = Boolean(draft.groupCedentes);
       const nameLabel = isGroup ? groupLabel : "Cedente";
-      const { text: suggestion, special } = CV.TrancheQprof.observation(cedente, draft.pivot, isGroup);
-      const noteText = draft.note ?? (cedente ? suggestion : "");
+      const { text: observation, editable, special } = CV.TrancheQprof.observation(cedente, draft.pivot, isGroup, draft);
+      const noteText = cedente || draft.note !== null ? editable : "";
       if (note.value !== noteText) note.value = noteText;
       restoreNoteActions.hidden = draft.note === null || !cedente;
       pendingFile.disabled = !cedente;
-      const observation = [draft.allContacts ? allContactsSentence : "", noteText.trim()].filter(Boolean).join("\n\n");
-      const [starting, taken, ceiling] = amountFields.map((input, index) => {
-        const displayed = parseMoney(input.value);
-        // Preserve the Excel difference when rounding the values for display.
-        return Number.isFinite(displayed) ? draft.importedAmounts[index] ?? displayed : displayed;
-      });
+      // Na posição diária, use os números originais do Excel sem arredondamentos intermediários.
+      const [starting, taken, ceiling] = daily ? draft.importedAmounts : amountFields.map(input => parseMoney(input.value));
       const validNumbers = [starting, taken, ceiling].every(Number.isFinite);
       const { difference, available } = CV.TrancheSpreadsheet.positionBalance(starting, taken, ceiling);
       const settled = Math.max(0, difference);
-      [settled, taken, available].forEach((value, index) => {
+      if (!daily) [settled, taken, available].forEach((value, index) => {
         metrics[index].textContent = displayMoney(value);
       });
 
@@ -6084,30 +6469,37 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     }
 
     function renderImageFeedback() {
-      const draft = drafts[active];
+      const draft = currentDraft();
       imageFeedback.textContent = draft.imageStatus;
       imageFeedback.classList.toggle("position-error", draft.imageError);
       imageActions.hidden = !draft.image;
     }
 
     function showDraft() {
-      const draft = drafts[active];
-      fields.forEach((input, index) => { input.value = draft.values[index] || ""; });
-      name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
-      allContacts.checked = draft.allContacts;
-      imageFile.value = "";
-      pendingFile.value = "";
-      renderPendingFile(draft);
-      select.value = String(active);
-      codeField.textContent = draft.code || (draft === trancheDraft ? "—" : "");
-      copyCode.disabled = !draft.code;
-      const previous = tabs.querySelector('[aria-selected="true"]');
-      if (previous) {
-        previous.setAttribute("aria-selected", "false");
-        previous.tabIndex = -1;
+      const draft = currentDraft();
+      $("#pos-await-import").hidden = Boolean(draft);
+      $("#pos-pivot-controls").hidden = $("#pos-email-card").hidden = !draft;
+      tabs.hidden = chooser.hidden = !daily || !draft;
+      imageFile.value = pendingFile.value = "";
+      if (!draft) {
+        subject.value = note.value = "";
+        body.replaceChildren();
+        blanks.replaceChildren();
+        return;
       }
-      const tab = tabs.children[active];
-      if (tab) {
+      imageOption.open = Boolean(draft.image || draft.imageError);
+      renderPendingFile(draft);
+      renderBlanks(draft);
+      if (daily) {
+        select.value = String(active);
+        codeField.textContent = draft.code || "—";
+        copyCode.disabled = !draft.code;
+        const previous = tabs.querySelector('[aria-selected="true"]');
+        if (previous) {
+          previous.setAttribute("aria-selected", "false");
+          previous.tabIndex = -1;
+        }
+        const tab = tabs.children[active];
         tab.setAttribute("aria-selected", "true");
         tab.tabIndex = 0;
         panel.setAttribute("aria-labelledby", tab.id);
@@ -6124,26 +6516,49 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       render();
     }
 
-    function saveDraft() {
-      const draft = drafts[active];
-      draft.values = fields.map(input => input.value);
+    function showMode(selected) {
+      daily = selected.id === "pos-daily-tab";
+      for (const tab of modeTabs) {
+        const on = tab === selected;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        const section = document.getElementById(tab.getAttribute("aria-controls"));
+        section.hidden = !on;
+        if (on) section.append(output);
+      }
+      showDraft();
     }
 
+    for (const tab of modeTabs) {
+      tab.addEventListener("click", () => {
+        if (tab.getAttribute("aria-selected") === "true") return;
+        showMode(tab);
+        history.replaceState(null, "", daily ? "#/posicao?modo=diaria" : "#/posicao");
+      });
+      tab.addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? modeTabs[0] : event.key === "End" ? modeTabs[1] : modeTabs.find(item => item !== tab);
+        next.click();
+        next.focus();
+      });
+    }
+    CV.Bus.on("route:position", route => {
+      showMode(modeTabs[route.params.get("modo") === "diaria" ? 1 : 0]);
+    });
+
     function activate(index) {
-      if (index === active || !drafts[index]) return;
-      saveDraft();
+      if (!daily || index === active || !spreadsheetDrafts[index]) return;
       active = index;
       showDraft();
     }
 
-    function showImports(selected) {
-      const imported = trancheDraft ? [...spreadsheetDrafts, trancheDraft] : spreadsheetDrafts;
-      drafts = imported.length ? imported : [makeDraft()];
-      active = Math.max(0, imported.indexOf(selected));
+    function setDailyPositions(records) {
+      spreadsheetDrafts = importedDrafts(records);
+      active = 0;
       const buttons = document.createDocumentFragment();
       const options = document.createDocumentFragment();
-      const sharedName = trancheDraft && spreadsheetDrafts.some(draft => draft.importedName === trancheDraft.importedName);
-      imported.forEach((draft, index) => {
+      spreadsheetDrafts.forEach((draft, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.id = "pos-tab-" + index;
@@ -6153,18 +6568,17 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
         button.setAttribute("aria-controls", panel.id);
         button.setAttribute("aria-selected", "false");
         button.tabIndex = -1;
-        button.textContent = sharedName && draft === trancheDraft ? draft.tabLabel + " · QPROF" : draft.tabLabel;
+        button.textContent = draft.tabLabel;
         buttons.append(button);
-        options.append(new Option(draft.groupCedentes ? draft.tabLabel : draft.importedName, index));
+        options.append(new Option(draft.tabLabel, index));
       });
       tabs.replaceChildren(buttons);
       select.replaceChildren(options);
-      tabs.hidden = chooser.hidden = !imported.length;
-      showDraft();
+      if (daily) showDraft();
     }
 
     async function attachImage(file) {
-      const draft = drafts[active];
+      const draft = currentDraft();
       const job = ++draft.imageJob;
       draft.imageStatus = "Lendo a imagem…";
       draft.imageError = false;
@@ -6179,7 +6593,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
         draft.imageStatus = error.message;
         draft.imageError = true;
       }
-      if (draft !== drafts[active]) return;
+      if (draft !== currentDraft()) return;
       renderImageFeedback();
       render();
     }
@@ -6187,6 +6601,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     file.addEventListener("change", async () => {
       const request = ++upload;
       const source = file.files[0];
+      setDailyPositions([]);
       if (!source) {
         status(importStatus, "");
         return;
@@ -6200,9 +6615,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       try {
         const records = await CV.TrancheSpreadsheet.readPositions(source);
         if (request !== upload) return;
-        saveDraft();
-        spreadsheetDrafts = importedDrafts(records);
-        showImports(spreadsheetDrafts[0] || trancheDraft);
+        setDailyPositions(records);
         if (!records.length) {
           status(importStatus, "Nenhum cedente com diferença positiva na planilha.");
           return;
@@ -6225,20 +6638,22 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
 
       status(qprofStatus, "Lendo o CSV do QPROF…");
       try {
-        const { name, final, pivot, groupCedentes } = await CV.TrancheQprof.read(source, { allowGroup: true });
+        const report = await CV.TrancheQprof.read(source, { allowGroup: true });
         if (request !== qprofUpload) return;
-        saveDraft();
+        const { final, pivot, groupCedentes, onlyNormal } = report;
+        $("#pos-qprof-file-name").textContent = source.name;
         trancheDraft = {
-          ...makeDraft([name, "", inputValue.format(final), ""]),
-          importedName: name,
-          tabLabel: groupCedentes ? groupLabel : name,
-          groupCedentes,
-          pivot,
+          ...makeDraft(), importedName: report.name, groupCedentes, onlyNormal,
+          pivot, sourcePivot: pivot, edits: new Map(),
           pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
-        showImports(trancheDraft);
+        name.labels[0].textContent = groupCedentes ? groupLabel : "Cedente";
+        name.value = report.name;
+        amountFields[0].value = amountFields[2].value = "";
+        amountFields[1].value = inputValue.format(final);
+        if (!daily) showDraft();
         status(qprofStatus, groupCedentes
           ? "Valores consolidados. Informe o nome do Grupo Eco Cedente, o valor inicial e o valor limite."
           : "Valor final preenchido. Informe o valor inicial e o valor limite.");
@@ -6250,13 +6665,13 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     pendingFile.addEventListener("change", async () => {
       const source = pendingFile.files[0];
       if (!source) return;
-      const draft = drafts[active];
+      const draft = currentDraft();
       const job = ++draft.pendingJob;
       pendingFile.value = "";
       function feedback(message, error = false) {
         draft.pendingStatus = message;
         draft.pendingError = error;
-        if (draft === drafts[active]) renderPendingFile(draft);
+        if (draft === currentDraft()) renderPendingFile(draft);
       }
       if (!/\.csv$/i.test(source.name)) {
         feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
@@ -6267,7 +6682,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       try {
         const report = await CV.TrancheQprof.read(source, { requireDetails: true, allowGroup: Boolean(draft.groupCedentes) });
         if (job !== draft.pendingJob) return;
-        const expected = draft.importedName || (draft === drafts[active] ? name.value : draft.values[0]) || "";
+        const expected = draft.importedName || name.value;
         const normalizeCompany = company => CV.U.norm(company.trim()).replace(/\s+/g, " ");
         const selected = new Set((draft.groupCedentes || [expected]).map(normalizeCompany));
         const fromFile = (report.groupCedentes || [report.name]).map(normalizeCompany);
@@ -6275,11 +6690,15 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
           throw new Error(draft.groupCedentes ? "O CSV precisa conter os mesmos cedentes do grupo selecionado."
             : "O cedente do CSV é diferente do selecionado. Confira o arquivo.");
         }
-        draft.pivot = report.pivot;
+        draft.pivot = draft.sourcePivot = report.pivot;
+        draft.edits = new Map();
         draft.pendingFileName = source.name;
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
           : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
-        if (draft === drafts[active]) render();
+        if (draft === currentDraft()) {
+          renderBlanks(draft);
+          render();
+        }
       } catch (error) {
         if (job === draft.pendingJob) feedback(error.message, true);
       }
@@ -6287,7 +6706,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
 
     select.addEventListener("change", () => activate(Number(select.value)));
     copyCode.addEventListener("click", () => {
-      const { code } = drafts[active];
+      const { code } = currentDraft();
       if (code) copy(code);
     });
     tabs.addEventListener("click", event => {
@@ -6297,7 +6716,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
     tabs.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const last = drafts.length - 1;
+      const last = spreadsheetDrafts.length - 1;
       let index = event.key === "Home" ? 0 : last;
       if (event.key === "ArrowLeft") index = active ? active - 1 : last;
       if (event.key === "ArrowRight") index = active === last ? 0 : active + 1;
@@ -6317,7 +6736,7 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       attachImage(image);
     });
     $("#pos-remove-image").addEventListener("click", () => {
-      const draft = drafts[active];
+      const draft = currentDraft();
       draft.imageJob++;
       draft.image = "";
       draft.imageStatus = "Imagem removida.";
@@ -6338,18 +6757,9 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
       }
     });
     view.addEventListener("input", event => {
-      const draft = drafts[active];
-      if (event.target === name && draft.groupCedentes) {
-        draft.tabLabel = name.value.trim() || groupLabel;
-        tabs.children[active].textContent = draft.tabLabel;
-        select.selectedOptions[0].textContent = draft.tabLabel;
-      }
-      if (event.target === note) draft.note = note.value;
-      const index = amountFields.indexOf(event.target);
-      if (index !== -1) {
-        draft.importedAmounts[index] = undefined;
-        groupAmountInput(event.target, event);
-      }
+      const draft = currentDraft();
+      if (event.target === note && draft) draft.note = note.value;
+      if (amountFields.includes(event.target)) groupAmountInput(event.target, event);
       if (fields.includes(event.target) || event.target === note) render();
     });
     view.addEventListener("change", event => {
@@ -6361,39 +6771,16 @@ CV.TrancheController={init:function(){$("#z_rf").value=U.today();$("#z_go").oncl
         render();
       }
     });
-    allContacts.addEventListener("change", () => {
-      drafts[active].allContacts = allContacts.checked;
-      render();
-    });
     $("#pos-restore-note").addEventListener("click", () => {
-      drafts[active].note = null;
+      currentDraft().note = null;
       render();
       note.focus();
     });
     $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
-    copyEmail.addEventListener("click", async () => {
-      if (copyEmail.disabled) return;
-      const draft = drafts[active];
-      const text = body.innerText;
-      if (!draft.image && !draft.pivot) {
-        copy(text);
-        return;
-      }
-      try {
-        const item = new ClipboardItem({
-          "text/html": new Blob([body.innerHTML], { type: "text/html" }),
-          "text/plain": new Blob([text], { type: "text/plain" })
-        });
-        await navigator.clipboard.write([item]);
-        if (draft === drafts[active]) copyStatus.textContent = draft.image ? "Corpo do e-mail copiado com a imagem."
-          : "Corpo do e-mail copiado com a tabela.";
-      } catch {
-        if (draft !== drafts[active]) return;
-        window.getSelection()?.selectAllChildren(body);
-        copyStatus.textContent = "A prévia foi selecionada. Use Ctrl+C ou ⌘+C para copiar com a formatação.";
-      }
+    copyEmail.addEventListener("click", () => {
+      if (!copyEmail.disabled) CV.EmailView.copyBody(body, copyStatus);
     });
-    showDraft();
+    showMode(modeTabs[0]);
   }
 
   CV.PositionController = { init };
@@ -8561,7 +8948,7 @@ var ROUTES=[
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
  {key:"kb",slug:"conhecimento",aliases:["base","titulos"],title:"Base de Conhecimento",icon:"book",group:"tools"},
- {key:"spreadsheets",slug:"planilhas",title:"Planilhas",icon:"chart",group:"tools"},
+ {key:"spreadsheets",slug:"solicitacao",aliases:["planilhas"],title:"Solicitação",icon:"mail",group:"tools"},
  {key:"position",slug:"posicao",title:"Posição",icon:"note",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},

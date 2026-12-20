@@ -11,7 +11,7 @@ var ROUTES=[
  {key:"prz",slug:"tranche",title:"Tempo na Tranche",icon:"cal",group:"ops"},
  {key:"par",slug:"pareceres",title:"Biblioteca de Pareceres",icon:"copy",group:"tools"},
  {key:"kb",slug:"conhecimento",aliases:["base","titulos"],title:"Base de Conhecimento",icon:"book",group:"tools"},
- {key:"spreadsheets",slug:"planilhas",title:"Planilhas",icon:"chart",group:"tools"},
+ {key:"spreadsheets",slug:"solicitacao",aliases:["planilhas"],title:"Solicitação",icon:"mail",group:"tools"},
  {key:"position",slug:"posicao",title:"Posição",icon:"note",group:"tools"},
  {key:"receipt-management",slug:"gestao/canhotos",title:"Relatório de canhotos",icon:"chart",group:"management",shared:true},
  {key:"tend",slug:"tendencias",title:"Tendências",icon:"chart",group:"data"},

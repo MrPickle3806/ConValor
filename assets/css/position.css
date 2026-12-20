@@ -223,3 +223,135 @@
 .position-email img {
   margin-bottom: 12px;
 }
+
+.position-modes {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: var(--sf);
+  border: 1px solid var(--bo);
+  border-radius: 12px;
+}
+
+.position-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--mu);
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.position-modes button:not([aria-selected="true"]):hover {
+  background: var(--s2);
+  color: var(--pr);
+}
+
+.position-modes [aria-selected="true"] {
+  color: var(--sf);
+  background: var(--pr);
+}
+
+.position-modes button:focus-visible,
+.position-image-option summary:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.position-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.position-source .position-file,
+.position-source .position-status {
+  margin: 0;
+}
+
+.position-source .position-status {
+  grid-column: 1 / -1;
+}
+
+.position-source .sub,
+#pos-await-import {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mu);
+}
+
+#pos-pending-file-help {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.position-image-option {
+  margin-block: 6px;
+}
+
+.position-image-option summary {
+  width: fit-content;
+  padding-block: 6px;
+  cursor: pointer;
+  color: var(--pr);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.position-blanks:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 14px 0;
+  border-block: 1px solid var(--bo);
+}
+
+.position-blanks label,
+.position-status {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .position-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .position-source .position-file {
+    max-width: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .position-modes {
+    width: 100%;
+  }
+
+  .position-modes button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+
+  .position-modes .i {
+    display: none;
+  }
+
+  #pos-output .position-actions button,
+  #contact-preview .position-actions button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}

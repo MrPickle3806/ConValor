@@ -41,6 +41,7 @@
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
 <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
 <symbol id="note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6"/></symbol>
 <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
 </defs></svg>
@@ -169,50 +170,9 @@
 </section>
 
 <section class="view" id="v-spreadsheets" hidden>
-  <div class="card">
-    <h2>Tranche tomada</h2>
-    <p class="sub">Converta as exportações do Metabase em relatórios com as tranches extrapoladas, em atenção e disponíveis.</p>
-    <form id="tranche-spreadsheet-form">
-      <div class="fg spreadsheet-fields">
-        <div class="fld">
-          <label for="tranche-spreadsheet-file">Arquivos do Metabase (.xlsx)</label>
-          <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" multiple required>
-          <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">Selecione até 12 arquivos. O processamento é feito neste navegador.</p>
-        </div>
-        <div class="fld" id="tranche-spreadsheet-single">
-          <label for="tranche-spreadsheet-date">Data do relatório</label>
-          <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
-          <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
-        </div>
-      </div>
-      <fieldset class="spreadsheet-batch" id="tranche-spreadsheet-batch" hidden>
-        <legend>Relatório de vários arquivos</legend>
-        <div class="fld">
-          <label for="tranche-spreadsheet-mode">Formato de saída</label>
-          <select id="tranche-spreadsheet-mode" disabled>
-            <option value="consolidated">Consolidar em uma planilha (.xlsx)</option>
-            <option value="separate">Baixar planilhas separadas em um .zip</option>
-          </select>
-        </div>
-        <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
-        <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
-      </fieldset>
-      <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
-      <button class="btn" type="submit">
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
-      </button>
-    </form>
-    <p class="spreadsheet-status" id="tranche-spreadsheet-status" role="status"></p>
-    <dl class="spreadsheet-counts" id="tranche-spreadsheet-counts" aria-label="Tranches por situação" hidden>
-      <div><dt>Extrapoladas</dt><dd data-count="extrapolated"></dd></div>
-      <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
-      <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
-    </dl>
-    <p class="spreadsheet-hint"><a href="#/posicao">Montar uma posição com a planilha preenchida</a></p>
-  </div>
   <div class="card" id="qprof-requests">
-    <h2>Solicitações do QPROF</h2>
-    <p class="sub" id="qprof-requests-help">Importe o CSV para baixar as planilhas de contatos e canhotos por cedente. O arquivo é processado neste navegador.</p>
+    <h2>Solicitações de Contato/Canhoto</h2>
+    <p class="sub" id="qprof-requests-help">Importe o CSV do Qprof e escolha um cedente para solicitar contatos ou baixar os canhotos. Os dados ficam neste navegador.</p>
     <div class="fg spreadsheet-fields">
       <div class="fld">
         <label for="qprof-requests-file">Exportação do QPROF (.csv)</label>
@@ -225,7 +185,7 @@
     </div>
     <div class="spreadsheet-actions">
       <button class="btn" type="button" data-qprof-request="contatos" disabled>
-        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Contatos
+        <svg class="i" aria-hidden="true"><use href="#mail"/></svg>Sol.Contato
       </button>
       <button class="btn sc" type="button" data-qprof-request="canhotos" disabled>
         <svg class="i" aria-hidden="true"><use href="#down"/></svg>Sol.Canhotos
@@ -233,117 +193,200 @@
     </div>
     <p class="spreadsheet-status" id="qprof-requests-status" role="status"></p>
   </div>
+  <div class="card" id="contact-preview" hidden>
+    <div class="contact-heading">
+      <h2>Prévia do e-mail</h2>
+      <button class="ib" type="button" id="contact-download">
+        <svg class="i" aria-hidden="true"><use href="#down"/></svg>Baixar planilha de contatos
+      </button>
+    </div>
+    <p class="sub" id="contact-attachment" hidden></p>
+    <div class="fld">
+      <label for="contact-subject">Assunto do e-mail</label>
+      <input id="contact-subject" readonly>
+    </div>
+    <div class="position-note">
+      <h3 class="position-body-label" id="contact-email-label">Corpo do e-mail</h3>
+      <div class="position-email" id="contact-email" role="region" aria-labelledby="contact-email-label"></div>
+    </div>
+    <div class="position-actions">
+      <button class="btn sc" type="button" id="contact-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+      <button class="btn" type="button" id="contact-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+    </div>
+    <p class="position-status" id="contact-copy-status" role="status"></p>
+  </div>
 </section>
 
 <section class="view" id="v-position" hidden>
-  <div class="card">
-    <h2>Importar Tranche Tomada</h2>
-    <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> no Excel e importe a planilha salva. A prévia inclui os cedentes com diferença positiva, listados na aba <strong>Cedentes para posição</strong>. A planilha e as imagens são processadas neste navegador.</p>
-    <div class="fld position-file">
-      <label for="pos-file">Planilha preenchida (.xlsx)</label>
-      <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
-    </div>
-    <p class="position-status" id="pos-import-status" role="status"></p>
+  <div class="position-modes" role="tablist" aria-label="Tipo de posição">
+    <button type="button" role="tab" id="pos-tranche-tab" aria-controls="pos-tranche" aria-selected="true">
+      <svg class="i" aria-hidden="true"><use href="#note"/></svg>Posição de Tranche
+    </button>
+    <button type="button" role="tab" id="pos-daily-tab" aria-controls="pos-daily" aria-selected="false" tabindex="-1">
+      <svg class="i" aria-hidden="true"><use href="#cal"/></svg>Posição Diária
+    </button>
   </div>
-
-  <div class="card">
-    <h2>Importar tranche</h2>
-    <p class="sub" id="pos-qprof-help">O CSV do QPROF preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela de pendências. Se houver vários cedentes, informe o nome do grupo econômico. O arquivo é lido neste navegador.</p>
-    <div class="fld position-file">
-      <label for="pos-qprof-file">Exportação do QPROF (.csv)</label>
-      <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-help">
-    </div>
-    <p class="position-status" id="pos-qprof-status" role="status"></p>
-  </div>
-
-  <div class="card">
-    <h2>Posição da tranche</h2>
-    <div class="fg position-fields">
-      <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
-      <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-      <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-      <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-    </div>
-    <dl class="position-values" aria-label="Valores calculados">
-      <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
-      <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
-      <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
-    </dl>
-  </div>
-
-  <div class="card">
-    <h2>Pendências na tranche</h2>
-    <div class="position-cedente-fields" id="pos-choose" hidden>
-      <div class="fld">
-        <label for="pos-cedente-select">Cedente da imagem</label>
-        <select id="pos-cedente-select"></select>
+  <div id="pos-tranche" role="tabpanel" aria-labelledby="pos-tranche-tab">
+    <div class="card position-source">
+      <div>
+        <h2>Importar tranche do Qprof</h2>
+        <p class="sub" id="pos-qprof-help">O CSV preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela. Para vários cedentes, informe o nome do grupo econômico.</p>
       </div>
-      <div class="fld">
-        <label for="pos-copy-code">COD.CEDENTE</label>
-        <button class="btn sc position-code" id="pos-copy-code" type="button" title="Copiar código do cedente" aria-label="Copiar código do cedente" aria-describedby="pos-cedente-code" disabled>
-          <span id="pos-cedente-code"></span><svg class="i" aria-hidden="true"><use href="#copy"/></svg>
+      <div class="fld position-file">
+        <label for="pos-qprof-file">Exportação do Qprof (.csv)</label>
+        <div class="position-file-picker">
+          <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+          <span class="position-file-name" id="pos-qprof-file-name">Nenhum arquivo escolhido</span>
+          <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-file-name pos-qprof-help">
+        </div>
+      </div>
+      <p class="position-status" id="pos-qprof-status" role="status"></p>
+    </div>
+    <div class="card">
+      <h2>Informações da tranche</h2>
+      <div class="fg position-fields">
+        <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
+        <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+        <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+        <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      </div>
+      <dl class="position-values" aria-label="Valores calculados">
+        <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
+        <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
+        <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div id="pos-daily" role="tabpanel" aria-labelledby="pos-daily-tab" hidden>
+    <div class="card">
+      <h2>Tranche Tomada</h2>
+      <p class="sub">Converta as exportações do Metabase em relatórios com as tranches extrapoladas, em atenção e disponíveis.</p>
+      <form id="tranche-spreadsheet-form">
+        <div class="fg spreadsheet-fields">
+          <div class="fld">
+            <label for="tranche-spreadsheet-file">Arquivos do Metabase (.xlsx)</label>
+            <input id="tranche-spreadsheet-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="tranche-spreadsheet-privacy" multiple required>
+            <p class="spreadsheet-hint" id="tranche-spreadsheet-privacy">Selecione até 12 arquivos. O processamento é feito neste navegador.</p>
+          </div>
+          <div class="fld" id="tranche-spreadsheet-single">
+            <label for="tranche-spreadsheet-date">Data do relatório</label>
+            <input id="tranche-spreadsheet-date" type="date" min="1900-01-01" max="9999-12-31" aria-describedby="tranche-spreadsheet-date-hint" required>
+            <p class="spreadsheet-hint" id="tranche-spreadsheet-date-hint">O dia e o mês entram no nome do arquivo.</p>
+          </div>
+        </div>
+        <fieldset class="spreadsheet-batch" id="tranche-spreadsheet-batch" hidden>
+          <legend>Relatório de vários arquivos</legend>
+          <div class="fld">
+            <label for="tranche-spreadsheet-mode">Formato de saída</label>
+            <select id="tranche-spreadsheet-mode" disabled>
+              <option value="consolidated">Consolidar em uma planilha (.xlsx)</option>
+              <option value="separate">Baixar planilhas separadas em um .zip</option>
+            </select>
+          </div>
+          <p class="spreadsheet-hint">Confira a data de cada arquivo.</p>
+          <div class="spreadsheet-batch-dates" id="tranche-spreadsheet-batch-dates"></div>
+        </fieldset>
+        <p class="spreadsheet-hint spreadsheet-calculation">Preencha <strong>Vlr.Final</strong> no Excel para atualizar o <strong>Detalhamento diário</strong> e a lista de <strong>Cedentes para posição</strong>.</p>
+        <button class="btn" type="submit">
+          <svg class="i" aria-hidden="true"><use href="#down"/></svg>Gerar e baixar planilha
         </button>
-      </div>
+      </form>
+      <p class="spreadsheet-status" id="tranche-spreadsheet-status" role="status"></p>
+      <dl class="spreadsheet-counts" id="tranche-spreadsheet-counts" aria-label="Tranches por situação" hidden>
+        <div><dt>Extrapoladas</dt><dd data-count="extrapolated"></dd></div>
+        <div><dt>Em atenção</dt><dd data-count="attention"></dd></div>
+        <div><dt>Disponíveis</dt><dd data-count="available"></dd></div>
+      </dl>
     </div>
-    <div class="fld position-file">
-      <label for="pos-pending-file">CSV de pendências do QPROF (.csv)</label>
-      <div class="position-file-picker">
-        <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
-        <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
-        <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+    <div class="card position-source">
+      <div>
+        <h2>Importar Tranche Tomada</h2>
+        <p class="sub" id="pos-import-help">Preencha <strong>Vlr.Final</strong> na planilha gerada em <strong>Tranche Tomada</strong>, salve e importe aqui para criar as posições para a equipe comercial. Só entram os cedentes com diferença positiva.</p>
       </div>
-      <p class="sub" id="pos-pending-file-help">Importe o CSV detalhado do cedente selecionado para gerar a tabela da prévia.</p>
-      <p class="position-status" id="pos-pending-file-status" role="status"></p>
-    </div>
-    <div class="position-attachment">
-      <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
-        <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
-        <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+      <div class="fld position-file">
+        <label for="pos-file">Planilha preenchida (.xlsx)</label>
+        <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
       </div>
-      <div class="fld">
-        <label for="pos-image-file">Selecionar imagem</label>
-        <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
-        <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
-      </div>
-    </div>
-    <p class="position-status" id="pos-image-status" role="status"></p>
-    <div class="position-actions" id="pos-image-actions" hidden>
-      <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
-    </div>
-    <div class="position-note">
-      <div class="fld">
-        <label for="pos-note">Observação (opcional)</label>
-        <textarea id="pos-note" rows="6" maxlength="4000"></textarea>
-      </div>
-      <label class="chk position-note">
-        <input type="checkbox" id="pos-all-contacts">
-        <span>Incluir “100% dos contatos foram realizados por telefone, whatsapp e e-mail.”</span>
-      </label>
-      <div class="position-actions" id="pos-restore-note-actions" hidden>
-        <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
-      </div>
+      <p class="position-status" id="pos-import-status" role="status"></p>
     </div>
   </div>
-
-  <div class="card">
-    <h2>Prévia do e-mail</h2>
-    <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
-    <div class="position-preview" id="pos-preview-panel">
-      <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
-      <div id="pos-preview" hidden>
-        <div class="fld">
-          <label for="pos-subject">Assunto do e-mail</label>
-          <input id="pos-subject" readonly>
+  <div id="pos-output">
+    <div class="card">
+      <h2>Montar tabela dinâmica</h2>
+      <p class="sub" id="pos-await-import" hidden>Importe a planilha preenchida para selecionar um cedente e montar a tabela.</p>
+      <div id="pos-pivot-controls">
+        <div class="position-cedente-fields" id="pos-choose" hidden>
+          <div class="fld">
+            <label for="pos-cedente-select">Cedente</label>
+            <select id="pos-cedente-select"></select>
+          </div>
+          <div class="fld">
+            <label for="pos-copy-code">COD.CEDENTE</label>
+            <button class="btn sc position-code" id="pos-copy-code" type="button" title="Copiar código do cedente" aria-label="Copiar código do cedente" aria-describedby="pos-cedente-code" disabled>
+              <span id="pos-cedente-code"></span><svg class="i" aria-hidden="true"><use href="#copy"/></svg>
+            </button>
+          </div>
         </div>
+        <div class="fld position-file">
+          <label for="pos-pending-file">CSV de pendências do Qprof (.csv)</label>
+          <div class="position-file-picker">
+            <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+            <span class="position-file-name" id="pos-pending-file-name">Nenhum arquivo escolhido</span>
+            <input type="file" id="pos-pending-file" accept=".csv,text/csv" aria-describedby="pos-pending-file-name pos-pending-file-help" disabled>
+          </div>
+          <p class="sub" id="pos-pending-file-help">Use o CSV detalhado com Rótulo, Sit. Adicional e Vlr. Aberto.</p>
+          <p class="position-status" id="pos-pending-file-status" role="status"></p>
+        </div>
+        <div class="position-blanks" id="pos-blanks" hidden></div>
+        <details class="position-image-option" id="pos-image-option">
+          <summary>Usar imagem no lugar da tabela</summary>
+          <div class="position-attachment">
+            <div id="pos-paste-image" class="position-paste" tabindex="0" role="group" aria-labelledby="pos-paste-heading" aria-describedby="pos-paste-help">
+              <strong id="pos-paste-heading">Colar imagem da tabela dinâmica</strong>
+              <span id="pos-paste-help">Clique aqui e use Ctrl+V ou ⌘+V.</span>
+            </div>
+            <div class="fld">
+              <label for="pos-image-file">Selecionar imagem</label>
+              <input type="file" id="pos-image-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="pos-image-help">
+              <p class="mu" id="pos-image-help">PNG, JPG ou WebP de até 8 MB. O print aparece no lugar da tabela no e-mail.</p>
+            </div>
+          </div>
+          <p class="position-status" id="pos-image-status" role="status"></p>
+          <div class="position-actions" id="pos-image-actions" hidden>
+            <button class="btn sc" type="button" id="pos-remove-image">Remover imagem</button>
+          </div>
+        </details>
         <div class="position-note">
-          <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
-          <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+          <div class="fld">
+            <label for="pos-note">Observação (opcional)</label>
+            <textarea id="pos-note" rows="4" maxlength="4000"></textarea>
+          </div>
+          <div class="position-actions" id="pos-restore-note-actions" hidden>
+            <button class="btn sc" type="button" id="pos-restore-note">Restaurar observação automática</button>
+          </div>
         </div>
-        <div class="position-actions">
-          <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
-          <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+      </div>
+    </div>
+    <div class="card" id="pos-email-card">
+      <h2>Prévia do e-mail</h2>
+      <div class="position-tabs" id="pos-tabs" role="tablist" aria-label="Prévia por cedente" hidden></div>
+      <div class="position-preview" id="pos-preview-panel">
+        <p class="sub" id="pos-preview-status" role="status">Preencha o cedente e os valores para montar o e-mail.</p>
+        <div id="pos-preview" hidden>
+          <div class="fld">
+            <label for="pos-subject">Assunto do e-mail</label>
+            <input id="pos-subject" readonly>
+          </div>
+          <div class="position-note">
+            <h3 class="position-body-label" id="pos-email-label">Corpo do e-mail</h3>
+            <div class="position-email" id="pos-email" role="region" aria-labelledby="pos-email-label"></div>
+          </div>
+          <div class="position-actions">
+            <button class="btn sc" type="button" id="pos-copy-subject"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar assunto</button>
+            <button class="btn" type="button" id="pos-copy-email"><svg class="i" aria-hidden="true"><use href="#copy"/></svg>Copiar corpo do e-mail</button>
+          </div>
+          <p class="position-status" id="pos-copy-status" role="status"></p>
         </div>
-        <p class="position-status" id="pos-copy-status" role="status"></p>
       </div>
     </div>
   </div>
@@ -510,6 +553,7 @@ setInterval(render,1000);render();np.focus();np.setSelectionRange(np.value.lengt
 <script src="src/models/tranche-qprof.js"></script>
 <script src="src/models/qprof-requests.js"></script>
 <script src="src/views/common.js"></script>
+<script src="src/views/email.js"></script>
 <script src="src/views/shell.js"></script>
 <script src="src/views/dashboard.js"></script>
 <script src="src/views/returns.js"></script>

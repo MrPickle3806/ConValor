@@ -3,11 +3,11 @@
   align-items: start;
 }
 
-.spreadsheet-fields input[type=file] {
+:is(.spreadsheet-fields, .position-source) .fld > input[type=file] {
   padding: 4px;
 }
 
-.spreadsheet-fields input[type=file]::file-selector-button {
+:is(.spreadsheet-fields, .position-source) .fld > input[type=file]::file-selector-button {
   border: 0;
   color: var(--tx);
   background: var(--sf);
@@ -113,4 +113,27 @@
   .spreadsheet-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.contact-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+#contact-attachment {
+  overflow-wrap: anywhere;
+}
+
+.contact-table {
+  overflow-x: auto;
+  margin-bottom: 1.5em;
+}
+
+.contact-table table {
+  margin-bottom: 0 !important;
+  min-width: 640px;
 }
