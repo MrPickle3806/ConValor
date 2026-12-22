@@ -57,13 +57,15 @@ test("Solicitação aceita o link antigo e mostra até 10 contatos únicos ou o 
   assert.deepEqual(P.$$("#contact-email tbody tr:first-child td").map(c => c.textContent),
     ["00001", "Nome <1> & Filhos", "011 0000-0000", "", "011 90000-0000", ""]);
   const tableArea = P.$("#contact-email table").parentElement;
-  assert.match(tableArea.previousElementSibling.textContent, /conforme relação abaixo em anexo\..*respectivos sacados\?$/);
+  assert.match(tableArea.previousElementSibling.textContent, /conforme relação abaixo\..*respectivos sacados\?$/);
   assert.match(tableArea.nextElementSibling.textContent, /^Agradecemos desde já/);
   assert.equal(P.downloads.length, 0);
   P.click("#contact-copy-subject");
   assert.equal(P.clip.text, P.$("#contact-subject").value);
   P.click("#contact-copy-email");
   await settle();
+  assert.match(await P.w.copied["text/html"].text(), /conforme relação abaixo\./);
+  assert.match(await P.w.copied["text/plain"].text(), /conforme relação abaixo\./);
   assert.match(await P.w.copied["text/html"].text(), /<table.*Contato\.Atual.*Nome &lt;1&gt; &amp; Filhos/);
   assert.match(await P.w.copied["text/plain"].text(), /sacados\?\n\nCod\. Sacado\tSacado.*[\s\S]*\n\nAgradecemos/);
   P.click("#contact-download");
@@ -80,9 +82,10 @@ test("Solicitação aceita o link antigo e mostra até 10 contatos únicos ou o 
   assert.equal(P.$("#contact-preview").hidden, false);
   assert.equal(P.$("#contact-subject").value, "Solicitação atualizada de contatos - Beta");
   assert.equal(P.$("#contact-email table"), null);
-  assert.match(P.$("#contact-email").textContent, /conforme print em anexo\./);
+  assert.match(P.$("#contact-email").textContent, /conforme relação em anexo\./);
   assert.match(P.$("#contact-attachment").textContent, /Beta\.xlsx/);
   P.click("#contact-copy-email");
+  assert.match(P.clip.text, /conforme relação em anexo\./);
   assert.doesNotMatch(P.clip.text, /Alfa|Filhos|\.xlsx/);
   assert.match(P.clip.text, /sacados\?\n\nAgradecemos/);
   await upload(P, "#qprof-requests-file", "inválido");
