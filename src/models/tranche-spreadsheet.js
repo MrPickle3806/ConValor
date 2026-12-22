@@ -21,7 +21,7 @@
   const detailStyles = [3, 2, 2, 2, 2, 4, 4, 3, 5, 5, 2, 4];
   const desestrapolado = "Desestrapolado";
   const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  const tableStyles = { header: 16, text: 17, currency: 18, date: 19 };
+  const tableStyles = { header: 16, text: 17, currency: 18, date: 19, textInput: 20 };
 
   function readXml(data) {
     if (!data) throw new Error("Não foi possível ler a estrutura da planilha.");
@@ -356,7 +356,8 @@
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
       [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
       [0,0,0,1], [0,0,164,1], [0,0,164,0],
-      [4,4,0,1], [0,5,0,1], [0,5,164,1], [0,5,165,1]
+      [4,4,0,1], [0,5,0,1], [0,5,164,1], [0,5,165,1],
+      [0,5,49,1] // Texto no Excel, inclusive ao preencher telefones com zero inicial.
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
       '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' +
@@ -436,13 +437,13 @@
     const display = (value, index) => typeof value === "number" && columns[index].format === "currency"
       ? currency.format(value) : String(value ?? "");
     const padding = 3;
-    const widths = columns.map(({ title }) => Math.max(8, Math.ceil(measure(title) + padding)));
+    const widths = columns.map(({ title, minWidth = 8 }) => Math.max(minWidth, Math.ceil(measure(title) + padding)));
     for (const values of data) {
       values.forEach((value, index) => {
         const text = display(value, index);
         const longest = text.split(/\r\n?|\n/).reduce((max, line) => Math.max(max, measure(line)), 0);
         const needed = Math.ceil(longest + padding);
-        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width);
+        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width ?? needed);
         widths[index] = Math.max(widths[index], width);
       });
     }

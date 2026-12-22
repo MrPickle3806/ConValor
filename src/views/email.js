@@ -46,7 +46,7 @@
     );
     body.replaceChildren(intro);
     if (inline) {
-      const table = tableWithHeaders("Contatos dos sacados", CV.QprofRequests.contactHeaders, [15, 34, 17, 17, 17]);
+      const table = tableWithHeaders("Contatos dos sacados", CV.QprofRequests.contactHeaders, [13, 26, 14, 14, 15, 18]);
       table.style.margin = "0 0 1.5em";
       for (const cell of table.tHead.rows[0].cells) cell.style.textAlign = "center";
       const section = table.createTBody();

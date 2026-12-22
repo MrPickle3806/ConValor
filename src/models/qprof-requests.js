@@ -6,13 +6,15 @@
   const receiptStatus = "Aguardando cedente enviar canhoto";
   const sacadoCode = { key: "codsacado", title: "Cod. Sacado", width: 14 };
   const sacadoName = { key: "sacado", title: "Sacado", width: 43 };
-  const contacts = [
+  const contactFields = [
     sacadoCode,
     sacadoName,
     { key: "fone", title: "Fone", width: 16 },
     { key: "fone2", title: "Fone 2", width: 16 },
     { key: "celular", title: "Celular", width: 16 }
   ];
+  // Campo de resposta do cedente, presente apenas na saída.
+  const contacts = [...contactFields, { title: "Contato.Atual", format: "textInput", minWidth: 20 }];
   const receipts = [
     { key: "rotulo", title: "Rótulo", width: 36 },
     { key: "especie", title: "Espécie", width: 12 },
@@ -28,7 +30,7 @@
 
   async function read(file) {
     const { header, rows } = await CV.TrancheQprof.readCsv(file);
-    const columns = new Set([...contacts, ...receipts]);
+    const columns = new Set([...contactFields, ...receipts]);
     const indexes = new Map();
     const missing = [];
     for (const { key, title } of columns) {
@@ -48,8 +50,8 @@
       const code = CV.TrancheQprof.labelCode(get("rotulo"));
       const cedente = cedentes.get(name) || { name, contatos: new Map(), canhotos: [] };
       if (!excludedContacts.has(code)) {
-        const fields = contacts.map(({ key }) => get(key));
-        cedente.contatos.set(JSON.stringify(fields), fields);
+        const fields = contactFields.map(({ key }) => get(key));
+        cedente.contatos.set(JSON.stringify(fields), [...fields, ""]);
       }
       if (CV.TrancheQprof.requiresReceipt(code)) {
         cedente.canhotos.push({ values: receipts.map(({ key }) => get(key)), line });
