@@ -35,7 +35,7 @@
 
   function contactRequest(body, rows, date = new Date()) {
     const inline = rows.length <= 10;
-    const reference = inline ? "relação abaixo em anexo" : "print em anexo";
+    const reference = inline ? "relação abaixo" : "relação em anexo";
     const intro = document.createElement("p");
     intro.style.margin = "0 0 1.5em";
     intro.append(
