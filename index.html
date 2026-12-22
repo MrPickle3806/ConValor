@@ -1251,7 +1251,7 @@ details.ai{margin-top:14px;border-top:1px dashed var(--bo);padding-top:10px}deta
 
 .contact-table table {
   margin-bottom: 0 !important;
-  min-width: 640px;
+  min-width: 740px;
 }
 
 </style>
@@ -3750,7 +3750,7 @@ SOFTWARE.
   const detailStyles = [3, 2, 2, 2, 2, 4, 4, 3, 5, 5, 2, 4];
   const desestrapolado = "Desestrapolado";
   const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  const tableStyles = { header: 16, text: 17, currency: 18, date: 19 };
+  const tableStyles = { header: 16, text: 17, currency: 18, date: 19, textInput: 20 };
 
   function readXml(data) {
     if (!data) throw new Error("Não foi possível ler a estrutura da planilha.");
@@ -4085,7 +4085,8 @@ SOFTWARE.
       [0,0,0,0], [1,0,0,1], [0,0,0,0], [0,0,3,0], [0,0,164,0], [0,0,10,0], [0,0,0,1],
       [1,0,0,0], [1,0,164,0], [2,2,0,0], [3,3,0,1], [3,3,165,1], [3,3,164,1],
       [0,0,0,1], [0,0,164,1], [0,0,164,0],
-      [4,4,0,1], [0,5,0,1], [0,5,164,1], [0,5,165,1]
+      [4,4,0,1], [0,5,0,1], [0,5,164,1], [0,5,165,1],
+      [0,5,49,1] // Texto no Excel, inclusive ao preencher telefones com zero inicial.
     ];
     const xfs = formats.map(([font, fill, format, center], i) =>
       '<xf numFmtId="' + format + '" fontId="' + font + '" fillId="' + fill + '" borderId="' +
@@ -4165,13 +4166,13 @@ SOFTWARE.
     const display = (value, index) => typeof value === "number" && columns[index].format === "currency"
       ? currency.format(value) : String(value ?? "");
     const padding = 3;
-    const widths = columns.map(({ title }) => Math.max(8, Math.ceil(measure(title) + padding)));
+    const widths = columns.map(({ title, minWidth = 8 }) => Math.max(minWidth, Math.ceil(measure(title) + padding)));
     for (const values of data) {
       values.forEach((value, index) => {
         const text = display(value, index);
         const longest = text.split(/\r\n?|\n/).reduce((max, line) => Math.max(max, measure(line)), 0);
         const needed = Math.ceil(longest + padding);
-        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width);
+        const width = typeof value === "number" ? needed : Math.min(needed, columns[index].width ?? needed);
         widths[index] = Math.max(widths[index], width);
       });
     }
@@ -4492,13 +4493,15 @@ SOFTWARE.
   const receiptStatus = "Aguardando cedente enviar canhoto";
   const sacadoCode = { key: "codsacado", title: "Cod. Sacado", width: 14 };
   const sacadoName = { key: "sacado", title: "Sacado", width: 43 };
-  const contacts = [
+  const contactFields = [
     sacadoCode,
     sacadoName,
     { key: "fone", title: "Fone", width: 16 },
     { key: "fone2", title: "Fone 2", width: 16 },
     { key: "celular", title: "Celular", width: 16 }
   ];
+  // Campo de resposta do cedente, presente apenas na saída.
+  const contacts = [...contactFields, { title: "Contato.Atual", format: "textInput", minWidth: 20 }];
   const receipts = [
     { key: "rotulo", title: "Rótulo", width: 36 },
     { key: "especie", title: "Espécie", width: 12 },
@@ -4514,7 +4517,7 @@ SOFTWARE.
 
   async function read(file) {
     const { header, rows } = await CV.TrancheQprof.readCsv(file);
-    const columns = new Set([...contacts, ...receipts]);
+    const columns = new Set([...contactFields, ...receipts]);
     const indexes = new Map();
     const missing = [];
     for (const { key, title } of columns) {
@@ -4534,8 +4537,8 @@ SOFTWARE.
       const code = CV.TrancheQprof.labelCode(get("rotulo"));
       const cedente = cedentes.get(name) || { name, contatos: new Map(), canhotos: [] };
       if (!excludedContacts.has(code)) {
-        const fields = contacts.map(({ key }) => get(key));
-        cedente.contatos.set(JSON.stringify(fields), fields);
+        const fields = contactFields.map(({ key }) => get(key));
+        cedente.contatos.set(JSON.stringify(fields), [...fields, ""]);
       }
       if (CV.TrancheQprof.requiresReceipt(code)) {
         cedente.canhotos.push({ values: receipts.map(({ key }) => get(key)), line });
@@ -4634,7 +4637,7 @@ CV.Common={
     );
     body.replaceChildren(intro);
     if (inline) {
-      const table = tableWithHeaders("Contatos dos sacados", CV.QprofRequests.contactHeaders, [15, 34, 17, 17, 17]);
+      const table = tableWithHeaders("Contatos dos sacados", CV.QprofRequests.contactHeaders, [13, 26, 14, 14, 15, 18]);
       table.style.margin = "0 0 1.5em";
       for (const cell of table.tHead.rows[0].cells) cell.style.textAlign = "center";
       const section = table.createTBody();

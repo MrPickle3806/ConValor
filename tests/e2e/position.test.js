@@ -52,9 +52,10 @@ test("Solicitação aceita o link antigo e mostra até 10 contatos únicos ou o 
   assert.equal(P.$("#contact-preview").hidden, false);
   assert.equal(P.$("#contact-subject").value, "Solicitação atualizada de contatos - Alfa & Cia");
   assert.equal(P.$$("#contact-email tbody tr").length, 10);
-  assert.deepEqual(P.$$("#contact-email th").map(c => c.textContent), ["Cod. Sacado", "Sacado", "Fone", "Fone 2", "Celular"]);
+  assert.deepEqual(P.$$("#contact-email th").map(c => c.textContent), ["Cod. Sacado", "Sacado", "Fone", "Fone 2", "Celular", "Contato.Atual"]);
+  assert.ok(P.$$("#contact-email tbody tr").every(row => row.cells.length === 6 && row.cells[5].textContent === ""));
   assert.deepEqual(P.$$("#contact-email tbody tr:first-child td").map(c => c.textContent),
-    ["00001", "Nome <1> & Filhos", "011 0000-0000", "", "011 90000-0000"]);
+    ["00001", "Nome <1> & Filhos", "011 0000-0000", "", "011 90000-0000", ""]);
   const tableArea = P.$("#contact-email table").parentElement;
   assert.match(tableArea.previousElementSibling.textContent, /conforme relação abaixo em anexo\..*respectivos sacados\?$/);
   assert.match(tableArea.nextElementSibling.textContent, /^Agradecemos desde já/);
@@ -63,7 +64,7 @@ test("Solicitação aceita o link antigo e mostra até 10 contatos únicos ou o 
   assert.equal(P.clip.text, P.$("#contact-subject").value);
   P.click("#contact-copy-email");
   await settle();
-  assert.match(await P.w.copied["text/html"].text(), /<table.*Nome &lt;1&gt; &amp; Filhos/);
+  assert.match(await P.w.copied["text/html"].text(), /<table.*Contato\.Atual.*Nome &lt;1&gt; &amp; Filhos/);
   assert.match(await P.w.copied["text/plain"].text(), /sacados\?\n\nCod\. Sacado\tSacado.*[\s\S]*\n\nAgradecemos/);
   P.click("#contact-download");
   assert.equal(P.downloads[0]?.name, "Solicitação atualizada de contatos Alfa & Cia.xlsx");
@@ -93,7 +94,7 @@ test("Solicitação aceita o link antigo e mostra até 10 contatos únicos ou o 
 test("a saudação de contatos muda ao meio-dia de Brasília", () => use({}, async P => {
   const body = P.d.createElement("div");
   for (const [time, expected] of [["14:59", "bom dia"], ["15:00", "boa tarde"], ["22:00", "boa tarde"]]) {
-    P.w.CV.EmailView.contactRequest(body, [["01", "Empresa", "0000", "", ""]], new Date("2026-12-07T" + time + ":00Z"));
+    P.w.CV.EmailView.contactRequest(body, [["01", "Empresa", "0000", "", "", ""]], new Date("2026-12-07T" + time + ":00Z"));
     assert.ok(body.textContent.startsWith("Prezados, " + expected + "! Tudo bem?"));
   }
 }));

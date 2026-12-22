@@ -53,11 +53,13 @@ test("exporta contatos sem duplicatas, mantendo o rótulo 15 e separando os cede
   assert.equal(book.filename, "Solicitação atualizada de contatos Árvore Azul.xlsx");
   const { xml, rows } = sheetFile(book);
   assert.deepEqual(rows, [
-    ["Cod. Sacado", "Sacado", "Fone", "Fone 2", "Celular"],
-    ["00123", "Sacado & Exemplo", "011 55550000", "", "011 900000000"],
-    ["00200", "Sacado & Exemplo", "=TEXTO(1)", "", "011 900000000"],
-    ["00123", "Sacado & Exemplo", "011 55550001", "", "011 900000000"]
+    ["Cod. Sacado", "Sacado", "Fone", "Fone 2", "Celular", "Contato.Atual"],
+    ["00123", "Sacado & Exemplo", "011 55550000", "", "011 900000000", ""],
+    ["00200", "Sacado & Exemplo", "=TEXTO(1)", "", "011 900000000", ""],
+    ["00123", "Sacado & Exemplo", "011 55550001", "", "011 900000000", ""]
   ]);
+  assert.equal(xml.match(/<c r="F[234]" s="20"\/>/g).length, 3);
+  assert.match(xml, /<col min="6" max="6" width="20"/);
   assert.doesNotMatch(xml, /<f>|Status Confirmação/);
 });
 
@@ -124,7 +126,7 @@ test("dimensiona as colunas e amplia as linhas com texto quebrado nos dois relat
     assert.equal(rows[2][2], "1");
     const formats = elements(bytes, "xl/styles.xml", "cellXfs > xf", ["applyAlignment"]);
     const wraps = elements(bytes, "xl/styles.xml", "cellXfs > xf > alignment", ["wrapText"]);
-    assert.deepEqual(formats.slice(16), [["1"], ["1"], ["1"], ["1"]]);
-    assert.deepEqual(wraps.slice(-4), [["1"], ["1"], ["1"], ["1"]]);
+    assert.deepEqual(formats.slice(16), [["1"], ["1"], ["1"], ["1"], ["1"]]);
+    assert.deepEqual(wraps.slice(-5), [["1"], ["1"], ["1"], ["1"], ["1"]]);
   }
 });
