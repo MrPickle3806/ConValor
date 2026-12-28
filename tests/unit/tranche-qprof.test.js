@@ -142,3 +142,63 @@ test("corrigir os vazios combina grupos iguais sem perder centavos nem alterar a
   assert.equal(regular.situations[1].name, "");
   assert.doesNotMatch(observation("Exemplo", pivot).text, /100%/);
 });
+
+const shipmentFields = "Cedente;Cod.Sacado;Sacado;Seu Número;Vlr. Aberto;Merc. Exp.;Emissão NFe;Dta. Exp.;Rótulo;Sit. Adicional";
+const monitoring = { monitoring: true, now: new Date("2026-01-03T02:45:00Z") };
+const shipmentFile = (...rows) => new Blob([[shipmentFields, ...rows].join("\r\n")]);
+
+test("monitoramento agrupa parcelas por NF, soma por prazo e conta o nome uma só vez, no maior atraso", async () => {
+  const { shipments, pivot, final } = await read(shipmentFile(
+    "Alfa;1;Fábrica Sul;451001;10,15;True;28/12/2025;30/12/2025 23:59:00;8;Não Atende",
+    "Alfa;2;FABRICA  SUL;451002;15,05;TRUE;28/12/2025;30/12/2025;8;Não Atende",
+    "Alfa;1;Fábrica Sul;452A;40,30;False;28/12/2025;;20;",
+    "Alfa;1;Fábrica Sul;452-B;10,50;false;28/12/2025;;20;",
+    "Alfa;3;Loja;45/001;1.000,00;True;01/01/2026;01/01/2026;8;"
+  ), monitoring);
+  assert.equal(final, 1076);
+  assert.equal(pivot.totalCents, shipments.total.cents);
+  assert.deepEqual(structuredClone(shipments), {
+    reference: "02/01/2026", titles: 5, invoices: 3, missingDates: 2, conflictingFlags: 0,
+    shipped: { count: 2, cents: 102520 }, pending: { count: 1, cents: 5080 }, total: { count: 2, cents: 107600 },
+    delays: [{ days: 0, count: 1, cents: 100000 }, { days: 2, count: 0, cents: 2520 }, { days: 5, count: 1, cents: 5080 }]
+  });
+});
+
+test("monitoramento preserva expedições parciais e notas de diferentes cedentes com o mesmo número", async () => {
+  const data = [
+    shipmentFields.replace("Merc. Exp.", "Merc.Exp.").replace("Dta. Exp.", "Dta.Exp"),
+    "Alfa;1;Loja;101001;1,00;True;28/02/2024;29/02/2024;8;",
+    "Alfa;1;Loja;101002;2,00;True;28/02/2024;01/03/2024;8;",
+    "Beta;2;Loja;101A;3,00;True;28/02/2024;01/03/2024;8;",
+    "Beta;3;Casa;101A;4,00;True;28/02/2024;01/03/2024;8;"
+  ].join("\n");
+  const { shipments } = await read(new Blob([Buffer.from(data, "latin1")]), { ...monitoring, allowGroup: true });
+  assert.equal(shipments.invoices, 3);
+  assert.equal(shipments.shipped.count, 2);
+  assert.deepEqual(structuredClone(shipments.delays), [{ days: 1, count: 0, cents: 100 }, { days: 2, count: 2, cents: 900 }]);
+});
+
+test("Merc.Exp. classifica o valor e Dta.Exp. define o prazo, mesmo quando há divergências", async () => {
+  const { shipments } = await read(shipmentFile(
+    "Alfa;1;Loja;101A;5,00;True;01/01/2026;;8;",
+    "Alfa;1;Casa;102A;0,01;False;28/12/2025;31/12/2025;8;"
+  ), monitoring);
+  assert.equal(shipments.conflictingFlags, 2);
+  assert.equal(shipments.shipped.cents, 500);
+  assert.equal(shipments.pending.cents, 1);
+  assert.deepEqual(structuredClone(shipments.delays), [{ days: 1, count: 1, cents: 500 }, { days: 3, count: 1, cents: 1 }]);
+});
+
+test("validação das colunas e datas de embarque é exclusiva do monitoramento", async () => {
+  const simple = details(["Alfa;8;Não Atende;1,00"]);
+  assert.equal((await read(simple)).shipments, undefined);
+  await assert.rejects(read(simple, monitoring), /coluna Sacado/);
+  const row = "Alfa;1;Loja;123A;1,00;True;01/01/2026;02/01/2026;8;";
+  for (const [from, to, reason] of [
+    ["Loja", " ", /Sacado e Seu Número.*linha 2/], ["123A", "", /Sacado e Seu Número.*linha 2/],
+    ["True", "?", /Merc. Exp.*linha 2/], ["01/01/2026", "29/02/2025", /Emissão NFe.*linha 2/],
+    ["02/01/2026", "31/02/2026", /Dta. Exp.*linha 2/], ["02/01/2026", "31/12/2025", /anterior.*linha 2/]
+  ]) {
+    await assert.rejects(read(shipmentFile(row.replace(from, to)), monitoring), reason);
+  }
+});
