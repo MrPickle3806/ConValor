@@ -219,12 +219,15 @@ test("Monitoramento gera o resumo, as pendências e os prazos no e-mail e manté
   assert.deepEqual(values(tables[2].rows[2]), ["8 a 15 dias", "0", "R$ 0,00"]);
   assert.deepEqual(values(tables[2].rows[3]), ["Acima de 15 dias", "1", "R$ 14,50"]);
   assert.deepEqual(values(tables[2].tFoot.rows[0]), ["Total Geral", "2", "R$ 119,95"]);
+  assert.equal(tables[2].nextElementSibling.textContent, "Observação:");
   P.click("#pos-copy-email");
   await settle();
   const html = await P.w.copied["text/html"].text();
   assert.equal(html.match(/<table/g).length, 3);
-  assert.match(html, /A confirmar.*Atraso no embarque:.*Atraso\.Emb\..*Observação:/);
-  assert.match(await P.w.copied["text/plain"].text(), /Até 7 dias\t1\tR\$ 105,45\n8 a 15 dias\t0\tR\$ 0,00\nAcima de 15 dias\t1\tR\$ 14,50/);
+  assert.match(html, /A confirmar.*Atraso no embarque:.*Atraso\.Emb\..*<\/table><p><strong>Observação:/);
+  const plain = await P.w.copied["text/plain"].text();
+  assert.match(plain, /Até 7 dias\t1\tR\$ 105,45\n8 a 15 dias\t0\tR\$ 0,00\nAcima de 15 dias\t1\tR\$ 14,50/);
+  assert.match(plain, /Total Geral\t2\tR\$ 119,95\n\nObservação:/);
   assert.match(P.$("#pos-copy-status").textContent, /com as tabelas/);
   P.set("#pos-note", "Aviso do monitoramento.");
   P.click("#pos-tranche-tab");

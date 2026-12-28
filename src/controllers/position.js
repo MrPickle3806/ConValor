@@ -189,9 +189,6 @@
       paragraph(["Atraso no embarque:"], true);
       const rows = CV.TrancheQprof.delayRanges(shipments.delays).map(item => [item.label, item]);
       body.append(renderShipmentTable("Atraso no embarque", "Atraso.Emb.", rows, shipments.total));
-      const notes = ["Cada sacado conta uma vez, na faixa de maior atraso. Cada título soma na faixa do seu prazo."];
-      if (shipments.missingDates) notes.push("Para títulos sem data de expedição, o prazo foi calculado até " + shipments.reference + ".");
-      paragraph(notes);
     }
     paragraph(["Observação:"], true);
     const specialText = special?.join("");
