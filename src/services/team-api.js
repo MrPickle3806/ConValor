@@ -354,6 +354,19 @@
   const api = {
     session: null,
     recoveryPending: false,
+    get managementId() {
+      const { user, profile } = api.session || {};
+      return user?.id && profile?.id === user.id && profile.active && !api.recoveryPending && !api.invitationPending
+        && ["admin", "manager"].includes(profile.role) ? user.id : null;
+    },
+    async requireManagement() {
+      const id = api.managementId;
+      // A permissão pode mudar durante uma sessão. Consulte o perfil autenticado antes de prosseguir.
+      if (!id || (await api.reloadProfile())?.user.id !== id || api.managementId !== id) {
+        throw problem("Acesso restrito a Gestão e Administrador.", 403);
+      }
+      return id;
+    },
     get invitationPending() { return !!invitation; },
     get invitationLocked() { return !!invitation?.locked; },
     get memberAccessPending() { return !!invitation?.managed; },

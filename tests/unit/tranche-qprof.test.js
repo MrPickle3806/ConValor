@@ -6,7 +6,7 @@ const { test } = require("node:test");
 const { runInNewContext } = require("node:vm");
 const path = require("node:path");
 
-const window = { CV: {} };
+const window = { CV: { TeamApi: { managementId: "test", requireManagement: async () => "test" } } };
 const util = readFileSync(path.join(__dirname, "../../src/core/util.js"), "utf8");
 const source = readFileSync(path.join(__dirname, "../../src/models/tranche-qprof.js"), "utf8");
 runInNewContext(util, { window });
@@ -201,4 +201,23 @@ test("validação das colunas e datas de embarque é exclusiva do monitoramento"
   ]) {
     await assert.rejects(read(shipmentFile(row.replace(from, to)), monitoring), reason);
   }
+});
+
+test("as faixas incluem 0 e 7, 8 e 15, e a partir de 16 sem duplicar valores nem sacados", async () => {
+  const { shipments } = await read(shipmentFile(
+    "Alfa;1;Loja;101001;0,01;True;01/01/2026;01/01/2026;8;",
+    "Alfa;2;Casa;102A;7,00;True;01/01/2026;08/01/2026;8;",
+    "Alfa;3;Loja;103001;8,00;True;01/01/2026;09/01/2026;8;",
+    "Alfa;4;Mercado;104A;15,00;True;01/01/2026;16/01/2026;8;",
+    "Alfa;4;Mercado;104B;0,02;True;01/01/2026;16/01/2026;8;",
+    "Alfa;1;LOJA;105A;16,00;False;01/01/2026;;8;"
+  ), { monitoring: true, now: new Date("2026-01-17T12:00:00Z") });
+  const ranges = window.CV.TrancheQprof.delayRanges(shipments.delays);
+  assert.deepEqual(structuredClone(ranges), [
+    { label: "Até 7 dias", count: 1, cents: 701 },
+    { label: "8 a 15 dias", count: 1, cents: 2302 },
+    { label: "Acima de 15 dias", count: 1, cents: 1600 }
+  ]);
+  assert.equal(ranges.reduce((sum, range) => sum + range.count, 0), shipments.total.count);
+  assert.equal(ranges.reduce((sum, range) => sum + range.cents, 0), shipments.total.cents);
 });

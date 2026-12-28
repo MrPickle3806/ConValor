@@ -145,6 +145,21 @@
     return parts && parts[2] !== "000" ? parts[1] : value;
   }
 
+  function delayRanges(delays) {
+    const ranges = [
+      { label: "Até 7 dias", count: 0, cents: 0 },
+      { label: "8 a 15 dias", count: 0, cents: 0 },
+      { label: "Acima de 15 dias", count: 0, cents: 0 }
+    ];
+    for (const { days, count, cents } of delays) {
+      const range = ranges[days <= 7 ? 0 : days <= 15 ? 1 : 2];
+      // A contagem por dia já atribuiu cada sacado apenas ao maior atraso.
+      range.count += count;
+      range.cents = addCents(range.cents, cents);
+    }
+    return ranges;
+  }
+
   function shipmentTracker(header, now) {
     const columns = ["Sacado", "Seu Número", "Merc. Exp.", "Emissão NFe", "Dta. Exp."];
     const indexes = columns.map(field => {
@@ -218,7 +233,9 @@
   }
 
   async function read(file, { requireDetails = false, allowGroup = false, monitoring = false, now = new Date() } = {}) {
+    const owner = monitoring ? await CV.TeamApi.requireManagement() : null;
     const { header, rows } = await readCsv(file);
+    if (monitoring && owner !== CV.TeamApi.managementId) throw new Error("Sua sessão mudou. Importe o arquivo novamente.");
     const [cedenteColumn, openColumn, labelColumn, situationColumn] = ["cedente", "vlraberto", "rotulo", "sitadicional"]
       .map(label => {
         const index = header.indexOf(label);
@@ -285,5 +302,5 @@
     return { text, editable, special };
   }
 
-  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode, requiresReceipt, fillBlanks };
+  CV.TrancheQprof = { read, observation, readCsv, openCents, labelCode, requiresReceipt, fillBlanks, delayRanges };
 })(window.CV);

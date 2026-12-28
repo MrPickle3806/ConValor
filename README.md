@@ -4,11 +4,11 @@ Ferramenta de apoio operacional à confirmação de recebíveis (FIDC). O menu l
 
 ## Posição de Tranche - Monitoramento
 
-Em **Ferramentas → Posição**, selecione **Posição de Tranche - Monitoramento**. Importe o CSV completo do Qprof, informe o valor inicial e o limite e confira a prévia antes de copiar o e-mail. Para vários cedentes, informe também o nome do grupo econômico. O navegador processa o CSV localmente.
+Durante os testes, a subguia está disponível para contas ativas de **Gestão** e **Administrador**. Entre em **Minha conta** e abra **Ferramentas → Posição → Posição de Tranche - Monitoramento**. Importe o CSV completo do Qprof, informe o valor inicial e o limite e confira a prévia antes de copiar o e-mail. Para vários cedentes, informe também o nome do grupo econômico. A importação consulta o perfil no Supabase e processa o CSV localmente no navegador.
 
 - **Embarques** separa os valores de `Vlr. Aberto` conforme `Merc. Exp.`. Um nome pode aparecer nas duas situações e conta uma única vez no total.
-- **Atraso no embarque** considera os dias corridos entre `Emissão NFe` e `Dta. Exp.`, inclusive zero. Sem expedição informada, usa a data da importação em Brasília.
-- As parcelas com a mesma base de `Seu Número` (como `451001` e `451002` ou `451A` e `451B`) são agrupadas por cedente, sacado e emissão. Cada título soma no seu prazo. Cada nome conta em `Num.Sac.` apenas no maior atraso. Por isso, uma linha pode ter valor em aberto e zero sacados.
+- **Atraso no embarque** considera os dias corridos entre `Emissão NFe` e `Dta. Exp.`. Sem expedição informada, usa a data da importação em Brasília. As três faixas são **Até 7 dias** (inclui o dia zero), **8 a 15 dias** e **Acima de 15 dias**.
+- As parcelas com a mesma base de `Seu Número` (como `451001` e `451002` ou `451A` e `451B`) são agrupadas por cedente, sacado e emissão. Cada título soma na própria faixa. Cada nome conta em `Num.Sac.` apenas na faixa do maior atraso. Por isso, uma linha pode ter valor em aberto e zero sacados.
 
 ## Desenvolvimento e publicação
 
@@ -28,6 +28,8 @@ Ao gerar o HTML para um projeto Supabase configurado, forneça `CONVALOR_SUPABAS
 O arquivo `app.html` define as telas. `assets/` contém o estilo e os recursos visuais. `src/` separa modelos, serviços, views e controllers. `supabase/` contém as migrações e a função de convite. `index.html` é o resultado do build para publicação.
 
 ## Voltar à versão anterior
+
+O [backup anterior à divisão por faixas](https://github.com/MrPickle3806/ConValor/tree/backup/antes-faixas-atraso-embarque) preserva a tabela por dia do commit `a0b2720`.
 
 O [backup anterior ao monitoramento de tranche](https://github.com/MrPickle3806/ConValor/tree/backup/antes-monitoramento-tranche) preserva o código e o HTML publicado no commit `2547ddb`.
 
