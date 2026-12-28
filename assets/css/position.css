@@ -310,6 +310,10 @@
   cursor: pointer;
 }
 
+.position-modes button[hidden] {
+  display: none;
+}
+
 .position-modes button:not([aria-selected="true"]):hover {
   background: var(--s2);
   color: var(--pr);

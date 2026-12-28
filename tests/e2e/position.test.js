@@ -187,7 +187,15 @@ const monitorCsv = [
   "8;Exemplo;Casa;135A;14,50;;10/01/2025;False;"
 ].join("\r\n");
 
+function signIn(P, role, id = "user", active = true) {
+  const api = P.w.CV.TeamApi;
+  api.session = role ? { user: { id }, profile: { id, display_name: "Teste", active, role } } : null;
+  api.reloadProfile = async () => api.session;
+  P.w.CV.Bus.emit("team:session", api.session);
+}
+
 test("Monitoramento gera o resumo, as pendências e os prazos no e-mail e mantém os rascunhos separados", () => use({ before: setup }, async P => {
+  signIn(P, "manager");
   await P.nav("posicao?modo=monitoramento");
   assert.equal(P.$("#pos-monitor").hidden, false);
   assert.equal(P.$("#pos-shipments").hidden, true);
@@ -206,15 +214,17 @@ test("Monitoramento gera o resumo, as pendências e os prazos no e-mail e manté
     ["Situação do embarque:", "Pendências na Tranche:", "Atraso no embarque:"]);
   const values = row => Array.from(row.cells, cell => cell.textContent);
   assert.deepEqual(values(tables[2].rows[0]), ["Atraso.Emb.", "Num.Sac.", "Vlr.Aber"]);
-  assert.deepEqual(values(tables[2].rows[1]), ["2 dias", "0", "R$ 50,45"]);
-  assert.deepEqual(values(tables[2].rows[2]), ["5 dias", "1", "R$ 55,00"]);
+  assert.equal(tables[2].tBodies[0].rows.length, 3);
+  assert.deepEqual(values(tables[2].rows[1]), ["Até 7 dias", "1", "R$ 105,45"]);
+  assert.deepEqual(values(tables[2].rows[2]), ["8 a 15 dias", "0", "R$ 0,00"]);
+  assert.deepEqual(values(tables[2].rows[3]), ["Acima de 15 dias", "1", "R$ 14,50"]);
   assert.deepEqual(values(tables[2].tFoot.rows[0]), ["Total Geral", "2", "R$ 119,95"]);
   P.click("#pos-copy-email");
   await settle();
   const html = await P.w.copied["text/html"].text();
   assert.equal(html.match(/<table/g).length, 3);
   assert.match(html, /A confirmar.*Atraso no embarque:.*Atraso\.Emb\..*Observação:/);
-  assert.match(await P.w.copied["text/plain"].text(), /2 dias\t0\tR\$ 50,45\n5 dias\t1\tR\$ 55,00/);
+  assert.match(await P.w.copied["text/plain"].text(), /Até 7 dias\t1\tR\$ 105,45\n8 a 15 dias\t0\tR\$ 0,00\nAcima de 15 dias\t1\tR\$ 14,50/);
   assert.match(P.$("#pos-copy-status").textContent, /com as tabelas/);
   P.set("#pos-note", "Aviso do monitoramento.");
   P.click("#pos-tranche-tab");
@@ -248,6 +258,7 @@ test("Monitoramento gera o resumo, as pendências e os prazos no e-mail e manté
 }));
 
 test("uma leitura de monitoramento em segundo plano não sobrescreve a posição tradicional", () => use({ before: setup }, async P => {
+  signIn(P, "admin");
   const pending = Promise.withResolvers();
   const read = P.w.CV.TrancheQprof.read;
   P.w.CV.TrancheQprof.read = async (file, options) => {
@@ -268,5 +279,61 @@ test("uma leitura de monitoramento em segundo plano não sobrescreve a posição
   assert.equal(P.$("#pos-shipments").hidden, false);
   P.set("#pos-name", "Grupo");
   assert.equal(P.$$("#pos-email table").length, 3);
+  assert.deepEqual(P.errors, []);
+}));
+
+test("a subguia de teste bloqueia menu, link, teclado e importação fora da Gestão e Administração", () => use({ before: setup }, async P => {
+  for (const [role, active] of [[null, false], ["viewer", true], ["member", true], ["admin", false]]) {
+    signIn(P, role, "user", active);
+    await P.nav("posicao?modo=monitoramento");
+    assert.equal(P.w.location.hash, "#/posicao");
+    assert.equal(P.$("#pos-monitor-tab").hidden, true);
+    assert.equal(P.$("#pos-monitor-tab").disabled, true);
+    assert.equal(P.$("#pos-monitor").hidden, true);
+    P.click("#pos-monitor-tab");
+    assert.equal(P.$("#pos-tranche").hidden, false);
+    P.$("#pos-tranche-tab").dispatchEvent(new P.w.KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    assert.equal(P.d.activeElement.id, "pos-daily-tab");
+    await assert.rejects(P.w.CV.TrancheQprof.read(new Blob([monitorCsv]), { monitoring: true }), /restrito/);
+  }
+  P.click("#pos-tranche-tab");
+  await upload(P, "#pos-qprof-file", csv(line("Posição normal", 1)));
+  assert.equal(P.$("#pos-name").value, "Posição normal");
+  assert.deepEqual(P.errors, []);
+}));
+
+test("trocar de conta ou perder acesso apaga o monitoramento, inclusive durante uma leitura", () => use({ before: setup }, async P => {
+  signIn(P, "manager");
+  await P.nav("posicao?modo=monitoramento");
+  await upload(P, "#pos-qprof-file", monitorCsv, "privado.csv");
+  P.set("#pos-note", "Anotação privada");
+  assert.equal(P.$("#pos-shipments").hidden, false);
+  signIn(P, "member");
+  assert.equal(P.w.location.hash, "#/posicao");
+  assert.equal(P.$("#pos-monitor-tab").hidden, true);
+  assert.equal(P.$("#pos-shipped-value").textContent, "");
+  assert.doesNotMatch(P.$("#v-position").textContent, /privado\.csv|Anotação privada|Exemplo/);
+  signIn(P, "admin", "outro");
+  P.click("#pos-monitor-tab");
+  assert.equal(P.$("#pos-name").value, "");
+  assert.equal(P.$("#pos-note").value, "");
+  assert.equal(P.$("#pos-shipments").hidden, true);
+  const pending = Promise.withResolvers();
+  const api = P.w.CV.TeamApi;
+  const previous = api.session;
+  api.reloadProfile = () => pending.promise;
+  await upload(P, "#pos-qprof-file", monitorCsv, "privado.csv");
+  signIn(P, null);
+  signIn(P, "manager", "terceiro");
+  P.click("#pos-monitor-tab");
+  pending.resolve(previous);
+  await settle();
+  assert.equal(P.$("#pos-name").value, "");
+  assert.equal(P.$("#pos-shipments").hidden, true);
+  assert.doesNotMatch(P.$("#pos-qprof-file-name").textContent, /privado/);
+  api.recoveryPending = true;
+  P.w.CV.Bus.emit("team:session", api.session);
+  assert.equal(P.$("#pos-monitor-tab").hidden, true);
+  assert.equal(P.$("#pos-monitor").hidden, true);
   assert.deepEqual(P.errors, []);
 }));

@@ -461,3 +461,16 @@ test("Gestão pode copiar o convite pendente e administrar o acesso de Equipe", 
   await until(() => /Cadastro excluído. O e-mail já pode/.test(management.find(".account-profiles [role=status]").textContent));
   assert.equal(management.find('[data-profile-id="member"]'), null);
 });
+
+test("a permissão de gestão é conferida no perfil do Supabase a cada importação", async t => {
+  const { window } = await account(t, { role: "manager" });
+  const api = window.CV.TeamApi;
+  assert.equal(await api.requireManagement(), user.id);
+  window.fetch = async url => {
+    assert.match(url, /\/rest\/v1\/profiles\?.*id=eq.person$/);
+    return new Response(JSON.stringify([{ id: user.id, display_name: "Teste", active: true, role: "member" }]));
+  };
+  await assert.rejects(api.requireManagement(), { status: 403 });
+  assert.equal(api.session.profile.role, "member");
+  assert.equal(api.managementId, null);
+});

@@ -187,9 +187,9 @@
     }
     if (shipments) {
       paragraph(["Atraso no embarque:"], true);
-      const rows = shipments.delays.map(item => [countLabel(item.days, "dia"), item]);
+      const rows = CV.TrancheQprof.delayRanges(shipments.delays).map(item => [item.label, item]);
       body.append(renderShipmentTable("Atraso no embarque", "Atraso.Emb.", rows, shipments.total));
-      const notes = ["Cada sacado conta uma vez, no maior atraso. O valor de cada título fica no seu prazo."];
+      const notes = ["Cada sacado conta uma vez, na faixa de maior atraso. Cada título soma na faixa do seu prazo."];
       if (shipments.missingDates) notes.push("Para títulos sem data de expedição, o prazo foi calculado até " + shipments.reference + ".");
       paragraph(notes);
     }
@@ -232,6 +232,7 @@
     const blanks = $("#pos-blanks");
     const imageOption = $("#pos-image-option");
     const modeTabs = CV.U.$$(".position-modes [role=tab]", view);
+    const monitorTab = $("#pos-monitor-tab");
     const output = $("#pos-output");
     const restoreNoteActions = $("#pos-restore-note-actions");
     const imageFile = $("#pos-image-file");
@@ -251,6 +252,7 @@
       monitoramento: { draft: makeDraft(), serial: 0 }
     };
     let mode = "tranche";
+    let monitoringOwner = null;
     let spreadsheetDrafts = [];
     let daily = false;
     let active = 0;
@@ -302,7 +304,11 @@
 
     function showShipments(shipments) {
       $("#pos-shipments").hidden = !shipments;
-      if (!shipments) return;
+      if (!shipments) {
+        for (const field of CV.U.$$("#pos-shipments [id]")) field.textContent = "";
+        $(".shipment-bar span").style.width = "";
+        return;
+      }
       const { shipped, pending, total, invoices, titles, reference, missingDates, conflictingFlags } = shipments;
       $("#pos-shipment-counts").textContent = [
         countLabel(total.count, "sacado"), countLabel(invoices, "nota fiscal", "notas fiscais"), countLabel(titles, "título")
@@ -379,6 +385,8 @@
         subject.value = note.value = "";
         body.replaceChildren();
         blanks.replaceChildren();
+        renderPendingFile(makeDraft());
+        imageFeedback.textContent = copyStatus.textContent = "";
         return;
       }
       imageOption.open = Boolean(draft.image || draft.imageError);
@@ -411,7 +419,7 @@
     }
 
     function showSource() {
-      const { draft, message, error } = sources[mode];
+      const { draft, message, error } = sources[daily ? "tranche" : mode];
       fields.forEach((input, index) => { input.value = draft.values?.[index] || ""; });
       name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
       $("#pos-qprof-file-name").textContent = draft.sourceName || "Nenhum arquivo escolhido";
@@ -420,6 +428,7 @@
     }
 
     function showMode(selected) {
+      if (selected === monitorTab && !canMonitor()) selected = modeTabs[0];
       if (!daily) currentDraft().values = fields.map(input => input.value);
       mode = selected.dataset.mode;
       daily = mode === "diaria";
@@ -431,7 +440,7 @@
         const section = document.getElementById(tab.getAttribute("aria-controls"));
         section.hidden = !on;
         if (on) {
-          if (!daily) section.prepend($("#pos-inputs"));
+          (daily ? $("#pos-tranche") : section).prepend($("#pos-inputs"));
           section.append(output);
         }
       }
@@ -441,13 +450,33 @@
       $("#pos-pending-file-help").textContent = monitoring
         ? "Um novo CSV completo atualiza as pendências, os embarques e o valor final."
         : "Use o CSV detalhado com Rótulo, Sit. Adicional e Vlr. Aberto.";
-      if (!daily) showSource();
+      showSource();
       showDraft();
     }
 
+    function canMonitor() {
+      return Boolean(monitoringOwner && monitoringOwner === CV.TeamApi.managementId);
+    }
+
+    function updateAccess() {
+      const owner = CV.TeamApi.managementId;
+      monitorTab.hidden = monitorTab.disabled = !owner;
+      if (owner === monitoringOwner) return;
+      monitoringOwner = owner;
+      if (mode === "monitoramento") {
+        showMode(modeTabs[0]);
+        if (!view.hidden) history.replaceState(null, "", "#/posicao");
+      }
+      // Trocar o objeto também invalida leituras e imagens pendentes da sessão anterior.
+      sources.monitoramento = { draft: makeDraft(), serial: 0 };
+    }
+
+    CV.Bus.on("team:session", updateAccess);
+    updateAccess();
+
     for (const tab of modeTabs) {
       tab.addEventListener("click", () => {
-        if (tab.getAttribute("aria-selected") === "true") return;
+        if (tab.hidden || tab.disabled || tab.getAttribute("aria-selected") === "true") return;
         showMode(tab);
         history.replaceState(null, "", mode === "tranche" ? "#/posicao" : "#/posicao?modo=" + mode);
       });
@@ -455,14 +484,17 @@
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
         const step = event.key === "ArrowLeft" ? -1 : 1;
-        const next = event.key === "Home" ? modeTabs[0] : event.key === "End" ? modeTabs.at(-1)
-          : modeTabs[(modeTabs.indexOf(tab) + step + modeTabs.length) % modeTabs.length];
+        const available = modeTabs.filter(item => !item.hidden && !item.disabled);
+        const next = event.key === "Home" ? available[0] : event.key === "End" ? available.at(-1)
+          : available[(available.indexOf(tab) + step + available.length) % available.length];
         next.click();
         next.focus();
       });
     }
     CV.Bus.on("route:position", route => {
-      showMode(modeTabs.find(tab => tab.dataset.mode === route.params.get("modo")) || modeTabs[0]);
+      const selected = modeTabs.find(tab => tab.dataset.mode === route.params.get("modo")) || modeTabs[0];
+      if (selected === monitorTab && !canMonitor()) history.replaceState(null, "", "#/posicao");
+      showMode(selected);
     });
 
     function activate(index) {
@@ -565,7 +597,7 @@
       feedback("Lendo o CSV do QPROF…");
       try {
         const report = await CV.TrancheQprof.read(source, { allowGroup: true, monitoring });
-        if (request !== flow.serial) return;
+        if (request !== flow.serial || (monitoring && flow !== sources.monitoramento)) return;
         const { final, pivot, groupCedentes, onlyNormal } = report;
         flow.draft = {
           ...makeDraft(), importedName: report.name, groupCedentes, onlyNormal,
@@ -711,9 +743,11 @@
       render();
       note.focus();
     });
-    $("#pos-copy-subject").addEventListener("click", () => { if (subject.value) copy(subject.value); });
+    $("#pos-copy-subject").addEventListener("click", () => {
+      if (subject.value && (mode !== "monitoramento" || canMonitor())) copy(subject.value);
+    });
     copyEmail.addEventListener("click", () => {
-      if (!copyEmail.disabled) CV.EmailView.copyBody(body, copyStatus);
+      if (!copyEmail.disabled && (mode !== "monitoramento" || canMonitor())) CV.EmailView.copyBody(body, copyStatus);
     });
     showMode(modeTabs[0]);
   }
