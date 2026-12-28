@@ -84,8 +84,8 @@
       return Array.from(block.childNodes, node => node.nodeName === "BR" ? "\n" : node.textContent).join("");
     }).join("\n\n");
     const image = body.querySelector("img");
-    const table = body.querySelector("table");
-    if (!image && !table) {
+    const tables = body.querySelectorAll("table").length;
+    if (!image && !tables) {
       CV.U.copy(content);
       return;
     }
@@ -95,8 +95,12 @@
         "text/plain": new Blob([content], { type: "text/plain" })
       });
       await navigator.clipboard.write([item]);
-      if (first === body.firstChild) status.textContent = image ? "Corpo do e-mail copiado com a imagem."
-        : "Corpo do e-mail copiado com a tabela.";
+      if (first === body.firstChild) {
+        const parts = [];
+        if (image) parts.push("a imagem");
+        if (tables) parts.push(tables === 1 ? "a tabela" : "as tabelas");
+        status.textContent = "Corpo do e-mail copiado com " + parts.join(" e ") + ".";
+      }
     } catch {
       if (first !== body.firstChild || body.closest("[hidden]")) return;
       window.getSelection()?.selectAllChildren(body);

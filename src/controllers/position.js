@@ -122,7 +122,30 @@
     return table;
   }
 
-  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, image, pivot, observation, special }) {
+  function countLabel(count, singular, plural = singular + "s") {
+    return count + " " + (count === 1 ? singular : plural);
+  }
+
+  function renderShipmentTable(label, column, rows, total) {
+    const { tableWithHeaders, appendCell } = CV.EmailView;
+    const table = tableWithHeaders(label, [column, "Num.Sac.", "Vlr.Aber"], [44, 21, 35]);
+    function addRow(section, title, item) {
+      const row = section.insertRow();
+      appendCell(row, title, "row");
+      appendCell(row, item.count);
+      appendCell(row, formatMoney(item.cents / 100));
+      row.style.backgroundColor = row.rowIndex % 2 ? "#fff" : "#eff8fc";
+      return row;
+    }
+    const section = table.createTBody();
+    for (const [title, item] of rows) addRow(section, title, item);
+    const footer = addRow(table.createTFoot(), "Total Geral", total);
+    footer.style.backgroundColor = "#59bddf";
+    footer.style.fontWeight = "bold";
+    return table;
+  }
+
+  function renderEmail(body, { cedente, nameLabel, starting, settled, taken, available, image, pivot, shipments, observation, special }) {
     body.replaceChildren();
     function paragraph(lines, bold = false) {
       const p = document.createElement("p");
@@ -143,6 +166,15 @@
       "Valor tomado: " + displayMoney(taken),
       "Valor disponível: " + displayMoney(available)
     ]);
+    if (shipments) {
+      paragraph(["Situação do embarque:"], true);
+      body.append(renderShipmentTable("Situação do embarque", "Mercadoria", [
+        ["Embarcada", shipments.shipped], ["Não embarcada", shipments.pending]
+      ], shipments.total));
+      if (shipments.shipped.count + shipments.pending.count > shipments.total.count) {
+        paragraph(["Sacados com mercadorias nas duas situações contam uma só vez no total."]);
+      }
+    }
     paragraph(["Pendências na Tranche:"], true);
     if (image) {
       const img = document.createElement("img");
@@ -152,6 +184,14 @@
       body.append(img);
     } else if (pivot) {
       body.append(renderPivot(pivot));
+    }
+    if (shipments) {
+      paragraph(["Atraso no embarque:"], true);
+      const rows = shipments.delays.map(item => [countLabel(item.days, "dia"), item]);
+      body.append(renderShipmentTable("Atraso no embarque", "Atraso.Emb.", rows, shipments.total));
+      const notes = ["Cada sacado conta uma vez, no maior atraso. O valor de cada título fica no seu prazo."];
+      if (shipments.missingDates) notes.push("Para títulos sem data de expedição, o prazo foi calculado até " + shipments.reference + ".");
+      paragraph(notes);
     }
     paragraph(["Observação:"], true);
     const specialText = special?.join("");
@@ -206,15 +246,18 @@
     const body = $("#pos-email");
     const copyEmail = $("#pos-copy-email");
     const copyStatus = $("#pos-copy-status");
-    let trancheDraft = makeDraft();
+    const sources = {
+      tranche: { draft: makeDraft(), serial: 0 },
+      monitoramento: { draft: makeDraft(), serial: 0 }
+    };
+    let mode = "tranche";
     let spreadsheetDrafts = [];
     let daily = false;
     let active = 0;
     let upload = 0;
-    let qprofUpload = 0;
 
     function currentDraft() {
-      return daily ? spreadsheetDrafts[active] : trancheDraft;
+      return daily ? spreadsheetDrafts[active] : sources[mode].draft;
     }
 
     function status(element, message, failed = false) {
@@ -257,6 +300,28 @@
       blanks.hidden = !blanks.childElementCount;
     }
 
+    function showShipments(shipments) {
+      $("#pos-shipments").hidden = !shipments;
+      if (!shipments) return;
+      const { shipped, pending, total, invoices, titles, reference, missingDates, conflictingFlags } = shipments;
+      $("#pos-shipment-counts").textContent = [
+        countLabel(total.count, "sacado"), countLabel(invoices, "nota fiscal", "notas fiscais"), countLabel(titles, "título")
+      ].join(" · ");
+      const bar = $(".shipment-bar");
+      bar.hidden = total.cents <= 0 || shipped.cents < 0 || pending.cents < 0;
+      if (!bar.hidden) bar.firstElementChild.style.width = 100 * shipped.cents / total.cents + "%";
+      for (const [key, item] of [["shipped", shipped], ["unshipped", pending]]) {
+        $("#pos-" + key + "-value").textContent = formatMoney(item.cents / 100);
+        $("#pos-" + key + "-count").textContent = countLabel(item.count, "sacado")
+          + (bar.hidden ? "" : " · " + percent.format(item.cents / total.cents) + " do valor");
+      }
+      $("#pos-shipment-reference").textContent = missingDates
+        ? "Sem data de expedição, o prazo é contado da emissão da NF até " + reference + "." : "";
+      $("#pos-shipment-warning").textContent = conflictingFlags
+        ? "Confira " + countLabel(conflictingFlags, "título") + " com divergência entre Merc. Exp. e Dta. Exp. A situação segue Merc. Exp. e o prazo usa a data de expedição ou a data de referência."
+        : "";
+    }
+
     function render() {
       const draft = currentDraft();
       if (!draft) return;
@@ -281,13 +346,18 @@
       preview.hidden = !cedente;
       subject.value = cedente ? "Posição de tranche - " + cedente : "";
       let message = "";
-      if (!cedente || !validNumbers) message = isGroup ? "Preencha o nome do grupo e os valores para copiar o e-mail."
+      if (mode === "monitoramento" && !draft.shipments) message = "Importe o CSV do Qprof para calcular os embarques.";
+      else if (!cedente || !validNumbers) message = isGroup ? "Preencha o nome do grupo e os valores para copiar o e-mail."
         : "Preencha o cedente e os valores para copiar o e-mail.";
+      else if (draft.shipments && Math.round(taken * 100) !== draft.shipments.total.cents) {
+        message = "O valor final precisa coincidir com o total dos embarques de " + formatMoney(draft.shipments.total.cents / 100) + ".";
+      }
       previewStatus.textContent = message;
       previewStatus.hidden = !message;
       copyEmail.disabled = Boolean(message);
       if (cedente) renderEmail(body, {
-        cedente, nameLabel, starting, settled, taken, available, image: draft.image, pivot: draft.pivot, observation, special
+        cedente, nameLabel, starting, settled, taken, available, image: draft.image, pivot: draft.pivot,
+        shipments: draft.shipments, observation, special
       });
       else body.replaceChildren();
     }
@@ -340,16 +410,38 @@
       render();
     }
 
+    function showSource() {
+      const { draft, message, error } = sources[mode];
+      fields.forEach((input, index) => { input.value = draft.values?.[index] || ""; });
+      name.labels[0].textContent = draft.groupCedentes ? groupLabel : "Cedente";
+      $("#pos-qprof-file-name").textContent = draft.sourceName || "Nenhum arquivo escolhido";
+      status(qprofStatus, message || "", error);
+      showShipments(draft.shipments);
+    }
+
     function showMode(selected) {
-      daily = selected.id === "pos-daily-tab";
+      if (!daily) currentDraft().values = fields.map(input => input.value);
+      mode = selected.dataset.mode;
+      daily = mode === "diaria";
+      const monitoring = mode === "monitoramento";
       for (const tab of modeTabs) {
         const on = tab === selected;
         tab.setAttribute("aria-selected", String(on));
         tab.tabIndex = on ? 0 : -1;
         const section = document.getElementById(tab.getAttribute("aria-controls"));
         section.hidden = !on;
-        if (on) section.append(output);
+        if (on) {
+          if (!daily) section.prepend($("#pos-inputs"));
+          section.append(output);
+        }
       }
+      $("#pos-monitor-help").hidden = !monitoring;
+      $("#pos-qprof-help").hidden = monitoring;
+      qprofFile.setAttribute("aria-describedby", "pos-qprof-file-name " + (monitoring ? "pos-monitor-help" : "pos-qprof-help"));
+      $("#pos-pending-file-help").textContent = monitoring
+        ? "Um novo CSV completo atualiza as pendências, os embarques e o valor final."
+        : "Use o CSV detalhado com Rótulo, Sit. Adicional e Vlr. Aberto.";
+      if (!daily) showSource();
       showDraft();
     }
 
@@ -357,18 +449,20 @@
       tab.addEventListener("click", () => {
         if (tab.getAttribute("aria-selected") === "true") return;
         showMode(tab);
-        history.replaceState(null, "", daily ? "#/posicao?modo=diaria" : "#/posicao");
+        history.replaceState(null, "", mode === "tranche" ? "#/posicao" : "#/posicao?modo=" + mode);
       });
       tab.addEventListener("keydown", event => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
-        const next = event.key === "Home" ? modeTabs[0] : event.key === "End" ? modeTabs[1] : modeTabs.find(item => item !== tab);
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        const next = event.key === "Home" ? modeTabs[0] : event.key === "End" ? modeTabs.at(-1)
+          : modeTabs[(modeTabs.indexOf(tab) + step + modeTabs.length) % modeTabs.length];
         next.click();
         next.focus();
       });
     }
     CV.Bus.on("route:position", route => {
-      showMode(modeTabs[route.params.get("modo") === "diaria" ? 1 : 0]);
+      showMode(modeTabs.find(tab => tab.dataset.mode === route.params.get("modo")) || modeTabs[0]);
     });
 
     function activate(index) {
@@ -453,36 +547,43 @@
     qprofFile.addEventListener("change", async () => {
       const source = qprofFile.files[0];
       if (!source) return;
-      const request = ++qprofUpload;
+      const flow = sources[mode];
+      const monitoring = mode === "monitoramento";
+      const request = ++flow.serial;
       qprofFile.value = "";
+      function feedback(message, error = false) {
+        if (error && flow.draft.sourceName) message += " A importação anterior foi mantida.";
+        flow.message = message;
+        flow.error = error;
+        if (flow === sources[mode]) status(qprofStatus, message, error);
+      }
       if (!/\.csv$/i.test(source.name)) {
-        status(qprofStatus, "Selecione o arquivo .csv exportado pelo QPROF.", true);
+        feedback("Selecione o arquivo .csv exportado pelo QPROF.", true);
         return;
       }
 
-      status(qprofStatus, "Lendo o CSV do QPROF…");
+      feedback("Lendo o CSV do QPROF…");
       try {
-        const report = await CV.TrancheQprof.read(source, { allowGroup: true });
-        if (request !== qprofUpload) return;
+        const report = await CV.TrancheQprof.read(source, { allowGroup: true, monitoring });
+        if (request !== flow.serial) return;
         const { final, pivot, groupCedentes, onlyNormal } = report;
-        $("#pos-qprof-file-name").textContent = source.name;
-        trancheDraft = {
+        flow.draft = {
           ...makeDraft(), importedName: report.name, groupCedentes, onlyNormal,
+          sourceName: source.name, shipments: report.shipments, values: [report.name, "", inputValue.format(final), ""],
           pivot, sourcePivot: pivot, edits: new Map(),
           pendingFileName: pivot ? source.name : "",
           pendingStatus: pivot ? "Tabela de pendências gerada na prévia."
             : "Para gerar a tabela, importe um CSV com Rótulo e Sit. Adicional."
         };
-        name.labels[0].textContent = groupCedentes ? groupLabel : "Cedente";
-        name.value = report.name;
-        amountFields[0].value = amountFields[2].value = "";
-        amountFields[1].value = inputValue.format(final);
-        if (!daily) showDraft();
-        status(qprofStatus, groupCedentes
+        feedback(groupCedentes
           ? "Valores consolidados. Informe o nome do Grupo Eco Cedente, o valor inicial e o valor limite."
           : "Valor final preenchido. Informe o valor inicial e o valor limite.");
+        if (flow === sources[mode]) {
+          showSource();
+          showDraft();
+        }
       } catch (error) {
-        if (request === qprofUpload) status(qprofStatus, error.message, true);
+        if (request === flow.serial) feedback(error.message, true);
       }
     });
 
@@ -491,6 +592,8 @@
       if (!source) return;
       const draft = currentDraft();
       const job = ++draft.pendingJob;
+      const monitoring = mode === "monitoramento";
+      const expected = draft.importedName || name.value;
       pendingFile.value = "";
       function feedback(message, error = false) {
         draft.pendingStatus = message;
@@ -504,9 +607,8 @@
 
       feedback("Lendo o CSV de pendências…");
       try {
-        const report = await CV.TrancheQprof.read(source, { requireDetails: true, allowGroup: Boolean(draft.groupCedentes) });
-        if (job !== draft.pendingJob) return;
-        const expected = draft.importedName || name.value;
+        const report = await CV.TrancheQprof.read(source, { requireDetails: true, allowGroup: Boolean(draft.groupCedentes), monitoring });
+        if (job !== draft.pendingJob || (monitoring && draft !== sources.monitoramento.draft)) return;
         const normalizeCompany = company => CV.U.norm(company.trim()).replace(/\s+/g, " ");
         const selected = new Set((draft.groupCedentes || [expected]).map(normalizeCompany));
         const fromFile = (report.groupCedentes || [report.name]).map(normalizeCompany);
@@ -517,6 +619,15 @@
         draft.pivot = draft.sourcePivot = report.pivot;
         draft.edits = new Map();
         draft.pendingFileName = source.name;
+        if (monitoring) {
+          draft.shipments = report.shipments;
+          draft.sourceName = source.name;
+          sources.monitoramento.message = "Valor final e embarques atualizados pelo CSV de pendências.";
+          sources.monitoramento.error = false;
+          if (draft === currentDraft()) draft.values = fields.map(input => input.value);
+          draft.values[2] = inputValue.format(report.final);
+          if (draft === currentDraft()) showSource();
+        }
         feedback(draft.note === null ? "Tabela de pendências atualizada na prévia."
           : "Tabela atualizada. Use Restaurar observação automática para gerar um novo texto.");
         if (draft === currentDraft()) {

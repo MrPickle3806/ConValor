@@ -2,6 +2,14 @@
 
 Ferramenta de apoio operacional à confirmação de recebíveis (FIDC). O menu lateral reúne Equipe, Operação, Ferramentas, Acompanhamento e Acesso.
 
+## Posição de Tranche - Monitoramento
+
+Em **Ferramentas → Posição**, selecione **Posição de Tranche - Monitoramento**. Importe o CSV completo do Qprof, informe o valor inicial e o limite e confira a prévia antes de copiar o e-mail. Para vários cedentes, informe também o nome do grupo econômico. O navegador processa o CSV localmente.
+
+- **Embarques** separa os valores de `Vlr. Aberto` conforme `Merc. Exp.`. Um nome pode aparecer nas duas situações e conta uma única vez no total.
+- **Atraso no embarque** considera os dias corridos entre `Emissão NFe` e `Dta. Exp.`, inclusive zero. Sem expedição informada, usa a data da importação em Brasília.
+- As parcelas com a mesma base de `Seu Número` (como `451001` e `451002` ou `451A` e `451B`) são agrupadas por cedente, sacado e emissão. Cada título soma no seu prazo. Cada nome conta em `Num.Sac.` apenas no maior atraso. Por isso, uma linha pode ter valor em aberto e zero sacados.
+
 ## Desenvolvimento e publicação
 
 1. Instale Node.js 24.15 ou posterior da série 24 e Python 3. Execute `npm ci`.
@@ -20,6 +28,8 @@ Ao gerar o HTML para um projeto Supabase configurado, forneça `CONVALOR_SUPABAS
 O arquivo `app.html` define as telas. `assets/` contém o estilo e os recursos visuais. `src/` separa modelos, serviços, views e controllers. `supabase/` contém as migrações e a função de convite. `index.html` é o resultado do build para publicação.
 
 ## Voltar à versão anterior
+
+O [backup anterior ao monitoramento de tranche](https://github.com/MrPickle3806/ConValor/tree/backup/antes-monitoramento-tranche) preserva o código e o HTML publicado no commit `2547ddb`.
 
 A versão publicada antes dos retornos da Sefaz e da seção Gestão está disponível no GitHub. [Backup da versão anterior](https://github.com/MrPickle3806/ConValor/tree/backup/antes-sefaz-gestao-2026-12-03)
 

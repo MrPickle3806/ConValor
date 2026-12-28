@@ -178,3 +178,95 @@ test("uma importação lenta em Posição Diária não altera a tranche de um gr
   assert.equal(P.$("#pos-subject").value, "Posição de tranche - Do Excel");
   assert.deepEqual(P.errors, []);
 }));
+
+const monitorCsv = [
+  "Rótulo;Cedente;Sacado;Seu Número;Vlr. Aberto;Sit.Adicional;Emissão NFe;Merc.Exp.;Dta.Exp",
+  "8;Exemplo;Loja;124001;30,45;Não Atende;10/01/2025;True;12/01/2025 18:02:10",
+  "8;Exemplo;Loja;124002;20,00;Não Atende;10/01/2025;True;12/01/2025 18:02:10",
+  "8;Exemplo;LOJA;125A;55,00;Retornar ao sacado;10/01/2025;True;15/01/2025",
+  "8;Exemplo;Casa;135A;14,50;;10/01/2025;False;"
+].join("\r\n");
+
+test("Monitoramento gera o resumo, as pendências e os prazos no e-mail e mantém os rascunhos separados", () => use({ before: setup }, async P => {
+  await P.nav("posicao?modo=monitoramento");
+  assert.equal(P.$("#pos-monitor").hidden, false);
+  assert.equal(P.$("#pos-shipments").hidden, true);
+  await upload(P, "#pos-qprof-file", monitorCsv, "tranche.csv");
+  assert.equal(P.$("#pos-shipment-counts").textContent, "2 sacados · 3 notas fiscais · 4 títulos");
+  assert.equal(P.$("#pos-shipped-value").textContent, "R$ 105,45");
+  assert.equal(P.$("#pos-unshipped-value").textContent, "R$ 14,50");
+  assert.equal(P.$("#pos-final").value, "119,95");
+  assert.equal(P.$("#pos-copy-email").disabled, true);
+  P.set("#pos-initial", "140");
+  P.set("#pos-limit", "120");
+  P.set("#pos-blank-0", "A confirmar");
+  assert.equal(P.$("#pos-copy-email").disabled, false);
+  const tables = P.$$("#pos-email table");
+  assert.deepEqual(tables.map(t => t.previousElementSibling.textContent),
+    ["Situação do embarque:", "Pendências na Tranche:", "Atraso no embarque:"]);
+  const values = row => Array.from(row.cells, cell => cell.textContent);
+  assert.deepEqual(values(tables[2].rows[0]), ["Atraso.Emb.", "Num.Sac.", "Vlr.Aber"]);
+  assert.deepEqual(values(tables[2].rows[1]), ["2 dias", "0", "R$ 50,45"]);
+  assert.deepEqual(values(tables[2].rows[2]), ["5 dias", "1", "R$ 55,00"]);
+  assert.deepEqual(values(tables[2].tFoot.rows[0]), ["Total Geral", "2", "R$ 119,95"]);
+  P.click("#pos-copy-email");
+  await settle();
+  const html = await P.w.copied["text/html"].text();
+  assert.equal(html.match(/<table/g).length, 3);
+  assert.match(html, /A confirmar.*Atraso no embarque:.*Atraso\.Emb\..*Observação:/);
+  assert.match(await P.w.copied["text/plain"].text(), /2 dias\t0\tR\$ 50,45\n5 dias\t1\tR\$ 55,00/);
+  assert.match(P.$("#pos-copy-status").textContent, /com as tabelas/);
+  P.set("#pos-note", "Aviso do monitoramento.");
+  P.click("#pos-tranche-tab");
+  assert.equal(P.$("#pos-name").value, "");
+  await upload(P, "#pos-qprof-file", csv(line("Outro", 1)), "outro.csv");
+  assert.equal(P.$$("#pos-email table").length, 1);
+  P.click("#pos-daily-tab");
+  assert.equal(P.$("#pos-email").textContent, "");
+  P.click("#pos-monitor-tab");
+  assert.equal(P.w.location.hash, "#/posicao?modo=monitoramento");
+  assert.equal(P.$("#pos-blank-0").value, "A confirmar");
+  assert.equal(P.$("#pos-note").value, "Aviso do monitoramento.");
+  assert.equal(P.$("#pos-qprof-file-name").textContent, "tranche.csv");
+  assert.equal(P.$("#pos-settled").textContent, "R$ 20,05");
+  await upload(P, "#pos-qprof-file", csv(line("Incompleto", 1)));
+  assert.match(P.$("#pos-qprof-status").textContent, /Merc. Exp.*anterior foi mantida/);
+  assert.equal(P.$("#pos-name").value, "Exemplo");
+  await upload(P, "#pos-pending-file", monitorCsv.replace("14,50", "10,00"), "revisado.csv");
+  assert.equal(P.$("#pos-unshipped-value").textContent, "R$ 10,00");
+  assert.equal(P.$("#pos-final").value, "115,45");
+  assert.equal(P.$("#pos-settled").textContent, "R$ 24,55");
+  assert.equal(P.$("#pos-copy-email").disabled, false);
+  assert.equal(P.$("#pos-qprof-file-name").textContent, "revisado.csv");
+  assert.match(P.$("#pos-qprof-status").textContent, /Valor final e embarques atualizados/);
+  P.set("#pos-final", "100");
+  assert.equal(P.$("#pos-copy-email").disabled, true);
+  assert.match(P.$("#pos-preview-status").textContent, /R\$ 115,45/);
+  P.set("#pos-final", "115,45");
+  assert.equal(P.$("#pos-copy-email").disabled, false);
+  assert.deepEqual(P.errors, []);
+}));
+
+test("uma leitura de monitoramento em segundo plano não sobrescreve a posição tradicional", () => use({ before: setup }, async P => {
+  const pending = Promise.withResolvers();
+  const read = P.w.CV.TrancheQprof.read;
+  P.w.CV.TrancheQprof.read = async (file, options) => {
+    if (options.monitoring) await pending.promise;
+    return read(file, options);
+  };
+  await P.nav("posicao?modo=monitoramento");
+  await upload(P, "#pos-qprof-file", monitorCsv.replace("8;Exemplo;Casa", "8;Beta;Casa"), "grupo.csv");
+  P.click("#pos-tranche-tab");
+  await upload(P, "#pos-qprof-file", csv(line("Outro", 1)), "outro.csv");
+  pending.resolve();
+  await settle();
+  assert.equal(P.$("#pos-name").value, "Outro");
+  assert.equal(P.$("#pos-qprof-file-name").textContent, "outro.csv");
+  P.$("#pos-tranche-tab").dispatchEvent(new P.w.KeyboardEvent("keydown", { key: "ArrowLeft" }));
+  assert.equal(P.d.activeElement.id, "pos-monitor-tab");
+  assert.equal(P.$("#pos-name").labels[0].textContent, "Grupo Eco Cedente");
+  assert.equal(P.$("#pos-shipments").hidden, false);
+  P.set("#pos-name", "Grupo");
+  assert.equal(P.$$("#pos-email table").length, 3);
+  assert.deepEqual(P.errors, []);
+}));

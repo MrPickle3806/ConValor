@@ -219,42 +219,48 @@
 
 <section class="view" id="v-position" hidden>
   <div class="position-modes" role="tablist" aria-label="Tipo de posição">
-    <button type="button" role="tab" id="pos-tranche-tab" aria-controls="pos-tranche" aria-selected="true">
+    <button type="button" role="tab" id="pos-tranche-tab" data-mode="tranche" aria-controls="pos-tranche" aria-selected="true">
       <svg class="i" aria-hidden="true"><use href="#note"/></svg>Posição de Tranche
     </button>
-    <button type="button" role="tab" id="pos-daily-tab" aria-controls="pos-daily" aria-selected="false" tabindex="-1">
+    <button type="button" role="tab" id="pos-daily-tab" data-mode="diaria" aria-controls="pos-daily" aria-selected="false" tabindex="-1">
       <svg class="i" aria-hidden="true"><use href="#cal"/></svg>Posição Diária
+    </button>
+    <button type="button" role="tab" id="pos-monitor-tab" data-mode="monitoramento" aria-controls="pos-monitor" aria-selected="false" tabindex="-1">
+      <svg class="i" aria-hidden="true"><use href="#chart"/></svg>Posição de Tranche - Monitoramento
     </button>
   </div>
   <div id="pos-tranche" role="tabpanel" aria-labelledby="pos-tranche-tab">
-    <div class="card position-source">
-      <div>
-        <h2>Importar tranche do Qprof</h2>
-        <p class="sub" id="pos-qprof-help">O CSV preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela. Para vários cedentes, informe o nome do grupo econômico.</p>
-      </div>
-      <div class="fld position-file">
-        <label for="pos-qprof-file">Exportação do Qprof (.csv)</label>
-        <div class="position-file-picker">
-          <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
-          <span class="position-file-name" id="pos-qprof-file-name">Nenhum arquivo escolhido</span>
-          <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-file-name pos-qprof-help">
+    <div id="pos-inputs">
+      <div class="card position-source">
+        <div>
+          <h2>Importar tranche do Qprof</h2>
+          <p class="sub" id="pos-qprof-help">O CSV preenche o valor final pela soma de <strong>Vlr. Aberto</strong> e gera a tabela. Para vários cedentes, informe o nome do grupo econômico.</p>
+          <p class="sub" id="pos-monitor-help" hidden>Use o CSV completo. A situação segue <strong>Merc. Exp.</strong> e o prazo vai de <strong>Emissão NFe</strong> até <strong>Dta. Exp.</strong> ou hoje, se estiver em branco.</p>
         </div>
+        <div class="fld position-file">
+          <label for="pos-qprof-file">Exportação do Qprof (.csv)</label>
+          <div class="position-file-picker">
+            <span class="position-file-button" aria-hidden="true">Escolher arquivo</span>
+            <span class="position-file-name" id="pos-qprof-file-name">Nenhum arquivo escolhido</span>
+            <input type="file" id="pos-qprof-file" accept=".csv,text/csv" aria-describedby="pos-qprof-file-name pos-qprof-help">
+          </div>
+        </div>
+        <p class="position-status" id="pos-qprof-status" role="status"></p>
       </div>
-      <p class="position-status" id="pos-qprof-status" role="status"></p>
-    </div>
-    <div class="card">
-      <h2>Informações da tranche</h2>
-      <div class="fg position-fields">
-        <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
-        <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-        <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
-        <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+      <div class="card">
+        <h2>Informações da tranche</h2>
+        <div class="fg position-fields">
+          <div class="fld"><label for="pos-name">Cedente</label><input id="pos-name" maxlength="200"></div>
+          <div class="fld"><label for="pos-initial">Valor inicial (R$)</label><input id="pos-initial" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+          <div class="fld"><label for="pos-final">Valor final (R$)</label><input id="pos-final" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+          <div class="fld"><label for="pos-limit">Valor limite (R$)</label><input id="pos-limit" inputmode="decimal" maxlength="28" placeholder="0,00"></div>
+        </div>
+        <dl class="position-values" aria-label="Valores calculados">
+          <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
+          <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
+          <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
+        </dl>
       </div>
-      <dl class="position-values" aria-label="Valores calculados">
-        <div><dt>Valor baixado</dt><dd id="pos-settled">—</dd></div>
-        <div><dt>Valor tomado</dt><dd id="pos-taken">—</dd></div>
-        <div><dt>Valor disponível</dt><dd id="pos-available">—</dd></div>
-      </dl>
     </div>
   </div>
   <div id="pos-daily" role="tabpanel" aria-labelledby="pos-daily-tab" hidden>
@@ -308,6 +314,29 @@
         <input type="file" id="pos-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="pos-import-help">
       </div>
       <p class="position-status" id="pos-import-status" role="status"></p>
+    </div>
+  </div>
+  <div id="pos-monitor" role="tabpanel" aria-labelledby="pos-monitor-tab" hidden>
+    <div class="card" id="pos-shipments" hidden>
+      <div class="shipment-heading">
+        <h2>Embarques</h2>
+        <span id="pos-shipment-counts"></span>
+      </div>
+      <div class="shipment-totals">
+        <div>
+          <h3>Mercadoria embarcada</h3>
+          <strong id="pos-shipped-value"></strong>
+          <span id="pos-shipped-count"></span>
+        </div>
+        <div>
+          <h3>Mercadoria não embarcada</h3>
+          <strong id="pos-unshipped-value"></strong>
+          <span id="pos-unshipped-count"></span>
+        </div>
+      </div>
+      <div class="shipment-bar" aria-hidden="true" hidden><span></span></div>
+      <p class="position-status" id="pos-shipment-reference"></p>
+      <p class="position-status position-error" id="pos-shipment-warning" role="status"></p>
     </div>
   </div>
   <div id="pos-output">
